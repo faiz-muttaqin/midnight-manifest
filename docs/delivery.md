@@ -30,3 +30,5 @@ The [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implemen
 ## Stage-three next work
 
 [Meeting, map and camera spec](meeting-camera-research.md) adds C0a/b/c Harbor Meeting experiments at P0 alongside B2. A3 human baseline is still required before promoting any rules. C1 extends claims; C2 compares world audit and consequences. D2 eyewitness claims need authorized observation, not global positions. E1A geometry, E1B camera and E1C server visibility are separate comparisons before E1D combines them. Keep Compact and Canal, current audit and cargo profiles as controls. No default change or expensive map art until reviewed human/device evidence.
+
+Owner refinement (2026-12-09): C0 initial experiment 45s protected discussion + 15s vote + 2s result, 30s and conditional 60s discussion comparisons, no 15s initial profile. E1B natural elevated full-viewport follow, optional perspective variant; F0 modest directional 3D character polish on existing rig can proceed independently before expensive art. Keep no hard square vision mask, no new assets requirement, and E1C server-authorized visibility separate.
