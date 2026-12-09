@@ -1,5 +1,5 @@
 import { Icon } from "../icons"
-import { useSettings, useTouchControls, type FullscreenSetting, type MotionSetting, type TextSize, type TouchMode } from "../settings"
+import { useSettings, useTouchControls, type CameraSetting, type FullscreenSetting, type MotionSetting, type TextSize, type TouchMode } from "../settings"
 import { Modal } from "./modal"
 
 function Choice<T extends string>({ legend, name, value, options, hint, onChange }: {
@@ -30,6 +30,7 @@ function Choice<T extends string>({ legend, name, value, options, hint, onChange
 const motionOptions = [["system", "Match device"], ["reduce", "Reduce"], ["full", "Full"]] as const
 const touchOptions = [["joystick", "Joystick"], ["dpad", "D-pad"]] as const
 const textOptions = [["default", "Default"], ["large", "Large"]] as const
+const cameraOptions = [["standard", "Standard"], ["perspective", "Perspective"]] as const
 const fullscreenOptions = [["auto", "On"], ["off", "Off"]] as const
 
 export function SettingsDialog({ onClose, onLeave }: { onClose: () => void; onLeave?: () => void }) {
@@ -51,6 +52,9 @@ export function SettingsDialog({ onClose, onLeave }: { onClose: () => void; onLe
           onChange={(value) => update({ touch: value })} />
         <Choice<TextSize> legend="Text size" name="text" value={settings.text} options={textOptions}
           onChange={(text) => update({ text })} />
+        <Choice<CameraSetting> legend="Camera" name="camera" value={settings.camera} options={cameraOptions}
+          hint="Both follow you around the dock. Perspective adds a mild depth effect and is an experiment."
+          onChange={(camera) => update({ camera })} />
         <Choice<FullscreenSetting> legend="Full screen when playing" name="fullscreen" value={settings.fullscreen}
           options={fullscreenOptions}
           hint="On phones and tablets, Ready and Practice switch to full screen and landscape where the browser allows it. iPhone browsers do not, so turn the phone sideways."

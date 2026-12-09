@@ -4,10 +4,13 @@ export type MotionSetting = "system" | "reduce" | "full"
 export type TouchMode = "joystick" | "dpad"
 export type TextSize = "default" | "large"
 export type FullscreenSetting = "auto" | "off"
-export type Settings = { motion: MotionSetting; touch: TouchMode | "auto"; text: TextSize; fullscreen: FullscreenSetting }
+export type CameraSetting = "standard" | "perspective"
+export type Settings = {
+  motion: MotionSetting; touch: TouchMode | "auto"; text: TextSize; fullscreen: FullscreenSetting; camera: CameraSetting
+}
 
 const KEY = "midnight-manifest:settings"
-const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto" }
+const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto", camera: "standard" }
 
 function load(): Settings {
   try {
@@ -17,17 +20,20 @@ function load(): Settings {
       touch: ["auto", "joystick", "dpad"].includes(stored.touch as string) ? stored.touch! : defaults.touch,
       text: ["default", "large"].includes(stored.text as string) ? stored.text! : defaults.text,
       fullscreen: ["auto", "off"].includes(stored.fullscreen as string) ? stored.fullscreen! : defaults.fullscreen,
+      camera: ["standard", "perspective"].includes(stored.camera as string) ? stored.camera! : defaults.camera,
     }
   } catch {
     return defaults
   }
 }
 
-/** Writes motion and text size to the root element. The 3D scene reads data-motion. */
+/** Writes motion, text size and camera to the root element. The 3D scene reads data-motion and data-camera. */
 export function applySettings(settings: Settings) {
   const root = document.documentElement
   if (settings.motion === "system") delete root.dataset.motion
   else root.dataset.motion = settings.motion
+  if (settings.camera === "perspective") root.dataset.camera = "perspective"
+  else delete root.dataset.camera
   if (settings.text === "large") root.dataset.text = "large"
   else delete root.dataset.text
 }

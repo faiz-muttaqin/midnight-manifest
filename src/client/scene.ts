@@ -1,7 +1,7 @@
 import {
   AmbientLight, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PlaneGeometry,
-  RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PerspectiveCamera,
+  PlaneGeometry, RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
 } from "three"
 import { type CrateView, type Movement } from "../shared/protocol"
 import {
@@ -197,19 +197,37 @@ function buildCrate(scene: Scene, index: number) {
 
 const LOAD_MS = 340
 const BOAT_OFFSET_Z = 3.01
-const FOLLOW_VIEW_WIDTH = 13
-/** Short landscape screens with buttons over the map zoom in by this much and follow the player. */
-const LANDSCAPE_ZOOM = 1.25
+/**
+ * Visible ground width, in map units, by screen shape (E1B). Every screen follows the local player
+ * inside the dock, so avatars, crates and seals keep a readable size instead of the whole dock
+ * shrinking to fit. The Canal market is 28 units wide; a map narrower than the view is just centred.
+ */
+const VIEW_WIDTH = { portrait: 13, landscape: 17, desktop: 19 }
 const SHORT_SCREEN = 520
-/** The camera looks down at about 41 degrees, so ground depth shrinks on screen by this factor. */
+/** Dead zone: the camera waits until the player is this far from the centre. Width is a share of the view. */
+const DEAD_ZONE_X = .07
+const DEAD_ZONE_Z = 1
+/** Time constant of the follow easing. Reduced motion jumps straight to the target. */
+const FOLLOW_MS = 200
+/** Ground left visible past the dock edges, so the water and boats never get cut off. */
+const EDGE = { x: .8, backZ: 2, frontZ: 2.6 }
+/** The standard camera looks down at about 41 degrees, so ground depth shrinks on screen by this factor. */
 const CAMERA_HEIGHT = 17
 const CAMERA_BACK = 19.7
 const GROUND_SCALE = CAMERA_HEIGHT / Math.hypot(CAMERA_HEIGHT, CAMERA_BACK)
+/**
+ * Mild perspective (optional setting, data-camera="perspective"). The distance is chosen so the ground
+ * at the screen centre is as wide as with the standard camera, which keeps avatars the same size there.
+ */
+const PERSPECTIVE = { fov: 38, pitch: 46 * Math.PI / 180 }
 
 export class MarketScene {
   private scene = new Scene()
   private renderer: WebGLRenderer
-  private camera = new OrthographicCamera()
+  private ortho = new OrthographicCamera()
+  private persp = new PerspectiveCamera(PERSPECTIVE.fov)
+  private camera: OrthographicCamera | PerspectiveCamera = this.ortho
+  private perspective = false
   private avatars = new Map<number, Avatar>()
   private crates: Group[]
   private marker = new Mesh(new TorusGeometry(.43, .031, 6, 24), new MeshBasicMaterial({ color: "#fbe28e" }))
@@ -224,13 +242,17 @@ export class MarketScene {
   private clock = 0
   private projected = new Vector3()
   private loading = new Map<number, { from: Point; to: Point; started: number }>()
-  /** Half of the visible width when the narrow-screen follow camera is on, otherwise null. */
-  private followHalfWidth: number | null = null
-  private cameraX = 0
-  /** Ground depth at the screen centre. Only moves when the camera also follows in depth. */
-  private centerZ = .3
-  private followDepth = false
+  private viewWidth = VIEW_WIDTH.desktop
+  /** Half of the visible ground width and of the visible height, both measured at the screen centre. */
+  private halfWidth = 1
   private halfHeight = 1
+  /** How much ground depth shrinks on screen: sine of the camera pitch. */
+  private groundScale = GROUND_SCALE
+  private cameraX = 0
+  /** Ground depth at the screen centre. */
+  private centerZ = .3
+  /** Centre on the player at once instead of easing: first frame, resize, respawn and reconnect. */
+  private snap = true
   private insets = { top: 0, bottom: 0 }
   private wasLoaded: boolean[]
 
@@ -246,8 +268,10 @@ export class MarketScene {
     const sun = new DirectionalLight("#ffe1a4", 2.05)
     sun.position.set(-5, 12, -6)
     this.scene.add(sun)
-    this.camera.near = .1
-    this.camera.far = 90
+    for (const camera of [this.ortho, this.persp]) {
+      camera.near = .1
+      camera.far = 90
+    }
     this.ripples = buildDock(this.scene, layout)
     buildStations(this.scene, layout)
     // Crates are built on first sight, so a shift can carry any number of them.
@@ -311,31 +335,32 @@ export class MarketScene {
     const height = Math.max(1, this.container.clientHeight)
     this.size = { width, height }
     const aspect = width / height
-    // Wide screens show the whole dock. Narrow (portrait phone) screens zoom in on a
-    // window about 13 units wide and follow the local player sideways, so crates and
-    // seals stay large enough to read instead of shrinking to fit 20 units of dock.
-    // Short landscape screens (phones) with buttons over the map zoom in and follow the player in
-    // both directions, keeping the player centred in the part of the map the HUD leaves clear.
-    const fullHalfHeight = Math.max(this.layout.bounds.maxZ * .75 + 3.45, (this.layout.bounds.maxX + 2.95) / aspect)
-    this.followDepth = aspect >= .9 && height < SHORT_SCREEN && this.insets.bottom > 0
-    this.followHalfWidth = aspect < .9 ? FOLLOW_VIEW_WIDTH / 2
-      : this.followDepth ? fullHalfHeight / LANDSCAPE_ZOOM * aspect : null
-    const halfHeight = this.followDepth ? fullHalfHeight / LANDSCAPE_ZOOM
-      : this.followHalfWidth === null ? fullHalfHeight : this.followHalfWidth / aspect
-    this.halfHeight = halfHeight
-    if (!this.followDepth) this.centerZ = .3
-    this.camera.left = -halfHeight * aspect
-    this.camera.right = halfHeight * aspect
-    this.camera.top = halfHeight
-    this.camera.bottom = -halfHeight
-    if (this.followHalfWidth === null) this.cameraX = 0
+    this.perspective = document.documentElement.dataset.camera === "perspective"
+    this.camera = this.perspective ? this.persp : this.ortho
+    this.groundScale = this.perspective ? Math.sin(PERSPECTIVE.pitch) : GROUND_SCALE
+    // The view width depends on the screen shape; the height follows from the aspect ratio.
+    this.viewWidth = aspect < .9 ? VIEW_WIDTH.portrait : height < SHORT_SCREEN ? VIEW_WIDTH.landscape : VIEW_WIDTH.desktop
+    this.halfWidth = this.viewWidth / 2
+    this.halfHeight = this.halfWidth / aspect
+    this.ortho.left = -this.halfWidth
+    this.ortho.right = this.halfWidth
+    this.ortho.top = this.halfHeight
+    this.ortho.bottom = -this.halfHeight
+    this.persp.aspect = aspect
+    this.snap = true
     this.placeCamera()
     this.renderer.setSize(width, height, false)
     this.placeLabels()
   }
 
   private placeCamera() {
-    this.camera.position.set(this.cameraX, CAMERA_HEIGHT, this.centerZ + CAMERA_BACK)
+    if (this.perspective) {
+      const distance = this.halfHeight / Math.tan(PERSPECTIVE.fov * Math.PI / 360)
+      this.camera.position.set(this.cameraX, distance * Math.sin(PERSPECTIVE.pitch),
+        this.centerZ + distance * Math.cos(PERSPECTIVE.pitch))
+    } else {
+      this.camera.position.set(this.cameraX, CAMERA_HEIGHT, this.centerZ + CAMERA_BACK)
+    }
     this.camera.lookAt(this.cameraX, 0, this.centerZ)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
@@ -370,28 +395,43 @@ export class MarketScene {
     }
   }
 
-  /** Slide the narrow-screen camera toward the local player, clamped to the dock edges. */
+  /**
+   * Bounded follow: the camera keeps its orientation, waits while the player stays inside a small dead
+   * zone, then eases after them, clamped so the view never leaves the dock. If the view is larger
+   * than the dock on an axis, that axis is centred instead.
+   */
   private follow(own: Point | null, elapsedMs: number, still: boolean) {
-    if (this.followHalfWidth === null || !own) return
-    const limit = Math.max(0, this.layout.bounds.maxX + .8 - this.followHalfWidth)
-    const target = Math.max(-limit, Math.min(limit, own.x))
-    const ease = still ? 1 : Math.min(1, elapsedMs / 160)
-    const next = this.cameraX + (target - this.cameraX) * ease
-    let depth = this.centerZ
-    if (this.followDepth) {
-      // Ground depth per CSS pixel, then centre the player in the band between the HUD bars.
-      const perPixel = 2 * this.halfHeight / this.size.height / GROUND_SCALE
-      const halfGround = this.halfHeight / GROUND_SCALE
-      const { minZ, maxZ } = this.layout.bounds
-      const low = minZ - 2 + halfGround - this.insets.top * perPixel
-      const high = maxZ + 2.6 - halfGround + this.insets.bottom * perPixel
-      const wanted = own.z + (this.insets.bottom - this.insets.top) / 2 * perPixel
-      const goal = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, wanted))
-      depth = this.centerZ + (goal - this.centerZ) * ease
+    if (!own) return
+    const { minX, maxX, minZ, maxZ } = this.layout.bounds
+    const perPixel = 2 * this.halfHeight / this.size.height / this.groundScale
+    const halfGround = this.halfHeight / this.groundScale
+    const { top, bottom } = this.insets
+    const limit = (low: number, high: number, value: number) =>
+      low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value))
+    // Keep the player in the band between the HUD bars: shift the target by half the difference.
+    const ownZ = own.z + (bottom - top) / 2 * perPixel
+    let wantedX = this.cameraX
+    let wantedZ = this.centerZ
+    if (this.snap) {
+      wantedX = own.x
+      wantedZ = ownZ
+    } else {
+      const deadX = this.viewWidth * DEAD_ZONE_X
+      if (own.x - wantedX > deadX) wantedX = own.x - deadX
+      else if (wantedX - own.x > deadX) wantedX = own.x + deadX
+      if (ownZ - wantedZ > DEAD_ZONE_Z) wantedZ = ownZ - DEAD_ZONE_Z
+      else if (wantedZ - ownZ > DEAD_ZONE_Z) wantedZ = ownZ + DEAD_ZONE_Z
     }
-    if (Math.abs(next - this.cameraX) < .001 && Math.abs(depth - this.centerZ) < .001) return
-    this.cameraX = next
-    this.centerZ = depth
+    const goalX = limit(minX - EDGE.x + this.halfWidth, maxX + EDGE.x - this.halfWidth, wantedX)
+    const goalZ = limit(minZ - EDGE.backZ + halfGround - top * perPixel,
+      maxZ + EDGE.frontZ - halfGround + bottom * perPixel, wantedZ)
+    const ease = still || this.snap ? 1 : 1 - Math.exp(-elapsedMs / FOLLOW_MS)
+    this.snap = false
+    const nextX = this.cameraX + (goalX - this.cameraX) * ease
+    const nextZ = this.centerZ + (goalZ - this.centerZ) * ease
+    if (Math.abs(nextX - this.cameraX) < .001 && Math.abs(nextZ - this.centerZ) < .001) return
+    this.cameraX = nextX
+    this.centerZ = nextZ
     this.placeCamera()
     this.placeLabels()
   }
@@ -426,6 +466,7 @@ export class MarketScene {
 
   render(frame: Frame, elapsedMs: number) {
     const still = prefersReducedMotion()
+    if ((document.documentElement.dataset.camera === "perspective") !== this.perspective) this.resizeCanvas()
     this.clock += elapsedMs
     for (const avatar of this.avatars.values()) {
       avatar.figure.visible = false
@@ -451,6 +492,7 @@ export class MarketScene {
       figure.visible = true
       const jump = Math.hypot(position.x - figure.position.x, position.z - figure.position.z)
       const teleported = jump > TELEPORT_DISTANCE
+      if (teleported && slot === frame.ownSlot) this.snap = true
       const amount = teleported || slot === frame.ownSlot ? 1 : smoothing
       figure.position.x += (position.x - figure.position.x) * amount
       figure.position.z += (position.z - figure.position.z) * amount
