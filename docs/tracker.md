@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #23 (B2). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #27 (G0 queued). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -24,25 +24,26 @@ Status values:
 | C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
 | C0b | Quick claims in meetings: was at, saw, crate looked wrong, need witness, suspect. Server-set author, reference validation, burst 3 then 1 per 1.25 s, 20 per seat, history of 50, dedupe by message ID, local mute, telemetry counts kinds only. | Done (experiment) | #22 | Simulated-clock tests cover validation, spoofed fields, rate limit, dedupe, stage gating and caps. Checked visually on desktop and phone. Bots do not claim yet (D2). |
 | B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | #23 | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
+| D1 | Utility and FSM bot refactor: goal tiers, one pacer, one station FSM in `src/server/bots/`. No behaviour change and no new bot information. | Done | #25 | `parity` suite, 5,184 rounds: every round identical before (`c1557f76beb2`) and after, including the per-intent trace digest, wait samples and stuck seconds. Reproduced independently by the integrator. 60-round solo evaluation identical. 25 tests pass. See [simulation baseline](simulation-baseline.md). |
+| F0 | Directional readability for the procedural 3D character: nose, ears, hair, pack, belt, ground wedge, eased turning that keeps the last facing. Same for both roles, no collider, scale or movement change. | Done | #24 | `src/client/character.ts` and `scene.ts` only. 25 tests pass, build passes. Worker checked all eight directions with and without crates, and solo practice on desktop, phone portrait and phone landscape. Not verified: a second human tab, real Android or iPhone, p95 frame time, the 80% facing-recognition hypothesis. At desktop zoom avatars are about 25 px tall, so the wedge carries side facing until E1B. |
 
 ## Queue
 
 | ID | Priority | Scope | Status | Depends on | Next step |
 | --- | --- | --- | --- | --- | --- |
+| G0 | P0 | Solo pacing with bots. G0a: Crew bots share the work with a human seat (bot policy, no rule change). G0b: cargo arrives in waves over the shift (rule variant, non-default). G0c: take E2 earlier for Smuggler leverage. | Not started | G0a: D1 (done). G0b: B1 (done), compare against Scaled cargo. G0c: E2. | Order: G0a, then G0b, then E2, one factor at a time. Acceptance in the harness with a cooperative human proxy: median round above 2 minutes, the proxy completes at least one delivery step in most rounds, and the Smuggler wins a measurable share at Normal difficulty. Specified in the [UI and gameplay review](review-ui-gameplay-2026-12-09.md#proposed-package-g0-solo-pacing-with-bots). |
 | A3 (human) | P0 | First active human baseline | Not started | Recruited groups, real devices | Run 4-seat sessions on desktop, Android and iPhone using [playtesting](playtesting.md#stage-two-experiment-protocol). Required before any default rule change. |
 | C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b (done), a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
 | M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (done); M3 also needs C0c | M0b and M4 can be added as investigation variants. Both need human sessions to mean anything. |
 | C1 | P1 | Extend structured claims beyond meetings | Not started | C0b (done) | Decide the audience rules for in-world claims. |
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
-| D1 | P1 | Utility and FSM bot refactor with behaviour parity | Not started | A2, A3 | Can run in parallel; trace parity with the harness. |
-| D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1, C0b; authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
+| D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1 (done), C0b (done); authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
 | E1A | P1 | Geometry-only graybox comparison (Twin Loops) | Not started | A3 | |
 | E1B | P1 | Natural elevated full-viewport bounded follow camera; optional mild perspective | Not started | A3 | Today: portrait and short landscape follow; desktop fits the whole dock. |
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
 | E1D | P1 | Combined social topology | Not started | E1A, E1B, E1C | |
 | E2 | P1 | One alternate sabotage and a budget comparison | Not started | B2 (done), A3 | The next rules lever for Smuggler win chances, which are 0 in every simulated round so far. |
 | E3 | P2 | Active Smuggler win condition | Not started | E2, human comprehension gate | |
-| F0 | P1 | Directional readability for the procedural 3D character | Not started | Independent | Front, side and back silhouette; smooth turning; keep last facing. |
 | F | P1 | Game feel and authored assets | Not started | Core-loop and graybox gates | |
 
 ## Verification still outstanding
