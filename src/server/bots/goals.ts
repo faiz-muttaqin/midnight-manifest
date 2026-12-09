@@ -178,14 +178,16 @@ function carryGoal(id: GoalId, tier: number, applies: (context: ShiftContext, cr
  * it, then sets the crate down on the way instead of dropping it beside the stamp table.
  */
 const dispose = carryGoal("dispose", TIER.dispose,
-  ({ view }, crate) => view.me.role === "smuggler" &&
+  ({ view }, crate) => view.me.role === "smuggler" && view.scale !== "checks" &&
     (view.me.carrySeal !== crate.expectedSeal ||
       (view.delivered === view.crates.length - 1 && view.me.sabotageLeft === 0)),
   ({ layout }) => ({ target: layout.weighhouse, action: "drop", reach: ABANDON_DISTANCE }))
 
 /** The Smuggler swaps a seal at the nearer stamp table while it has swaps left. */
 const sabotage = carryGoal("sabotage", TIER.sabotage,
-  ({ view }) => view.me.role === "smuggler" && view.me.sabotageLeft > 0,
+  // With quick checks a swapped crate is not set down (see dispose), so a seal already swapped is not swapped again.
+  ({ view }, crate) => view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
+    (view.scale !== "checks" || view.me.carrySeal === crate.expectedSeal),
   ({ layout, position }) => ({
     target: distanceSquared(position, layout.stamps.west) <= distanceSquared(position, layout.stamps.east)
       ? layout.stamps.west : layout.stamps.east,
@@ -196,6 +198,21 @@ const sabotage = carryGoal("sabotage", TIER.sabotage,
  * At the shared scale (G0 card P3) a bot waits beside a busy scale instead of trying it, then inspects as usual.
  * The same rule and the same public information as a human: who is using the scale is on every seat's screen.
  */
+/**
+ * With quick and full checks (B2) a bot picks one once per crate and sticks to it: the Smuggler always takes the
+ * quick check; Crew take a full check when nobody is waiting, when the crate has been in anyone else's hands, or when
+ * the carried seal looks wrong, and a quick check otherwise. The Smuggler's habit is public in the check log.
+ */
+function checkAction({ view }: ShiftContext, { memory }: Seat, crate: Crate): "weigh" | "quick" {
+  if (memory.checkChoice?.crate === crate.id) return memory.checkChoice.action
+  const handledByOthers = [...(memory.handlers.get(crate.id) ?? [])].some((slot) => slot !== view.me.slot)
+  const queueing = view.scaleState.queue > 0 || view.scaleState.by !== null
+  const action = memory.role === "smuggler" ? "quick"
+    : !queueing || handledByOthers || view.me.carrySeal !== crate.expectedSeal ? "weigh" : "quick"
+  memory.checkChoice = { crate: crate.id, action }
+  return action
+}
+
 const weigh: Goal = {
   id: "weigh",
   score(context) {
@@ -205,12 +222,14 @@ const weigh: Goal = {
   run(context, seat) {
     if (!inShift(context)) return WAIT
     seat.memory.targetCrate = null
-    if (!held(context.view)) return WAIT
+    const crate = held(context.view)
+    if (!crate) return WAIT
     const { view, position, layout, now } = context
-    if (view.scale === "shared" && view.scaleState.by !== null && view.scaleState.by !== view.me.slot) {
+    if (view.scale !== "single" && view.scaleState.by !== null && view.scaleState.by !== view.me.slot) {
       return { mask: headingTo(position, layout.weighhouse, layout) }
     }
-    return seat.station.step(position, layout.weighhouse, "weigh", now, layout)
+    const action: Interaction = view.scale === "checks" ? checkAction(context, seat, crate) : "weigh"
+    return seat.station.step(position, layout.weighhouse, action, now, layout)
   },
 }
 

@@ -71,6 +71,12 @@ export class BotController {
     }
     memory.lastCarry = view.me.carry
     this.observeWork(view, positions, now)
+    for (const crate of view.crates) {
+      if (crate.carrier === null) continue
+      const seen = memory.handlers.get(crate.id) ?? new Set<number>()
+      seen.add(crate.carrier)
+      memory.handlers.set(crate.id, seen)
+    }
     return { stage: "shift", view, now, position, layout: getLayout(view.layout), positions, previous: memory.seen }
   }
 

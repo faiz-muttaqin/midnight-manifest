@@ -189,3 +189,53 @@ Simulated, Normal bots, 3 seeds per cell, a bot-brained proxy that is faster tha
 ```sh
 npx tsx experiments/bot-matrix.mts g0-scale --summary
 ```
+
+## PR B2: quick or full check, with a consequence (rule experiment, card P3 step 2; owner decision required)
+
+Stacked on B1 and a separate lobby value of "Weighhouse": **Shared scale, quick or full check (experiment)**. It changes verification and the Smuggler's win condition, so it ships only as an experiment and only the owner can make it a default.
+
+### Scoring and goal contract
+
+| Item | Rule |
+| --- | --- |
+| Checks | The scale serves one crate at a time (as in B1). A **quick check** (1 s) lets the crate load and does not look at the seal. A **full check** (3 s) verifies the seal exactly as the Standard inspection does: a mismatch is a private finding, and a second full check replaces the seal. A quick-checked crate can be upgraded. A swap at a stamp table clears a crate's check, so it must pass the scale again. |
+| Smuggled crate | A crate that is loaded with a swapped seal after only a quick check. It cannot happen after a full check (the mismatch is found first). |
+| Goals | **Crew:** load every crate before departure with none smuggled aboard. **Smuggler:** the departure clock runs out, or the ship leaves with at least one smuggled crate aboard. A Crew win is never awarded while a smuggled crate is aboard. |
+| What the Crew sees | The check log (crate, quick or full, who) is public, and the held-crate chip says "Quick check only". Anyone can read who skips full checks. A full check before loading reveals a swap privately, and the finding is shared as evidence as today. |
+| Detect | The log; a full check; and a **quick-checked crate aboard is itself grounds to call an audit or meeting**, with no shared evidence needed (still one per round). |
+| Recover (recall) | When an audit or meeting closes a pier and that pier's seal log shows swaps, every smuggled crate whose swap is logged there is **recalled**: it comes off the ship, returns to the Warehouse with its check cleared, and the Crew must fully check and load it again. The round story records it. A vote for the other pier recalls nothing and closes that pier for 20 s as usual. |
+| What the Smuggler sees | The same screen as everyone, plus their own swap charges and the true seal of the crate they carry. They see the public log, learn a crate went aboard as "Quick check only", and learn of a recall from the public story, the pier closure and the crate leaving the boat. Nothing in the surface differs by role. |
+| Bots | Same rules and information. Crew bots take a full check when nobody waits, when the crate has been in anyone else's hands, or when the carried seal looks wrong, and otherwise a quick check, once per crate. The Smuggler bot always takes a quick check, so its habit is public in the log. Bots do not call audits (D2). A suspicious proxy in the harness does. |
+| Gate | Not the default and not promoted by simulation. Human sessions with both roles, a role-specific comprehension check and the owner's approval are needed first. |
+
+Engineering contract (R-SYS): start and commit both validate reach, the held crate and the phase; a seat has one timer and cannot extend it; the result commits once; the scale releases on completion, leaving, losing the crate, disconnect, audit, meeting or a new round; no client computes any outcome. Protocol still 11 with additions (`check`, `scaleLog`, a `quick` interaction, a `recalled` story kind, `already_checked`).
+
+### Results (`g0-checks` suite, 3,672 simulated rounds, Normal bots, etiquette on, 4/6/8 seats, both layouts, Standard and Scaled cargo, 3 seeds; single against shared (B1) against checks, with and without waves; idle, cooperative and suspicious Crew proxies)
+
+Human Crew, default cadence, 180 rounds per row. "Suspicious" calls an audit as soon as it can (a quick-checked crate aboard, or shared evidence) and votes with the Crew bots' default (West):
+
+| Weighhouse | Proxy | Round p10 / median / p90 (s) | Queue wait p50 / p90 (s) | Full-check share | Smuggler wins | Smuggled aboard at the end | Recalled |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Default | cooperative | 9 / 17 / 25 | none | none | 0 | 0 | 0 |
+| B1 shared | cooperative | 15 / 22 / 29 | 3.0 / 9.7 | none | 0 | 0 | 0 |
+| B2 checks | cooperative | 15 / 20 / 40 | 4.8 / 9.6 | 62% | **120** | 120 | 0 |
+| B2 checks | suspicious | 17 / 22 / 46 | 4.1 / 10.1 | 63% | **101** | 106 | 26 |
+| B2 checks with waves | cooperative | 170 / 173 / 177 | 3.0 / 5.5 | 81% | 106 | 109 | 0 |
+| B2 checks with waves | suspicious | 170 / 173 / 177 | 3.0 / 5.5 | 83% | **64** | 68 | 47 |
+
+Human Smuggler, cooperative proxy: wins 36 of 36 with checks, with and without waves. Idle human Crew: the Smuggler bot wins 138 of 180.
+
+What this says:
+
+- **The consequence works as a trade-off for the Smuggler, but the recall is too weak to balance it.** With checks, the Smuggler bot smuggles a crate in 97% of rounds where it swaps, because the carrier picks the check and the crate never changes hands. An audit that recalls it needs the Crew to call one and to vote for the pier of the swap's stamp table, which is a coin flip: with a suspicious proxy 99 of 180 rounds have an audit, 26 recalls happen, and the Smuggler still wins 101 of 180 (56%). With waves (longer rounds give time for an audit and a re-load) it falls to 64 of 180 (36%).
+- **It does not lengthen the round.** Median 20 to 22 s against 17 s; 126 to 160 of 180 rounds still end under 30 s. The queue p90 is 9.6 to 10.1 s, above the 8 s target.
+- **Mismatches found fall from 126 to 6** without an audit (the quick check hides them) and recover to 32 with one.
+- **Where this could be tuned (not built):** a quick check allowed only when someone waits; a quick-checked crate another seat picks up needs a full check before loading; a log hit by either pier or a vote cost; or making the swap itself need a second station. Each needs its own seeded comparison.
+
+### Limits
+
+Simulated, one difficulty, 3 seeds, bot Smuggler without a counter model, so 56 to 100% is a ceiling and not a human result. The suspicious proxy always votes West. Bots do not call audits in production. The Smuggler win share is large and swings with who calls the audit, so a human session must test comprehension of the log and the recall before anything else.
+
+```sh
+npx tsx experiments/bot-matrix.mts g0-checks --summary
+```
