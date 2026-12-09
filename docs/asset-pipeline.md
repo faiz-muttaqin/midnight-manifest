@@ -46,3 +46,7 @@ Keep React/imperative Three.js/Colyseus, WebGL2 and WebSocket. Evaluate R3F when
 ## Maritime visual reference research
 
 See [source and visual catalog](research/maritime/source-catalog.md#visual-reference-board--item-level-photographsobjects) and [research guidelines](research/maritime/research-guidelines.md#6-visual-asset-and-photo-research). Start with original silhouette diversity (baskets, sacks, jars, bales, timber, barrels, boats and stalls) using identical mechanics before new cargo properties. Per-era/region boards require exact archive item records, date/location, creator and item-level rights; links are reference-only until approved, not runtime assets. Technical art and historian cross-review before GLB packs. Existing performance/collider/version/provenance gates apply. No mass asset import authorized.
+
+## Material-culture evidence gate
+
+Use the [historical visual registry](research/maritime/visual-reference-registry.md) and [candidate asset matrix](research/maritime/data/historical-assets.csv) when planning original meshes. Separate function from region/era-specific form, require exact item evidence for authenticity labels, preserve reference-only and rights-pending states, and retain provenance alongside asset versions. No change to GLB/collider/performance requirements or production approval.

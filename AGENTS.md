@@ -63,3 +63,7 @@ Read [maritime research program](docs/research/maritime/README.md) for owner-dir
 ## Task-depth research handoff
 
 Read [reviewed core-loop and task library](docs/research/maritime/reports/R-SYS-task-interactions.md) before G0d implementation. Check concurrent PRs and current protocol; reuse existing manifest experiment if accepted, isolate staging/verify/cart, preserve controls and human gates. Do not lengthen rounds with idle waits or force every task into a minigame. Research proposals are not shipped rules.
+
+## Historical asset research handoff
+
+Before authoring historically inspired props, read [visual reference registry](docs/research/maritime/visual-reference-registry.md) and its SEA/global reports and canonical CSVs. Distinguish catalogue text, actual image inspection, leads, historical inference and fictional game abstractions. Do not treat linked media as cleared, or a foreign analogy as local historical evidence. R-INT owns assignments and final scope.
