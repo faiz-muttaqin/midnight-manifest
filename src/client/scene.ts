@@ -184,13 +184,13 @@ function turnToward(from: number, to: number, amount: number) {
   return next > Math.PI ? next - TAU : next < -Math.PI ? next + TAU : next
 }
 
-function buildAvatar(scene: Scene, slot: number) {
+function buildAvatar(scene: Scene) {
   const figure = new Group()
   const shadow = new Mesh(new SphereGeometry(1, 12, 6), new MeshBasicMaterial({ color: "#583b32" }))
   shadow.position.y = .025
   shadow.scale.set(.32, .025, .25)
   figure.add(shadow)
-  const rig = buildCharacter(slot)
+  const rig = buildCharacter()
   figure.add(rig.body)
   scene.add(figure)
   return { figure, rig }
@@ -252,9 +252,9 @@ export class MarketScene {
   private perspective = false
   private avatars = new Map<number, Avatar>()
   private crates: Group[]
-  private marker = new Mesh(new TorusGeometry(.43, .031, 6, 24), new MeshBasicMaterial({ color: "#fbe28e" }))
+  private marker = new Mesh(new TorusGeometry(.43, .031, 6, 24), new MeshBasicMaterial({ color: "#ffe267" }))
   private focus = new Mesh(new RingGeometry(.62, .74, 32), new MeshBasicMaterial({
-    color: "#ffd58b", transparent: true, opacity: .75, depthWrite: false,
+    color: "#f5efdc", transparent: true, opacity: .75, depthWrite: false,
   }))
   private ripples: InstancedMesh
   private labels: LabelEntry[] = []
@@ -541,7 +541,7 @@ export class MarketScene {
   private avatar(slot: number, position: Point) {
     let avatar = this.avatars.get(slot)
     if (avatar) return avatar
-    const { figure, rig } = buildAvatar(this.scene, slot)
+    const { figure, rig } = buildAvatar(this.scene)
     figure.position.set(position.x, 0, position.z)
     const tag = document.createElement("span")
     tag.className = "name-tag"
