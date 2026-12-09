@@ -90,3 +90,7 @@ These are precise page links for collecting reference photos/documents later, no
 | V15 | Search local maritime museums/national archives worldwide for baskets, sacks, bales, jars, timber, scales, handcarts, boats, warehouses, ropes, cranes, forklifts, clothing and animation references | Q | Require period/location-specific records, not generic stock or AI images |
 
 For each chapter build a small curated board covering cargo/container shape, vessel, quay/market architecture, handling equipment, worker clothing/poses, workflow spatial arrangement and visual cues. Identify what is missing and rights status. No final asset files in this seed PR.
+
+## Task interaction review extension
+
+[Evidence ledger TL-E01–09](reports/R-SYS-task-interactions.md#evidence-ledger) distinguishes re-opened developer Overcooked account, FAO chapter 3 and Game Accessibility Guidelines from inherited report leads. Benchmark official pages and studies remain read/located in the research report, not independently examined here except those three reopened sources. No timestamped walkthrough claimed. Cross-reference existing G01–G12/O01/D06; use TL IDs for findings, do not duplicate source IDs. PR #30–32 are separate pending specialist reports.

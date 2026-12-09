@@ -59,3 +59,7 @@ These are not code packages, but releases and promotions depend on them.
 ## Parallel research (not shipped work)
 
 [Maritime research tracker](research/maritime/tracker.md) tracks the owner-directed campaign/port-history/asset research separately. Draft, catalog and role briefs are seeded; specialist work is unassigned. No new gameplay packages are authorized by that draft. Keep the existing queue and verification gates; orchestrator integrates accepted findings and owner-approved prototype scope in later PRs.
+
+## G0d research review (proposed, not shipped)
+
+[Reviewed core-loop and task library](research/maritime/reports/R-SYS-task-interactions.md) integrates the two recent Deep Research directions and reconciles open PRs #30–34 as of main a91aa43. G0d remains P0 review; A3 human baseline not started. TL-X1a reuses manifest orders from #33 if accepted, TL-X1b tests recoverable staging separately, TL-X2 bounded verify, TL-X3 cart conditional. Waves only with productive work: #33 reports ~94% bot idle for waves-only and all Crew wins; #34 jam experiment also reports no Smuggler wins. Branch results not rerun. Do not mark any open PR as done or duplicate its implementation; reconcile overlapping protocol changes before integration. Existing G0/E1A/E2 packages remain authoritative; no default promotion.

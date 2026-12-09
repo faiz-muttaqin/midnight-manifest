@@ -88,3 +88,7 @@ First settle current G0/A3 and protect default rules. Research can proceed paral
 ## Owner play feedback: immediate core-loop priority
 
 [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md) reinforces that asset variety and campaign length alone cannot fix the current delivery race. In the reported assisted session, the owner was Smuggler and the three West Pier loads were logged by 15s. Prioritize G0d review of meaningful logistics obstacles (receive/offload, order routing, capacity, recoverable disruptions, route decisions) and role agency; use documented real problems, not busywork or inflated walking. Visuals were positively received. Fix current game in parallel; the larger historical campaign must reuse a tested loop rather than repeat a shallow task 80 times.
+
+## Task library and CH01 prototype refinement
+
+[Reviewed task interactions](reports/R-SYS-task-interactions.md) proposes T01–T15 reusable families, TL-X1a manifest matching, TL-X1b staging, TL-X2 bounded verification and TL-X3 conditional cart. Teach matching, practise with existing verify, combine one enhanced task; no fixed curriculum rewrite or 4% law. Preserve simple world interactions, original historical inspiration, meaningful choices and recovery, role-neutral tasks and no forced waits. R-LEVEL reconciles candidate matrix after reviewed CH01 cases and human tests; 80–120 slots remain a scope hypothesis.

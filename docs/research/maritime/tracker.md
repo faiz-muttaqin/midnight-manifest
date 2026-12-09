@@ -63,3 +63,7 @@ Next integration PR should record actual owner, assignment date, report paths an
 ## Linked immediate game review
 
 OWNER-PLAY-001 / G0d: [owner gameplay feedback](../../review-owner-gameplay-2026-12-09.md), 15s displayed final delivery, human Smuggler, reported bots. P0 current-loop review in the [implementation tracker](../../tracker.md); research inputs R-SYS/R-LEVEL/R-OPS-01/R-BENCH/R-QA. Unassigned. DEC-009 (owner direction): prioritize meaningful logistical decisions and physical/operational obstacles over slowing bots or expanding content; alternatives and acceptance require evidence. No new implementation approved, no change to S0–S5 campaign gates.
+
+## Research integration proposal (2026-12-09)
+
+R-SYS partial report: [core-loop and task interactions](reports/R-SYS-task-interactions.md), **Reviewed with revisions (integration author); independent review pending**. Full R-SYS/R-LEVEL/R-ARCH still open. Main a91aa43; PR #30 R-BENCH, #31 R-LEARN, #32 R-OPS-01 submitted/open at review; #33 G0 and #34 E2 implementation PRs open. No claim of assigned agents or accepted full packets. Orchestrator refresh heads and review independently. DEC-010 proposed: TL-X1a reuse manifest orders, isolate staging, then verify, conditional cart; reject arbitrary delays, waves without productive work, compulsory modal minigames. DEC-011 proposed: preserve current seal/role rules in task experiments, compare sabotage and E3 separately. See TL-E01–09 and pending QA/owner gate. No change to S0–S5 or level matrix.

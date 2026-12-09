@@ -118,3 +118,7 @@ See [playtesting](playtesting.md#stage-two-experiment-protocol), [bot plan](bots
 ## Owner gameplay review — G0d (P0)
 
 [Owner play feedback](review-owner-gameplay-2026-12-09.md) records a separate human-Smuggler session with three West Pier deliveries at 10/12/15s. Positive visual feedback; logistics loop felt too quick and lacked real challenges. Review root causes beyond bot speed: parallel workload, route dominance, optional job capacity, inbound/outbound order flow, recoverable obstacles and Smuggler opportunity. G0d is a P0 design review complementary to G0a/b/c, A3, B2, E1A and E2, not a new default or a campaign dependency. Test one change at a time, no artificial waiting/empty walking, role-specific human opportunities and enjoyment before promotion.
+
+## Task-depth review: G0d refinement
+
+[Core-loop and Task Design Library](research/maritime/reports/R-SYS-task-interactions.md) refines G0d: choose meaningful destinations/priority/recovery rather than additional buttons or timers. TL-X1a direct manifest (reuse #33), then optional staging TL-X1b, bounded verify TL-X2, conditional cart TL-X3; separate waves, capacity, geometry and sabotage. Current open #33/#34 evidence does not establish fun or role balance. Human A3 and one-factor comparison remain prerequisites to promotion. No new default or campaign release commitment.
