@@ -8,7 +8,7 @@ import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, CARRY_MS, CARRY_WARN_MS, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
   placesFor, waveOf, type ArrivalId, type FlowId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
   JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
   pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
@@ -40,6 +40,9 @@ type Player = {
   movedAt: number
   actedAt: number
   carryUntil: number
+  /** G0 1g.2: the carry warning has been sent for this crate, and the pause state last published to this seat. */
+  carryWarned: boolean
+  carryPaused: boolean
   pickupHold: { crate: number; until: number } | null
   deliveries: number
   sharedFindings: number
@@ -78,7 +81,7 @@ const ignoreNotice: Reply = () => {}
 const reservedCodes = new Set<string>()
 /** How long a player who set a crate down, or let its carry time run out, must wait to take that crate again. */
 export const PICKUP_HOLD_MS = 12_000
-export const CARRY_MS = 24_000
+export { CARRY_MS }
 const configuredMinimum = Number(process.env.MIN_PLAYERS ?? 4)
 const minimumPlayers = Number.isInteger(configuredMinimum) &&
   configuredMinimum >= 2 && configuredMinimum <= MAX_PLAYERS ? configuredMinimum : 4
@@ -134,7 +137,7 @@ function createPlayer(slot: number, name: string, position: Point, bot: BotContr
     slot, name, bot, online: true, departed: false, ready: bot !== null, role: null,
     position, carry: null, charges: 0, found: null, vote: null,
     sequence: 0, seenInput: false, mask: 0, movedAt: 0, actedAt: -Infinity,
-    carryUntil: 0, pickupHold: null, deliveries: 0, sharedFindings: 0, job: null,
+    carryUntil: 0, carryWarned: false, carryPaused: false, pickupHold: null, deliveries: 0, sharedFindings: 0, job: null,
   }
 }
 
@@ -601,6 +604,8 @@ export class MarketRoom extends Room {
         jamCooldownMs: me.role === "smuggler" ? Math.max(0, this.jamReadyAt - now) : 0,
         job: me.job && { action: me.job.action, pier: stationPier(me.job.station), station: me.job.station, ms: Math.max(0, me.job.until - now) },
         deliveries: me.deliveries, sharedFindings: me.sharedFindings,
+        carryMs: me.carry === null ? null : Math.max(0, me.carryUntil - this.carryReference(now)),
+        carryPause: me.carry === null ? null : this.carryPause(me),
       },
       result: this.result,
     }
@@ -613,6 +618,22 @@ export class MarketRoom extends Room {
     if (tide.stage === "closed") return { pier: tide.pier, stage: "closed", ms: Math.max(0, tide.until - now) }
     const reference = this.meeting && this.investigation === "M2" ? this.meeting.began : now
     return { pier: tide.pier, stage: "warning", ms: Math.max(0, tide.startAt - reference) }
+  }
+
+  /**
+   * Why this seat's carry time stands still, if it does: it is at the shared scale needing a check, the tide holds a pier, or an
+   * audit or meeting is running. These are the same pauses that keep the carry time from running (see tick, advanceTide and the
+   * audit and meeting resume code); this only reports them to the carrier.
+   */
+  private carryPause(player: Player): RoomView["me"]["carryPause"] {
+    if (this.phase === "audit" || this.phase === "meeting") return "meeting"
+    if (this.tide?.stage === "closed") return "tide"
+    return this.protectQueuedCarry && this.atScaleForCheck(player) ? "scale" : null
+  }
+
+  /** The clock the remaining carry time is read against: frozen at the start of an audit or meeting, whose pause is added back on resume. */
+  private carryReference(now: number) {
+    return this.phase === "audit" ? this.auditBegan : this.phase === "meeting" && this.meeting ? this.meeting.began : now
   }
 
   /** True while this seat is next to the shared scale needing a check for the crate it carries, or is being checked. */
@@ -793,6 +814,8 @@ export class MarketRoom extends Room {
 
     for (const player of this.players.values()) {
       if (this.protectQueuedCarry && this.phase === "shift" && player.carry !== null && this.atScaleForCheck(player)) player.carryUntil += TICK_MS
+      if (this.phase === "shift" && player.carry !== null) this.watchCarry(player, now)
+      else player.carryPaused = false
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
         player.pickupHold = { crate: player.carry, until: now + PICKUP_HOLD_MS }
         this.track("crate_return", { crate: player.carry, cause: "timeout" }, player)
@@ -935,6 +958,7 @@ export class MarketRoom extends Room {
       player.carry = target.id
       this.track("crate_pickup", { crate: target.id }, player)
       player.carryUntil = this.now() + CARRY_MS
+      player.carryWarned = false
       reply("Take the crate to the Weighhouse.")
       return this.publish()
     }
@@ -1276,12 +1300,30 @@ export class MarketRoom extends Room {
     return " " + (lines.length ? lines.join(". ") + "." : "No jams are logged at " + pierLabel(pier) + " or the Weighhouse.")
   }
 
+  /**
+   * Tells the carrier when the pause state of their carry time changes (the client counts down on its own between views), and
+   * warns them once when 8 s are left. The warning is a notice, so it is text and reaches screen readers through the toast.
+   */
+  private watchCarry(player: Player, now: number) {
+    const paused = this.carryPause(player) !== null
+    if (paused !== player.carryPaused) {
+      player.carryPaused = paused
+      this.publish()
+    }
+    if (!paused && !player.carryWarned && player.carryUntil - now <= CARRY_WARN_MS && player.carryUntil > now) {
+      player.carryWarned = true
+      const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
+      if (client) this.notice(client, "Your crate goes back to the Warehouse in " + Math.ceil((player.carryUntil - now) / 1_000) + " s. Load it or drop it.")
+    }
+  }
+
   private releaseCargo(player: Player, backToWarehouse: boolean) {
     if (player.carry === null) return
     const crate = this.cargo[player.carry]
     crate.position = backToWarehouse ? this.layout.cargoSlots[crate.id] : player.position
     crate.carrier = null
     player.carry = null
+    player.carryWarned = false
   }
 
   private shareEvidence(player: Player) {

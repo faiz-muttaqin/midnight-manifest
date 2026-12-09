@@ -4,6 +4,9 @@ export type Seal = "Square" | "Triangle" | "Circle"
 export type LayoutId = "compact" | "canals"
 
 export const TICK_MS = 50
+/** How long a seat may carry one crate before it goes back to the Warehouse, and when the carrier is warned (G0 1g.2). */
+export const CARRY_MS = 24_000
+export const CARRY_WARN_MS = 8_000
 export const MAX_PLAYERS = 8
 export const ROUND_MS = 6 * 60 * 1_000
 /** Shared role intro before every shift. The departure clock, movement and bots all start when it ends. */

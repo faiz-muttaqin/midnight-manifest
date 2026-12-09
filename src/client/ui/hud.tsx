@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { type CrateView, type ScaleEntry, type ScaleState } from "../../shared/protocol"
-import { ROUND_MS, pierLabel, portPace, type PortPace, type Pier, type Seal } from "../../shared/world"
+import { CARRY_MS, CARRY_WARN_MS, ROUND_MS, pierLabel, portPace, type PortPace, type Pier, type Seal } from "../../shared/world"
 import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
 import { Countdown, timeText } from "./countdown"
@@ -145,11 +145,58 @@ export function Objective({ text }: { text: string }) {
   )
 }
 
-export function HeldCrate({ crate, seal, verified, onDrop }: {
+const PAUSE_TEXT = { scale: "Paused at the scale", tide: "Paused while the tide holds a pier", meeting: "Paused for the meeting" } as const
+
+/** Time left on the carried crate, counted down locally from the value the server sent. Stands still while paused. */
+export function useCarryRemaining(carryMs: number | null | undefined, paused: boolean, receivedAt: number | undefined) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (carryMs == null || paused) return
+    const update = window.setInterval(() => tick((value) => value + 1), 250)
+    return () => window.clearInterval(update)
+  }, [carryMs, paused, receivedAt])
+  if (carryMs == null) return null
+  return paused || receivedAt === undefined ? carryMs : Math.max(0, carryMs - (performance.now() - receivedAt))
+}
+
+/**
+ * The carry timer: a ring that drains (a shape, so it works without colour) and text. It reads "Returns in 8 s", or why it is
+ * paused. At the warning time the text is bold with a bar mark, and the server sends a notice once. No animation: the ring just
+ * steps, so reduced motion needs nothing special.
+ */
+export function CarryTimer({ carryMs, carryPause, receivedAt }: {
+  carryMs: number; carryPause: "scale" | "tide" | "meeting" | null; receivedAt?: number
+}) {
+  const remaining = useCarryRemaining(carryMs, carryPause !== null, receivedAt) ?? carryMs
+  const seconds = Math.ceil(remaining / 1_000)
+  const urgent = carryPause === null && remaining <= CARRY_WARN_MS
+  const radius = 11
+  const circumference = 2 * Math.PI * radius
+  const fraction = Math.min(1, Math.max(0, remaining / CARRY_MS))
+  return (
+    <div className="carry-timer" data-urgent={urgent} data-paused={carryPause !== null}>
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <circle cx="14" cy="14" r={radius} className="carry-ring-track" />
+        <circle cx="14" cy="14" r={radius} className="carry-ring-fill" transform="rotate(-90 14 14)"
+          strokeDasharray={circumference} strokeDashoffset={circumference * (1 - fraction)} />
+        {carryPause !== null && <path d="M11 10v8M17 10v8" className="carry-ring-pause" />}
+        {urgent && <path d="M14 8v7M14 18v1.5" className="carry-ring-alert" />}
+      </svg>
+      <span className="carry-text">
+        {carryPause !== null ? PAUSE_TEXT[carryPause] : "Returns in " + seconds + " s"}
+      </span>
+    </div>
+  )
+}
+
+export function HeldCrate({ crate, seal, verified, onDrop, carryMs, carryPause = null, receivedAt }: {
   crate: CrateView
   seal: Seal
   verified: boolean
   onDrop?: () => void
+  carryMs?: number | null
+  carryPause?: "scale" | "tide" | "meeting" | null
+  receivedAt?: number
 }) {
   return (
     <div className="held-row">
@@ -162,6 +209,7 @@ export function HeldCrate({ crate, seal, verified, onDrop }: {
             {" "}{verified ? crate.check === "quick" ? "Quick check only" : "Verified" : "Needs inspection"}
           </span>
           {crate.destination && <DestinationTag pier={crate.destination} />}
+          {carryMs != null && <CarryTimer carryMs={carryMs} carryPause={carryPause} receivedAt={receivedAt} />}
         </div>
       </div>
       {onDrop && (
