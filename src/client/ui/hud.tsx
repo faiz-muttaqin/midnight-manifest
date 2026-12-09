@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { type CrateView } from "../../shared/protocol"
+import { type CrateView, type ScaleState } from "../../shared/protocol"
 import { pierLabel, type Pier, type Seal } from "../../shared/world"
 import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
@@ -158,6 +158,20 @@ export function DestinationTag({ pier }: { pier: Pier }) {
       <span aria-hidden="true">{pier === "west" ? "◀" : "▶"}</span>
       {" "}Ordered to {pierLabel(pier)}
     </span>
+  )
+}
+
+/** Shared scale (G0): whether the scale is in use, for how long, and how many seats wait. */
+export function ScalePill({ state, receivedAt, names }: { state: ScaleState; receivedAt: number; names: Record<number, string> }) {
+  const busy = state.by !== null
+  return (
+    <div className="pill scale-pill" data-busy={busy} role="status">
+      <Icon name="scale" />
+      <span>
+        {busy ? <>Scale · {names[state.by!] ?? "Someone"} · <Countdown ms={state.busyMs} receivedAt={receivedAt} /></> : "Scale free"}
+        {state.queue > 0 && <> · {state.queue} waiting</>}
+      </span>
+    </div>
   )
 }
 

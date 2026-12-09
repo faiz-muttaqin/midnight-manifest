@@ -187,8 +187,27 @@ const sabotage = carryGoal("sabotage", TIER.sabotage,
     action: "stamp",
   }))
 
-const weigh = carryGoal("weigh", TIER.weigh, ({ view }) => !view.me.verified,
-  ({ layout }) => ({ target: layout.weighhouse, action: "weigh" }))
+/**
+ * At the shared scale (G0 card P3) a bot waits beside a busy scale instead of trying it, then inspects as usual.
+ * The same rule and the same public information as a human: who is using the scale is on every seat's screen.
+ */
+const weigh: Goal = {
+  id: "weigh",
+  score(context) {
+    if (!inShift(context)) return 0
+    return held(context.view) && !context.view.me.verified ? TIER.weigh : 0
+  },
+  run(context, seat) {
+    if (!inShift(context)) return WAIT
+    seat.memory.targetCrate = null
+    if (!held(context.view)) return WAIT
+    const { view, position, layout, now } = context
+    if (view.scale === "shared" && view.scaleState.by !== null && view.scaleState.by !== view.me.slot) {
+      return { mask: headingTo(position, layout.weighhouse, layout) }
+    }
+    return seat.station.step(position, layout.weighhouse, "weigh", now, layout)
+  },
+}
 
 /**
  * A crate with a manifest order goes to its ordered pier, for both roles. Otherwise pick the open pier

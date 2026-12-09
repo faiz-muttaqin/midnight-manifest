@@ -741,3 +741,6 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .dest-tag { display: block; margin-top: 2px; font-weight: 700; color: #fff3d8; }
 .pill.wave-pill[data-soon="true"] { border-color: var(--gold); animation: wave-pulse 1.2s ease-in-out infinite; }
 @keyframes wave-pulse { 50% { background: #3a3318f2; } }
+
+/* G0 shared scale: occupancy pill. */
+.pill.scale-pill[data-busy="true"] { border-color: var(--gold); }

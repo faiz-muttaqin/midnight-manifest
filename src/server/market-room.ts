@@ -5,10 +5,10 @@ import {
   CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
-  AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
+  AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, ORDERS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId,
+  SLOW_LOAD_MS, ARRIVALS, ORDERS, SCALES, SCALE_CHECK_MS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId, type ScaleId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -41,7 +41,7 @@ type Player = {
   deliveries: number
   sharedFindings: number
   /** A timed job at a pier (B2). It completes in tick() and stops if the player leaves the pier. */
-  job: { action: "load" | "prep"; pier: Pier; until: number; crate: number | null } | null
+  job: { action: "load" | "prep" | "check"; pier: Pier | null; until: number; crate: number | null } | null
 }
 
 type Reply = (text: string) => void
@@ -144,6 +144,7 @@ export class MarketRoom extends Room {
   private jobs: JobsId = "standard"
   private arrival: ArrivalId = "start"
   private orders: OrdersId = "any"
+  private scale: ScaleId = "single"
   /** When each pier's preparation runs out (B2). Zero when not prepared. */
   private prepared: Record<Pier, number> = { west: 0, east: 0 }
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
@@ -206,6 +207,7 @@ export class MarketRoom extends Room {
     this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
     this.onMessage("arrival", (client, id: unknown) => this.configureArrival(client, id))
     this.onMessage("orders", (client, id: unknown) => this.configureOrders(client, id))
+    this.onMessage("scale", (client, id: unknown) => this.configureScale(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -356,6 +358,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureScale(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !SCALES.some((variant) => variant === id) || id === this.scale) return
+    this.scale = id as ScaleId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureInvestigation(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !INVESTIGATIONS.some((variant) => variant === id) || id === this.investigation) return
@@ -450,6 +460,8 @@ export class MarketRoom extends Room {
       jobs: this.jobs,
       arrival: this.arrival,
       orders: this.orders,
+      scale: this.scale,
+      scaleState: this.scaleState(now),
       nextWave: this.nextWave(now),
       preparedMs: {
         west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
@@ -478,6 +490,16 @@ export class MarketRoom extends Room {
       },
       result: this.result,
     }
+  }
+
+  /** The shared scale: who is inspecting, for how long, and how many seats wait beside it with a crate that has not been inspected. */
+  private scaleState(now: number): RoomView["scaleState"] {
+    if (this.scale !== "shared") return { busyMs: 0, by: null, queue: 0 }
+    const using = [...this.players.values()].find((player) => player.job?.action === "check")
+    const waiting = [...this.players.values()].filter((player) => player !== using && player.online && !player.job &&
+      player.carry !== null && !this.cargo[player.carry].checked &&
+      within(player.position, this.layout.weighhouse, INTERACT_RANGE + 1)).length
+    return { busyMs: using?.job ? Math.max(0, using.job.until - now) : 0, by: using?.slot ?? null, queue: waiting }
   }
 
   /** The next wave still to reach the Warehouse, with the time left on the departure clock's frame of reference. */
@@ -709,7 +731,7 @@ export class MarketRoom extends Room {
       return this.publish()
     }
     if (action === "weigh" && within(player.position, this.layout.weighhouse)) {
-      return this.weigh(player, crate, reply)
+      return this.scale === "shared" ? this.startInspection(player, crate, reply) : this.weigh(player, crate, reply)
     }
     if (action === "stamp" || action === "load") {
       const stations = action === "stamp" ? this.layout.stamps : this.layout.piers
@@ -720,6 +742,20 @@ export class MarketRoom extends Room {
       }
     }
     this.refuse(reply, label, "wrong_station", "Move closer to the right station.", player)
+  }
+
+  /**
+   * Shared scale: one inspection at a time. It is a timed job, so it frees itself when it ends, and a seat that
+   * walks away, disconnects or is caught in an investigation releases it at once. The result is the ordinary
+   * inspection (see weigh), applied when the job commits.
+   */
+  private startInspection(player: Player, crate: Cargo, reply: Reply) {
+    if (this.scaleState(this.now()).by !== null) {
+      return this.refuse(reply, "weigh", "scale_busy", "The scale is in use. Wait for the inspection to finish.", player)
+    }
+    player.job = { action: "check", pier: null, until: this.now() + SCALE_CHECK_MS, crate: crate.id }
+    reply("Inspecting. Stay at the scale.")
+    this.publish()
   }
 
   private weigh(player: Player, crate: Cargo, reply: Reply) {
@@ -828,22 +864,27 @@ export class MarketRoom extends Room {
         const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
         if (client) this.notice(client, text)
       }
-      const stopped = !player.online || player.departed || this.closure?.pier === job.pier ||
-        !within(player.position, this.layout.piers[job.pier]) || job.action === "load" && player.carry !== job.crate
+      const check = job.action === "check"
+      const stopped = !player.online || player.departed ||
+        (check ? !within(player.position, this.layout.weighhouse) || player.carry !== job.crate
+          : this.closure?.pier === job.pier || !within(player.position, this.layout.piers[job.pier!]) ||
+            job.action === "load" && player.carry !== job.crate)
       if (stopped) {
         player.job = null
-        reply((job.action === "load" ? "Loading" : "Preparing") + " stopped.")
+        reply((check ? "Inspecting" : job.action === "load" ? "Loading" : "Preparing") + " stopped.")
         this.publish()
       } else if (now >= job.until) {
         player.job = null
-        if (job.action === "prep") {
-          this.prepared[job.pier] = now + PREPARED_MS
-          this.track("pier_prepared", { pier: job.pier }, player)
+        if (check) {
+          this.weigh(player, this.cargo[job.crate!], reply)
+        } else if (job.action === "prep") {
+          this.prepared[job.pier!] = now + PREPARED_MS
+          this.track("pier_prepared", { pier: job.pier! }, player)
           this.tell("prepared", player, null, job.pier)
-          reply(pierLabel(job.pier) + " is prepared. Crates load there instantly for a while.")
+          reply(pierLabel(job.pier!) + " is prepared. Crates load there instantly for a while.")
           this.publish()
         } else {
-          this.completeLoad(player, this.cargo[job.crate!], job.pier, reply)
+          this.completeLoad(player, this.cargo[job.crate!], job.pier!, reply)
           if (this.phase === "results") return
         }
       }

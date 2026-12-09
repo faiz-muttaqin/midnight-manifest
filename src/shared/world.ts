@@ -65,6 +65,15 @@ export function waveOf(index: number, count: number) {
 export type OrdersId = "any" | "manifest"
 export const ORDERS: readonly OrdersId[] = ["any", "manifest"]
 
+/**
+ * Weighhouse variants (experiment G0, card P3, step B1). `single` is the default: an instant inspection with no
+ * limit on how many seats use the Weighhouse at once. `shared` serves one crate at a time: an inspection is a
+ * timed job at the scale (fictional duration), seats wait for a free scale, and the result is the same as before.
+ */
+export type ScaleId = "single" | "shared"
+export const SCALES: readonly ScaleId[] = ["single", "shared"]
+export const SCALE_CHECK_MS = 2_000
+
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
   "north_crossing" | "canal_walk"

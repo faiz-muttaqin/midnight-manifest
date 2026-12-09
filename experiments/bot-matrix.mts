@@ -27,6 +27,8 @@ type Config = {
   jobs: "standard" | "prep"
   arrival: "start" | "waves"
   orders: "any" | "manifest"
+  /** Weighhouse variant (G0 card P3). The default is `single`. */
+  scale: "single" | "shared"
   /** Bot teammate etiquette (G0). The pre-G0 behaviour is `false`. */
   etiquette: boolean
   smugglerSeat: number
@@ -37,7 +39,7 @@ type Config = {
 type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; seeds: number
-  arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; policies?: Policy[]
+  arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
 }
 const SUITES: Record<string, Suite> = {
   smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 1 },
@@ -60,8 +62,14 @@ const SUITES: Record<string, Suite> = {
   },
   // G0: cargo waves (O1) and manifest orders (O2) alone and combined, with bot etiquette off and on, against the
   // default. Idle and cooperative human proxies, human Crew and human Smuggler, both cargo profiles.
+  // G0 card P3, step B1: the shared scale (capacity only) alone and with waves, orders and pier prep, against the default Weighhouse.
+  "g0-scale": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], scales: ["single", "shared"], jobs: ["standard", "prep"], etiquette: [true],
+    policies: ["idle", "cooperative"], seeds: 3,
+  },
   "g0-smoke": {
-    seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"],
+    seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"], scales: ["single", "shared"],
     arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [false, true], policies: ["idle", "cooperative"], seeds: 1,
   },
   // G0 follow-up: does pier prep (B2) give the wait between waves something to do?
@@ -155,18 +163,26 @@ function summarise(rounds: any[]) {
 function summariseG0(rounds: any[]) {
   const rows = new Map<string, any[]>()
   for (const round of rounds) {
-    const key = [round.arrival, round.orders, round.etiquette ? "etiquette" : "no-etiquette", round.cargo, round.seats, round.layout,
+    const key = [round.arrival, round.orders, round.scale + (round.etiquette ? "" : "-no-etiquette"), round.cargo, round.seats, round.layout,
       round.smugglerSeat === 0 ? "human-smuggler" : "human-crew", round.policy].join("|")
     rows.set(key, [...(rows.get(key) ?? []), round])
   }
   const round1 = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
   const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null
   const out = [...rows.entries()].map(([key, group]) => {
-    const [arrival, orders, etiquette, cargo, seats, layout, humanRole, policy] = key.split("|")
+    const [arrival, orders, scale, cargo, seats, layout, humanRole, policy] = key.split("|")
+    const waits = group.flatMap((round) => round.blockedWaits as number[])
     const seconds = group.map((round) => round.seconds as number)
     const defined = (values: (number | null)[]) => values.filter((value): value is number => value !== null)
     return {
-      arrival, orders, etiquette, cargo, seats: Number(seats), layout, humanRole, policy, rounds: group.length,
+      arrival, orders, scale, cargo, seats: Number(seats), layout, humanRole, policy, rounds: group.length,
+      smugglerWins: group.filter((round) => round.winner === "smuggler").length,
+      queueWaitP50: waits.length ? percentile(waits, .5) : null, queueWaitP90: waits.length ? percentile(waits, .9) : null,
+      findings: group.reduce((sum, round) => sum + round.findings, 0),
+      // Decisions per seat per minute: accepted meaningful actions divided by seats and round minutes.
+      actionsPerSeatMinute: mean(group.map((round) => (round.events as unknown[]).length / round.seats / (round.seconds / 60))),
+      blockedSecondsPerRound: mean(group.map((round) => (round.blockedWaits as number[]).reduce((a, b) => a + b, 0) / 1000)),
+      scaleBusyRefusals: group.reduce((sum, round) => sum + round.scaleBusyRefusals, 0),
       crewWins: group.filter((round) => round.winner === "crew").length,
       p10: round1(percentile(seconds, .1)), median: round1(percentile(seconds, .5)), p90: round1(percentile(seconds, .9)),
       under30: group.filter((round) => round.seconds < 30).length,
@@ -191,7 +207,7 @@ function summariseG0(rounds: any[]) {
     }
   })
   // Verified timing breakdown of the default (arrival start, orders any, no etiquette), from the round events.
-  const base = rounds.filter((round) => round.arrival === "start" && round.orders === "any" && !round.etiquette)
+  const base = rounds.filter((round) => round.arrival === "start" && round.orders === "any" && round.scale === "single" && !round.etiquette)
   const gaps = { start_to_first_take: [] as number[], take_to_weigh: [] as number[], weigh_to_load: [] as number[], start_to_first_load: [] as number[] }
   for (const round of base) {
     const events = round.events as [number, string, number][]
@@ -263,7 +279,15 @@ async function runWorker(suite: Suite) {
   let rejected = 0
   const refuse = room.refuse.bind(room)
   let wrongPier = 0
-  room.refuse = (...args: any[]) => { rejected++; if (args[2] === "wrong_pier") wrongPier++; return refuse(...args) }
+  let scaleBusyRefusals = 0
+  let refusalReasons: Record<string, number> = {}
+  room.refuse = (...args: any[]) => {
+    rejected++
+    refusalReasons[args[2]] = (refusalReasons[args[2]] ?? 0) + 1
+    if (args[2] === "wrong_pier") wrongPier++
+    if (args[2] === "scale_busy") scaleBusyRefusals++
+    return refuse(...args)
+  }
 
   // G0d metrics: every processed, accepted action, with the seat and the time since the shift began.
   let tracking = false
@@ -293,11 +317,11 @@ async function runWorker(suite: Suite) {
     for (const layout of suite.layouts) for (const difficulty of suite.difficulties) for (const cargo of suite.cargo ?? ["baseline"])
       for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
       for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
-      for (const etiquette of suite.etiquette ?? [false]) {
+      for (const etiquette of suite.etiquette ?? [false]) for (const scale of suite.scales ?? ["single"]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, etiquette, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, etiquette, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -316,6 +340,7 @@ async function runWorker(suite: Suite) {
     room.configureJobs(host, config.jobs)
     room.configureArrival(host, config.arrival)
     room.configureOrders(host, config.orders)
+    room.configureScale(host, config.scale)
     room.destinationSeed = config.seed * 7919 + config.smugglerSeat
     const roster = [...room.players.values()]
     assert.equal(roster.length, config.seats)
@@ -364,6 +389,11 @@ async function runWorker(suite: Suite) {
     let stuckSeconds = 0
     const anchors = new Map<number, { x: number; z: number }>()
     wrongPier = 0
+    scaleBusyRefusals = 0
+    refusalReasons = {}
+    // Scale queue: a seat waiting beside the scale with an unchecked crate, counted only while another seat is using it.
+    const blocked = new Map<number, number>()
+    const blockedWaits: number[] = []
     events = []
     roundStart = start
     smugglerTakes = 0
@@ -381,6 +411,19 @@ async function runWorker(suite: Suite) {
       if (config.policy === "hoarder" && room.phase === "shift") hoard(human, level)
       actedTick.clear()
       room.tick()
+      if (config.scale === "shared" && room.phase === "shift") {
+        const using = [...room.players.values()].find((player: any) => player.job?.action === "check")
+        for (const player of room.players.values()) {
+          const crate = player.carry === null ? null : room.cargo[player.carry]
+          const waiting = crate && !crate.checked && !player.job && within(player.position, level.weighhouse)
+          if (waiting && using && using !== player) blocked.set(player.slot, (blocked.get(player.slot) ?? 0) + TICK_MS)
+          else if (blocked.has(player.slot) && (player.job || !waiting)) {
+            // Started a check (or gave up): the wait ends here.
+            if (player.job) blockedWaits.push(blocked.get(player.slot) as number)
+            blocked.delete(player.slot)
+          }
+        }
+      }
       if (room.phase === "shift") {
         // Active: moved, doing a timed job or acted this tick. Idle: none of these, with nothing to do or waiting.
         for (const player of room.players.values()) {
@@ -464,6 +507,9 @@ async function runWorker(suite: Suite) {
       smugglerTakes,
       smugglerAttempts,
       wrongPier,
+      blockedWaits,
+      scaleBusyRefusals,
+      refusalReasons,
       events: timeline,
       trace: trace.toString(16),
       intents,
