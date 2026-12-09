@@ -36,6 +36,8 @@ type Player = {
   sharedFindings: number
 }
 
+type Reply = (text: string) => void
+
 type Cargo = {
   id: number
   position: Point
@@ -115,6 +117,14 @@ export class MarketRoom extends Room {
   private roundStartedAt = 0
   private shuttingDown = false
 
+  protected now() {
+    return performance.now()
+  }
+
+  protected chooseSmuggler(playerCount: number) {
+    return randomInt(playerCount)
+  }
+
   onCreate(options: { version?: number }) {
     if (options.version !== VERSION) throw new ServerError(4216, "Reload to get the current game version.")
     if (reservedCodes.size >= roomLimit) throw new ServerError(4216, "All rooms are occupied. Try again shortly.")
@@ -124,10 +134,22 @@ export class MarketRoom extends Room {
     this.onMessage("ready", (client) => this.toggleReady(client))
     this.onMessage("start", (client) => this.startRound(client))
     this.onMessage("again", (client) => this.rematch(client))
-    this.onMessage("interact", (client, interaction: unknown) => this.interact(client, interaction))
-    this.onMessage("share", (client) => this.shareEvidence(client))
-    this.onMessage("audit", (client) => this.startAudit(client))
-    this.onMessage("vote", (client, pier: unknown) => this.vote(client, pier))
+    this.onMessage("interact", (client, action: unknown) => {
+      const player = this.players.get(client.sessionId)
+      if (player) this.interact(player, action, (text) => this.notice(client, text))
+    })
+    this.onMessage("share", (client) => {
+      const player = this.players.get(client.sessionId)
+      if (player) this.shareEvidence(player)
+    })
+    this.onMessage("audit", (client) => {
+      const player = this.players.get(client.sessionId)
+      if (player) this.startAudit((text) => this.notice(client, text))
+    })
+    this.onMessage("vote", (client, pier: unknown) => {
+      const player = this.players.get(client.sessionId)
+      if (player && this.vote(player, pier) && this.phase === "audit") this.sendView(client)
+    })
     this.onMessageBytes("input", (client, bytes: Uint8Array) => this.input(client, bytes))
     this.track("room_create")
   }
@@ -213,10 +235,13 @@ export class MarketRoom extends Room {
 
   private sendView(client: Client) {
     const me = this.players.get(client.sessionId)
-    if (!me) return
-    const now = performance.now()
+    if (me) client.send("view", this.viewFor(me))
+  }
+
+  protected viewFor(me: Player): RoomView {
+    const now = this.now()
     const held = me.carry === null ? null : this.cargo[me.carry]
-    const view: RoomView = {
+    return {
       code: this.roomId,
       phase: this.phase,
       clockMs: Math.max(0, this.roundEnd - now),
@@ -239,7 +264,6 @@ export class MarketRoom extends Room {
       },
       result: this.result,
     }
-    client.send("view", view)
   }
 
   private notice(client: Client, text: string) {
@@ -247,9 +271,9 @@ export class MarketRoom extends Room {
   }
 
   // Sends the same notice as before. Telemetry records only the stable reason code.
-  private refuse(client: Client, action: ActionLabel, reason: RejectionReason, text: string) {
+  private refuse(reply: Reply, action: ActionLabel, reason: RejectionReason, text: string) {
     this.track("interaction_rejected", { action, reason })
-    this.notice(client, text)
+    reply(text)
   }
 
   // Telemetry is observational. A failing sink must never affect gameplay.
@@ -258,7 +282,7 @@ export class MarketRoom extends Room {
       telemetry.event(name, fields, {
         room: this.roomTag,
         round: this.roundId,
-        t: this.roundId === null ? null : Math.round(performance.now() - this.roundStartedAt),
+        t: this.roundId === null ? null : Math.round(this.now() - this.roundStartedAt),
       })
     } catch {
       // Swallowed by design. The sink counts its own failures.
@@ -277,11 +301,11 @@ export class MarketRoom extends Room {
     if (this.phase !== "lobby" || me?.slot !== this.host) return
     const roster = [...this.players.values()]
     if (roster.length < minimumPlayers || !roster.every((player) => player.ready && player.online)) {
-      this.refuse(client, "start", "not_all_ready", "Everyone must be ready and connected to start.")
+      this.refuse((text) => this.notice(client, text), "start", "not_all_ready", "Everyone must be ready and connected to start.")
       return
     }
     this.lock()
-    const smuggler = roster[randomInt(roster.length)]
+    const smuggler = roster[this.chooseSmuggler(roster.length)]
     this.cargo = prepareCargo()
     this.result = null
     this.evidence = []
@@ -290,9 +314,9 @@ export class MarketRoom extends Room {
     this.auditReport = null
     this.auditUsed = false
     this.sealLog = { west: new Set(), east: new Set() }
-    this.roundEnd = performance.now() + ROUND_MS
+    this.roundEnd = this.now() + ROUND_MS
     this.roundId = randomUUID()
-    this.roundStartedAt = performance.now()
+    this.roundStartedAt = this.now()
     this.phase = "shift"
     for (const player of roster) {
       player.role = player === smuggler ? "smuggler" : "crew"
@@ -315,7 +339,7 @@ export class MarketRoom extends Room {
   }
 
   private tick() {
-    const now = performance.now()
+    const now = this.now()
     if (now >= this.roundEnd) {
       this.finishRound("smuggler")
       return
@@ -357,59 +381,58 @@ export class MarketRoom extends Room {
     player.seenInput = true
     player.sequence = input.sequence
     player.mask = input.mask
-    player.movedAt = performance.now()
+    player.movedAt = this.now()
   }
 
-  private interact(client: Client, action: unknown) {
-    const player = this.players.get(client.sessionId)
-    if (!player || this.phase !== "shift" || performance.now() >= this.roundEnd) return
-    if (performance.now() - player.actedAt < 180) return
-    player.actedAt = performance.now()
+  private interact(player: Player, action: unknown, reply: Reply) {
+    if (this.phase !== "shift" || this.now() >= this.roundEnd) return
+    if (this.now() - player.actedAt < 180) return
+    player.actedAt = this.now()
     const crate = player.carry === null ? null : this.cargo[player.carry]
     const label = actionLabel(action)
     if (action === "take" && !crate) {
       const target = this.cargo.find((item) =>
         !item.loaded && item.carrier === null && within(player.position, item.position) &&
-        !(player.pickupHold?.crate === item.id && player.pickupHold.until > performance.now()))
-      if (!target) return this.refuse(client, label, "not_near_crate", "Move closer to an available crate.")
+        !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
+      if (!target) return this.refuse(reply, label, "not_near_crate", "Move closer to an available crate.")
       target.carrier = player.slot
       player.carry = target.id
       this.track("crate_pickup", { crate: target.id })
-      player.carryUntil = performance.now() + 24_000
-      this.notice(client, "Take the crate to the Weighhouse.")
+      player.carryUntil = this.now() + 24_000
+      reply("Take the crate to the Weighhouse.")
       return this.publish()
     }
 
-    if (!crate) return this.refuse(client, label, "no_crate", "Pick up a crate first.")
+    if (!crate) return this.refuse(reply, label, "no_crate", "Pick up a crate first.")
     if (action === "drop") {
       this.releaseCargo(player, false)
       return this.publish()
     }
     if (action === "weigh" && within(player.position, WEIGHHOUSE)) {
-      return this.weigh(client, player, crate)
+      return this.weigh(player, crate, reply)
     }
     if (action === "stamp" || action === "load") {
       const stations = action === "stamp" ? STAMPS : PIERS
       const pier = PIERS_LIST.find((candidate) => within(player.position, stations[candidate]))
       if (pier) {
-        if (action === "stamp") return this.stamp(client, player, crate, pier)
-        return this.load(client, player, crate, pier)
+        if (action === "stamp") return this.stamp(player, crate, pier, reply)
+        return this.load(player, crate, pier, reply)
       }
     }
-    this.refuse(client, label, "wrong_station", "Move closer to the right station.")
+    this.refuse(reply, label, "wrong_station", "Move closer to the right station.")
   }
 
-  private weigh(client: Client, player: Player, crate: Cargo) {
+  private weigh(player: Player, crate: Cargo, reply: Reply) {
     if (crate.alteredAt && player.found?.crate !== crate.id) {
       this.track("crate_inspect", { crate: crate.id, outcome: "mismatch" })
       this.recordFinding(player, crate, crate.alteredAt)
-      this.notice(client, "Seal mismatch. Share the evidence or inspect again to replace the seal.")
+      reply("Seal mismatch. Share the evidence or inspect again to replace the seal.")
     } else {
       this.track("crate_inspect", { crate: crate.id, outcome: "verified" })
       crate.seal = crate.expectedSeal
       crate.alteredAt = null
       crate.checked = true
-      this.notice(client, "Crate verified. Take it to an open pier.")
+      reply("Crate verified. Take it to an open pier.")
     }
     this.publish()
   }
@@ -421,10 +444,10 @@ export class MarketRoom extends Room {
     if (isNew) this.track("evidence_found", { crate: crate.id })
   }
 
-  private stamp(client: Client, player: Player, crate: Cargo, pier: Pier) {
-    if (player.role !== "smuggler") return this.refuse(client, "stamp", "wrong_role", "This seal cannot be changed.")
-    if (player.charges <= 0) return this.refuse(client, "stamp", "no_charges", "This seal cannot be changed.")
-    if (crate.alteredAt) return this.refuse(client, "stamp", "seal_locked", "This seal cannot be changed.")
+  private stamp(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
+    if (player.role !== "smuggler") return this.refuse(reply, "stamp", "wrong_role", "This seal cannot be changed.")
+    if (player.charges <= 0) return this.refuse(reply, "stamp", "no_charges", "This seal cannot be changed.")
+    if (crate.alteredAt) return this.refuse(reply, "stamp", "seal_locked", "This seal cannot be changed.")
     const alternate = CRATES.find((item) => item.seal !== crate.expectedSeal)
     if (!alternate) return
     crate.seal = alternate.seal
@@ -433,17 +456,17 @@ export class MarketRoom extends Room {
     this.track("sabotage", { pier })
     crate.checked = false
     player.charges--
-    this.notice(client, "Seal changed.")
+    reply("Seal changed.")
     this.publish()
   }
 
-  private load(client: Client, player: Player, crate: Cargo, pier: Pier) {
+  private load(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     if (this.closure?.pier === pier) {
-      return this.refuse(client, "load", "pier_closed", pierLabel(pier) + " is temporarily closed.")
+      return this.refuse(reply, "load", "pier_closed", pierLabel(pier) + " is temporarily closed.")
     }
     if (!crate.checked || crate.seal !== crate.expectedSeal) {
       if (crate.alteredAt) this.recordFinding(player, crate, crate.alteredAt)
-      this.refuse(client, "load", "needs_verification", "This crate needs verification at the Weighhouse.")
+      this.refuse(reply, "load", "needs_verification", "This crate needs verification at the Weighhouse.")
       return this.publish()
     }
     crate.loaded = true
@@ -452,7 +475,7 @@ export class MarketRoom extends Room {
     player.deliveries++
     this.track("crate_load", { crate: crate.id, pier })
     if (this.cargo.every((item) => item.loaded)) return this.finishRound("crew")
-    this.notice(client, "Crate loaded.")
+    reply("Crate loaded.")
     this.publish()
   }
 
@@ -464,45 +487,43 @@ export class MarketRoom extends Room {
     player.carry = null
   }
 
-  private shareEvidence(client: Client) {
-    const found = this.players.get(client.sessionId)?.found
+  private shareEvidence(player: Player) {
+    const found = player.found
     if (this.phase !== "shift" || !found || this.evidence.some((item) =>
       item.crate === found.crate && item.pier === found.pier)) return
     this.evidence.push(found)
     this.track("evidence_shared", { crate: found.crate })
-    const player = this.players.get(client.sessionId)
-    if (player) player.sharedFindings++
+    player.sharedFindings++
     this.publish()
   }
 
-  private startAudit(client: Client) {
+  private startAudit(reply: Reply) {
     if (this.phase !== "shift" || this.auditUsed || !this.evidence.length) return
-    if (this.roundEnd - performance.now() <= AUDIT_MS) {
-      return this.refuse(client, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
+    if (this.roundEnd - this.now() <= AUDIT_MS) {
+      return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
     }
     this.auditUsed = true
     this.phase = "audit"
-    this.auditBegan = performance.now()
+    this.auditBegan = this.now()
     this.auditEnd = this.auditBegan + AUDIT_MS
     for (const player of this.players.values()) player.mask = 0
     this.track("audit_called")
     this.publish()
   }
 
-  private vote(client: Client, pier: unknown) {
-    const player = this.players.get(client.sessionId)
-    if (this.phase !== "audit" || !player || player.vote || performance.now() >= this.auditEnd) return
-    if (pier !== "west" && pier !== "east") return
+  private vote(player: Player, pier: unknown) {
+    if (this.phase !== "audit" || player.vote || this.now() >= this.auditEnd) return false
+    if (pier !== "west" && pier !== "east") return false
     player.vote = pier
     this.track("audit_vote")
-    this.sendView(client)
     if ([...this.players.values()].every((candidate) => !candidate.online || candidate.vote)) {
       this.resolveAudit()
     }
+    return true
   }
 
   private resolveAudit() {
-    const now = performance.now()
+    const now = this.now()
     for (const player of this.players.values()) {
       if (player.carry !== null) player.carryUntil += now - this.auditBegan
     }
@@ -545,7 +566,7 @@ export class MarketRoom extends Room {
       this.track("round_end", {
         winner,
         delivered: this.cargo.filter((crate) => crate.loaded).length,
-        durationMs: Math.round(performance.now() - this.roundStartedAt),
+        durationMs: Math.round(this.now() - this.roundStartedAt),
       })
     }
     this.setSimulationInterval()

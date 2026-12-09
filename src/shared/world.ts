@@ -39,7 +39,7 @@ export function within(a: Point, b: Point, radius = INTERACT_RANGE) {
   return (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= radius ** 2
 }
 
-function walkable(x: number, z: number) {
+export function walkable(x: number, z: number) {
   return BOUNDS.minX <= x && x <= BOUNDS.maxX &&
     BOUNDS.minZ <= z && z <= BOUNDS.maxZ &&
     !OBSTACLES.some((obstacle) =>
