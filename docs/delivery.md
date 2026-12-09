@@ -6,6 +6,7 @@
 | Playable build | One 3D map, private invites, ready lobby, roles, cargo work, sabotage, audit, results, reconnect and rematch | Four clients complete a real round and see the correct private and public state |
 | Private playtest | Short sessions with coworkers across ASEAN markets and separate tests with families or school groups | Players join and understand the first action without coaching, and can explain why the winning team won |
 | Hosted alpha | TLS, load tests, real phone coverage, resource caps, deployment and rollback | The selected room cap is backed by measured latency and resource usage while other services are running |
+| Bots | Server-side bots fill empty seats up to the 4-seat minimum, with host toggle and difficulty ([plan](bots.md)) | One human starts alone and completes a round; bots use only their seat's view and are labelled |
 | Asset packs and optional voice | Versioned authored maps and, separately, opt-in audio trials | Warm starts reuse unchanged files. An audio failure leaves the game playable. |
 
 ## Next playtest work

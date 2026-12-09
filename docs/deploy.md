@@ -20,7 +20,7 @@ The live game is **https://midnight-manifest.faizmuttaqin.com** on `vps-faiz`.
 - TLS: the site includes the shared snippet `/etc/nginx/snippets/midnight-manifest-tls.conf` (IPv4 and IPv6 `listen 443 ssl` plus the certificate), the same pattern as the other sites on the host. The certificate is Let's Encrypt (ECDSA, webroot) at `/etc/letsencrypt/live/midnight-manifest.faizmuttaqin.com/`. Renewal runs on certbot's timer and the `reload-nginx` deploy hook reloads nginx.
 - Keep `ssl_prefer_server_ciphers off` in the site. With it on, OpenSSL 3.5 answers Cloudflare with a HelloRetryRequest for `X25519MLKEM768`, Cloudflare's retried ClientHello is rejected with alert 47, and visitors see Cloudflare error 525.
 - Listen on IPv6 as well as IPv4. The host's catch-all 443 server rejects unknown names, so a site without `listen [::]:443` fails any IPv6 origin connection.
-- `.env` currently sets `MIN_PLAYERS=2` for testing. Set it to 4 for real sessions and run `systemctl restart midnight-manifest`.
+- `.env` sets `MIN_PLAYERS=4`, the product minimum. For a quick two-tab test, set it to 2 and run `systemctl restart midnight-manifest`, then set it back. Planned bots will fill empty seats instead ([bots plan](bots.md)).
 
 ## Prerequisites
 

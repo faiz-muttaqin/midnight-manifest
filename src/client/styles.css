@@ -142,17 +142,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .seats h2 span { font: 700 .92rem system-ui, sans-serif; color: var(--muted); }
 .seats ul, .evidence-list { margin: 0; padding: 0; list-style: none; }
 .seat-name { display: flex; align-items: center; gap: 10px; }
-.seat-dot {
+.seat-avatar { position: relative; display: inline-grid; flex: none; }
+.seat-avatar .player-avatar { display: block; }
+.seat-avatar b {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid #fff3d8;
-  color: var(--dark);
-  font-size: .8rem;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1.5px solid #081e22;
+  background: #fff3d8;
+  color: #081e22;
+  font-size: .68rem;
   font-weight: 800;
 }
+.result-smuggler { display: flex; align-items: center; gap: 8px; }
 .seats li { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .seats small { text-align: right; color: var(--muted); }
 .canvas-error { z-index: 1; max-width: 32ch; text-align: center; color: white; }

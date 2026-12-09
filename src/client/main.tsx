@@ -8,7 +8,7 @@ import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
 import { initSettings } from "./settings"
 import { SettingsDialog } from "./ui/settings-dialog"
-import { seatColor } from "./ui/player-color"
+import { PlayerAvatar } from "./ui/avatar"
 import { type Notice } from "./ui/types"
 import "./styles.css"
 
@@ -118,7 +118,10 @@ function Lobby({ view, notice, reconnecting, send }: {
           {view.players.map((player) => (
             <li key={player.slot}>
               <span className="seat-name">
-                <span className="seat-dot" style={{ background: seatColor(player.slot) }} aria-hidden="true">{player.slot + 1}</span>
+                <span className="seat-avatar" aria-hidden="true">
+                  <PlayerAvatar slot={player.slot} size={40} />
+                  <b>{player.slot + 1}</b>
+                </span>
                 {player.name}{player.slot === view.me.slot ? " (you)" : ""}
               </span>
               <small>{player.slot === view.host ? "Host · " : ""}
@@ -147,6 +150,7 @@ function Results({ view, send, leave, reconnecting }: {
 }) {
   if (!view.result) return null
   const { winner, smuggler, reason } = view.result
+  const smugglerSlot = view.players.find((player) => player.name === smuggler)?.slot
   return (
     <section className="result card" data-winner={winner}>
       <div className="result-art" data-winner={winner} aria-hidden="true" />
@@ -156,7 +160,9 @@ function Results({ view, send, leave, reconnecting }: {
       <strong>{view.delivered} of 3 crates delivered</strong>
       <p>{reason}</p>
       <dl>
-        <div><dt>Smuggler</dt><dd>{smuggler}</dd></div>
+        <div><dt>Smuggler</dt><dd className="result-smuggler">
+          {smugglerSlot !== undefined && <PlayerAvatar slot={smugglerSlot} size={32} />}{smuggler}
+        </dd></div>
         <div><dt>Crates you loaded</dt><dd>{view.me.deliveries}</dd></div>
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
       </dl>

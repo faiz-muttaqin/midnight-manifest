@@ -6,6 +6,7 @@ Midnight Manifest is a browser social-deduction game for 4 to 8 players: Vite, T
 
 - A local knowledge graph lives in `graphify-out/` (gitignored, so it exists only on machines where it was built). Read `graphify-out/GRAPH_REPORT.md` first for god nodes, communities and cross-file links, or query it with `graphify query "<question>"`.
 - Refresh after code changes with `graphify update .` (AST only, no LLM cost). A full rebuild that re-reads the docs is `/graphify .` in Claude Code.
+- Bot plan (not built yet): [docs/bots.md](docs/bots.md). Start with its Phase 0 refactor.
 - Product rules: [docs/product.md](docs/product.md). Next-iteration proposals: [docs/design-blueprint.md](docs/design-blueprint.md). Treat blueprint values as hypotheses, not current rules.
 
 ## Commands
@@ -34,6 +35,7 @@ npm start        # production server, serves dist/ and WebSockets on :2567
 | `src/client/world-board.tsx` | Keyboard, D-pad and joystick input, render loop |
 | `src/client/scene.ts` | Three.js market, avatars, name tags, interaction ring |
 | `src/client/icons.tsx` | SVG icon family, seal shapes, brand mark |
+| `src/client/character.ts`, `src/client/ui/avatar.tsx` | 3D player rig and SVG portraits, both driven by the per-seat look table in `ui/player-color.ts` |
 | `src/client/assets/art/` | Raster art with provenance in its README |
 | `deploy/`, `docs/deploy.md` | systemd unit, nginx example, deploy and rollback script |
 
