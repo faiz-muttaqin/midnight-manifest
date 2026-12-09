@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #24 (F0). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #27 (G0 queued). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -31,6 +31,7 @@ Status values:
 
 | ID | Priority | Scope | Status | Depends on | Next step |
 | --- | --- | --- | --- | --- | --- |
+| G0 | P0 | Solo pacing with bots. G0a: Crew bots share the work with a human seat (bot policy, no rule change). G0b: cargo arrives in waves over the shift (rule variant, non-default). G0c: take E2 earlier for Smuggler leverage. | Not started | G0a: D1 (done). G0b: B1 (done), compare against Scaled cargo. G0c: E2. | Order: G0a, then G0b, then E2, one factor at a time. Acceptance in the harness with a cooperative human proxy: median round above 2 minutes, the proxy completes at least one delivery step in most rounds, and the Smuggler wins a measurable share at Normal difficulty. Specified in the [UI and gameplay review](review-ui-gameplay-2026-12-09.md#proposed-package-g0-solo-pacing-with-bots). |
 | A3 (human) | P0 | First active human baseline | Not started | Recruited groups, real devices | Run 4-seat sessions on desktop, Android and iPhone using [playtesting](playtesting.md#stage-two-experiment-protocol). Required before any default rule change. |
 | C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b (done), a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
 | M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (done); M3 also needs C0c | M0b and M4 can be added as investigation variants. Both need human sessions to mean anything. |
