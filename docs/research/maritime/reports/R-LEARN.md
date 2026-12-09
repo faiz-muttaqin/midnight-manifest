@@ -15,9 +15,9 @@ Method and honesty note. Searches were run for each question. Five sub-readers t
 
 1. **Treat 4% as a hypothesis with no empirical basis found.** Its earliest dated source is a 2014 interview with Steven Kotler, who in 2018 called it "totally arbitrary" and gave no data. No peer-reviewed study found reports 4% or any fixed optimal gap. Do not use it as a global ladder rule. If kept, use it only as one arm (0%, 2%, 4%, 8%) in a within-chapter test on a single controllable quantity.
 2. **Calibrate by measured outcomes, not a rate.** Define a difficulty vector (workload, slack, route options, handling, capacity, dependencies, disruption, coordination, uncertainty), change at most one dimension per level, and tune it against first-attempt success, error recovery, time to first action and voluntary retry.
-3. **Fix agency before difficulty.** The G0d symptom (human never acts, 15-second finish) is a competence and autonomy failure first. Measure it directly with action share, pre-emption by bots and a short competence item set. Evidence says bots that avoid the human's targets are preferred and do not reduce team score.
+3. **Fix agency before difficulty.** The G0d symptom (human never acts, 15-second finish) is, by my inference (I), a competence and autonomy failure first. Measure it directly with action share, pre-emption by bots and a short competence item set. One arXiv preprint (S27, abstract level) found that agents which skip the human's targets were preferred without losing team score; that is a single unreviewed study, so bot yield is a proposal to test, not an established rule.
 4. **Adaptive help only where it is visible, optional or between attempts, and never in the deduction round.** Evidence on hidden versus disclosed adaptation is thin and mixed, but players preferred choosing difficulty, and disclosure did not hurt immersion.
-5. **Deduction rests on evidence, not demeanour.** People detect lies at about 54%, and groups under-suspect without a trigger. A hidden role needs legitimate work and visible, checkable anomalies. The cost of a thin-agency hidden role is unmeasured in the literature and must be tested in our own playtests.
+5. **Deduction rests on evidence, not demeanour.** People detect lies at about 54%, and groups plausibly under-suspect without a trigger (I, from truth-default theory). A hidden role needs legitimate work and visible, checkable anomalies. The cost of a thin-agency hidden role is unmeasured in the literature and must be tested in our own playtests.
 
 Confidence: high that 4% is unsupported; medium that the agency and bot recommendations are directionally right; low for specific numeric thresholds (all are hypotheses). Falsifiers are in section 7.
 
@@ -30,7 +30,7 @@ Confidence: high that 4% is unsupported; medium that the agency and bot recommen
 - Perceived challenge can matter more than skill for enjoyment: in online chess, perceived challenge correlated with enjoyment more strongly than perceived skill (r about .68 vs .51; snippets only, S06), and experienced players enjoyed slightly advantaged games. Engeser and Rheinberg (S07) found the balance-flow link moderated by importance and achievement motive (snippets only).
 - A 2020 Frontiers paper (S05, authors not verified) describes the challenge-enjoyment link as unstable across activity and person, and says flow is not always best at balance.
 - The "85% rule" (Wilson et al. 2019, S04) is a simulation result: under Gaussian noise the optimal training error rate is about 15.87% for binary classification learned by gradient descent, 0.18 for Laplacian and 0.25 for Cauchy noise. It does not claim 4%, did not test humans or games, and treats flow links as future proposals. It is a different quantity (error rate in training) from a challenge-minus-skill gap.
-- Large online experiments suggest difficulty is not the only lever. In Battleship Numberline (S09, full text), engagement (time and trials) rose as the game got easier, with no inverted U (10,478 and 69,642 sessions), but engagement is not enjoyment or learning, and easier targets slowed learning in the first 30 trials. Lomas 2017 (S10, abstract only) reports that moderate difficulty motivated most when chosen, easiest when assigned blindly, with moderate novelty and suspense also helping.
+- Large online experiments suggest difficulty is not the only lever. In Battleship Numberline (S09, full text), engagement (time and trials) rose as the game got easier, with no inverted U (the abstract reports "10K and 70K subjects"), but engagement is not enjoyment or learning, and easier targets slowed learning in the first 30 trials. Lomas 2017 (S10, abstract only) reports that moderate difficulty motivated most when chosen, easiest when assigned blindly, with moderate novelty and suspense also helping.
 - Expertise moderates challenge: in Tetris (S14, N=20), experts were more immersed at level 6 and novices at level 1.
 
 Conclusion: the direction "near or somewhat above current skill" is plausible. A specific 4% is not evidenced, and the best large-sample game data say the right level depends on who chose it, expertise and what outcome you value.
@@ -60,15 +60,15 @@ Strength: Strong = replicated or large and directly on point; Moderate = sound s
 | E6 | PXI and GEQ are validated for post-play measures; small groups need descriptive use only | Moderate | S19, S22, S20 |
 | E7 | Adaptation (timer or level) raised immersion; believing the game adapts raised immersion without adaptation | Weak to moderate (N=42, 120, 60; short sessions; shooter and a small custom game) | S11, S12 |
 | E8 | Players preferred choosing difficulty; automatic adjustment cost perceived autonomy more than enjoyment | Weak (N=40) | S25 |
-| E9 | In a shared-task game an AI that avoided the human's targets was preferred and team score did not suffer | Weak to moderate (N=287 and 93, preprint) | S27 |
-| E10 | Agents trained by self-play coordinate worse with humans than agents trained on human behaviour | Moderate (N=60) | S26 |
-| E11 | Detecting lies from demeanour is near chance (54%; 47% of lies caught) | Strong (meta-analysis, 206 documents, 24,483 judges) | S32 |
+| E9 | In a shared-task game an AI that avoided the human's targets was preferred and team score did not suffer | Weak (single preprint, abstract level) | S27 |
+| E10 | Agents trained by self-play coordinate worse with humans than agents trained on human behaviour | Weak to moderate (abstract level; user study details not re-checked) | S26 |
+| E11 | Detecting lies from demeanour is near chance (54%; 47% of lies caught) | Strong in the literature (meta-analysis; 206 documents and 24,483 judges per a search summary, full text not re-checked) | S32 |
 | E12 | Truth-default: people presume honesty until triggered; contextual evidence helps more than demeanour | Moderate (theory with supporting literature) | S33 |
 | E13 | Text-only play reduces the mystery of deception; voice made lying harder and more fun; enjoyment depends on group composition | Weak (diary study, 92 students, 6 coded in focus groups) | S34 |
 | E14 | Silent players in text Mafia were mostly innocent | Weak (44 games, paid crowd) | S36 |
 | E15 | Player elimination is conceptually a loss of agency and forced waiting | Weak (concept paper, no effect sizes) | S37 |
 | E16 | Bots in a social deduction game were judged human-like and fun but made play more analytical, and most wanted mixed tables | Weak (N=30, no control) | S38 |
-| E17 | Tutorials raised play time only in the most complex game (up to 29%); negligible effect in simpler ones; just-in-time help beat upfront text | Strong for the tested games (over 45,000 players), indirect for ours | S40 |
+| E17 | Tutorials raised play time only in the most complex game (up to 29%); negligible effect in simpler ones| Moderate for the tested games (over 45,000 players per the project page), indirect for ours | S40 |
 | E18 | Small usability rounds find most problems affecting many users; rare problems need more | Moderate (model, with critique) | S43, S44 |
 | E19 | Evidence that a hidden role with little to do harms enjoyment | None found | n/a |
 | E20 | Evidence on elimination boredom measured in hidden-role games | None found | n/a |
@@ -86,14 +86,14 @@ Strength: Strong = replicated or large and directly on point; Moderate = sound s
 | L-06 | F | Immersion higher with adaptive timer (F(1,40)=7.41, p=.010) | S11 | Results | Examined | Medium; N=42, 90 s session |
 | L-07 | F | Information that the game adapts raised immersion with or without adaptation; no interaction | S12 | Studies 1 and 2 | Examined | Medium; sessions short |
 | L-08 | F | Manual choice preferred; automatic cost autonomy | S25 | Studies 1 and 2 | Examined | Medium; study 2 N unclear |
-| L-09 | F | Considerate AI (omit human's targets) preferred; no loss in team score | S27 | Exps 1 and 2 | Examined (summary) | Medium; preprint, single lab game |
-| L-10 | F | Self-play agents coordinate worse with humans | S26 | NeurIPS 2019 | Examined | Medium; reward only, not perception |
-| L-11 | F | Lie detection 54% | S32 | Abstract and methods | Examined | High; lab lies, strangers |
+| L-09 | F | Considerate AI (omit human's targets) preferred; no loss in team score | S27 | arXiv v2 abstract | Abstract | Low-medium; preprint, single lab game; no figure locator verified |
+| L-10 | F | Self-play agents coordinate worse with humans | S26 | NeurIPS 2019 abstract | Abstract | Medium; reward only, not perception; body text not re-checked |
+| L-11 | F | Lie detection 54% | S32 | Search summary of the PubMed record | Located | High in the literature; figures at discovery level only, full text not accessed by the reviewer |
 | L-12 | F | Silent players mostly bystanders | S36 | Dataset section | Abstract | Low-medium; paid text games |
 | L-13 | F | Bot seats plausible but game feels more puzzle-like | S38 | Results | Examined | Low; N=30, authors ran bots |
 | L-14 | F | PXI 10 constructs, 30 items, 7-point scale; mastery maps to PENS competence | S19 | Table 11 | Examined | Medium-high; young male samples, one AVE below .5 |
-| L-15 | F | Tutorials help only the complex game | S40 | Abstract and results | Examined | High for the tested games |
-| L-16 | I | A shift ending before any human acts is a competence and autonomy failure, not only a pacing issue | G0d review, S18, S19 | OWNER-PLAY-001 | Examined | Medium; single owner session |
+| L-15 | F | Tutorials raised play time (up to 29%) only in the most complex game | S40 | Project page | Abstract | Medium; project page only, full paper figures not re-checked |
+| L-16 | I | Inference: a shift ending before any human acts is a competence and autonomy failure, not only a pacing issue | G0d review, S18, S19 | OWNER-PLAY-001 | Examined | Medium; single owner session |
 | L-17 | U | Cost of thin-agency hidden role or elimination boredom in hidden-role games | none | n/a | Not found | n/a |
 
 ## 4. Findings and competing evidence
@@ -128,12 +128,12 @@ Items that map to "a player who never gets to act":
 - DDA background: Hunicke and Chapman's Hamlet system adjusts supply and demand of items to hold a flow channel and notes it takes control from the designer (S28, abstract and opening only). A 2018 review (S29, metadata only) was not read. A 2013 study with 234 students (S30, snippets only) reports higher learning with adaptive difficulty and no motivation difference.
 - Disclosure: telling players the game adapts did not hurt immersion and raised it (S12, N=120 and 60), but the adaptations were simple and sessions short. Whether players detect and resent rubber-banding in a shared-task or deduction game was not found (E21). A related multiplayer DDA study (Baldwin, Johnson and Wyeth 2016, "Crowd-Pleaser") was located but not read.
 - Choice: players preferred picking difficulty; automatic adjustment cost autonomy (S25).
-- Bots and teammates: the most relevant result is S27: an agent that ignores the human scored most for itself, gave the human the lowest score and was least preferred; an agent that skipped targets the human was heading for was preferred (74% in Experiment 2) with no team score loss. S26 shows human-modelled bots coordinate better. S31 (abstract page only) reports human-trained bots were preferred as opponents. No source tested "bot takes all tasks" directly. Social loafing next to a competent bot is plausible but not established for games.
+- Bots and teammates: the most relevant result is S27: an agent that ignores the human scored most for itself, gave the human the lowest score and was least preferred; an agent that skipped targets the human was heading for was preferred, with no team score loss (abstract level only; no figure or table locator was verified, so no percentage is quoted). This is one preprint. S26 shows human-modelled bots coordinate better. S31 (abstract page only) reports human-trained bots were preferred as opponents. No source tested "bot takes all tasks" directly. Social loafing next to a competent bot is plausible but not established for games.
 - Rubber-banding in a deduction round also has a fairness problem: hidden adaptation changes outcomes between role-holders and is covertly competitive, which the guidelines already rule out.
 
 ### 4.4 Social deduction psychology (question 4)
 
-- Deception: 54% accuracy (S32); truth-default (S33). Consequence: groups will under-accuse without triggers and over-trust, and cannot reliably read demeanour. Games should supply cheap, legitimate, checkable triggers (cargo or ledger anomalies, witnessed actions).
+- Deception: 54% accuracy (S32); truth-default (S33). Consequence (I): groups will plausibly under-accuse without triggers and over-trust, and cannot reliably read demeanour. Games should supply cheap, legitimate, checkable triggers (cargo or ledger anomalies, witnessed actions).
 - Channel: text reduced the mystery of deceiving and detecting; voice made lying harder and more fun (S34, 92 students, 6 coded participants). Our current no-free-text design therefore pushes suspicion onto game evidence, which suits this point, but expect less table talk.
 - Silence: in text Mafia, silent players were nearly all bystanders (S36). Do not make quiet play a suspicion signal; do not penalise it.
 - Elimination: conceptual work frames it as loss of agency (S37). No measured boredom effect found (E20). Our no-elimination rule is supported by theory only.
@@ -142,7 +142,7 @@ Items that map to "a player who never gets to act":
 
 ### 4.5 Onboarding and curriculum (question 5)
 
-- Tutorial value depends on complexity (S40): up to 29% more play and 75% more progress in Foldit; negligible effect in two simpler games; on-demand help negative in Refraction; restricting freedom did not help. Implication: teach by doing with just-in-time hints where the verb is novel, and skip upfront text for verbs discoverable by use.
+- Tutorial value depends on complexity (S40, project page): over 45,000 players, up to 29% more play time in the most complex game, little effect on engagement in the two simpler games. Not verified here: progress gains and any comparison of just-in-time versus upfront help. Proposal (P, not evidence): teach by doing with short hints where a verb is novel, and avoid upfront text for verbs discoverable by use.
 - Cognitive load: Sweller (1988) and Sweller, Ayres and Kalyuga (2011) were located only (snippet or catalogue), so no load claim is quantified here. Design rule (I, medium-low): introduce one new verb per level, keep prior verbs, cap simultaneous new symbols.
 - Time to first meaningful action: no peer-reviewed threshold found. Keep the repo's existing target (median under 45 s, 80% within 1 minute) and propose tighter hypotheses below. Industry talks were not checked.
 - Mobile readability: WCAG 2.2 SC 2.5.8 requires 24 by 24 CSS px at AA, SC 2.5.5 recommends 44 by 44 CSS px at AAA (both read); Google accessibility guidance cites 48 dp with 8 dp spacing (read); Apple 44 pt not verified at a primary source. The repo's 44 CSS px rule is consistent with SC 2.5.5.
@@ -201,7 +201,7 @@ Rules (P, medium confidence, based on S26 and S27, and AGENTS.md "same authorise
 - Sawtooth within chapter, verbs persisting across chapters, one new verb per level.
 - Practice levels aim at high first-attempt success (hypothesis H-S1 below, informed by the 85% rule's logic only as an analogy, not as evidence); mastery levels can be lower.
 - Optional, visible assists after repeated failure (player chooses); stars for mastery, never required.
-- Teach through just-in-time prompts for each new verb; skip upfront text for verbs discoverable by use (S40).
+- Proposal (P): short prompts for each new verb and no upfront text for verbs discoverable by use, tested in M-B; S40 supports only that tutorials matter more for complex games.
 - Verification before expanding: 3 graybox levels, matched tests, then decide the ladder.
 
 ## 7. Measurable targets (all hypotheses; thresholds are screening aids)
@@ -256,7 +256,7 @@ Procedure per group, 45 to 60 minutes, consented, no raw voice or chat logs, agg
 
 | Purpose | Suggested size | What it supports | Limit |
 | --- | --- | --- | --- |
-| Discovery of usability or agency problems | 3 to 4 groups (12 to 20 players) per major condition | Problems affecting at least about 30% of players (computed: 5 players catch such a problem about 84% of the time; for 15% problems, 10 players catch it 80%) | Not statistical proof; clustering within groups |
+| Discovery of usability or agency problems | 3 to 4 groups (12 to 20 players) per major condition | Problems affecting at least about 30% of players (computed: 5 players catch a problem affecting 30% of players about 83% of the time; for 15% problems, 10 players catch it 80%) | Not statistical proof; clustering within groups |
 | Within-group A/B on a single factor | 6 groups (3 per order), about 24 to 30 players | Large paired effects only (a standard paired-test power approximation gives about 15 participants for a very large effect, d=0.8, and about 34 for d=0.5; real groups are clustered, so allow more) | Small effects invisible; do not claim them |
 | Rare-event check (for example bot pre-empts a human twice in a row) | 10 to 30 rounds | If zero events in n trials, an approximate 95% upper bound on the rate is 3/n (0.30 at 10, 0.15 at 20, 0.10 at 30) | General statistics rule, not game-specific |
 | Role balance | Exploratory only | Win rate band of 40 to 60% as a warning signal, not proof (existing) | Needs many rounds |
@@ -341,13 +341,13 @@ Examined means read in full (or the relevant sections) by a reader, sometimes th
 | S23 | Intrinsic Motivation Inventory, selfdeterminationtheory.org (45 items, 7 subscales; academic use permitted) | Examined |
 | S24 | Rheinberg, Vollmeyer, Engeser (2003), Flow Short Scale | Located |
 | S25 | Smeddinck et al. (2016), "How to present game difficulty choices?", CHI. https://www.cs.mcgill.ca/~jeromew/data/COMP766/CHI2016/p5595-smeddinck.pdf | Examined |
-| S26 | Carroll et al. (2019), NeurIPS. https://arxiv.org/pdf/1910.05789 | Examined |
-| S27 | Mayer et al. (2025), "Human-AI collaboration: trade-offs between performance and preferences", arXiv preprint. https://arxiv.org/html/2503.00248v2 | Examined (summary; preprint) |
+| S26 | Carroll et al. (2019), NeurIPS. https://arxiv.org/pdf/1910.05789 | Abstract |
+| S27 | Mayer et al. (2025), "Human-AI collaboration: trade-offs between performance and preferences", arXiv preprint. https://arxiv.org/html/2503.00248v2 | Abstract (preprint) |
 | S28 | Hunicke and Chapman, "AI for dynamic difficulty adjustment in games". https://users.cs.northwestern.edu/~hunicke/pubs/Hamlet.pdf | Abstract |
 | S29 | Zohaib (2018), Advances in HCI, doi 10.1155/2018/5681652 | Located (metadata) |
 | S30 | Sampayo-Vargas et al. (2013), Computers and Education 69:452-462 | Located (snippets) |
 | S31 | Soni and Hingston (2008), IJCNN. https://ro.ecu.edu.au/ecuworks/733 | Abstract |
-| S32 | Bond and DePaulo (2006), Pers Soc Psychol Rev 10(3) | Examined |
+| S32 | Bond and DePaulo (2006), Pers Soc Psychol Rev 10(3) | Located (search summary) |
 | S33 | Levine (2014), Truth-Default Theory, J Lang Soc Psychol 33(4):378-392 | Examined |
 | S34 | Haqq, Saaty et al. (2021), CHI PLAY extended abstract, doi 10.1145/3450337.3483469 | Examined |
 | S35 | Girlea, Girju, Amir (2016), NAACL. https://aclanthology.org/N16-1047.pdf | Abstract and dataset |
@@ -355,7 +355,7 @@ Examined means read in full (or the relevant sections) by a reader, sometimes th
 | S37 | Rogerson, Gibbs, Carter, Allison (2018), DiGRA, player elimination as permadeath. https://dl.digra.org/index.php/dl/article/download/1003/1003 | Examined (concept paper) |
 | S38 | West and Fendt (2025), DiGRA, Avalon NLP bots. https://dl.digra.org/index.php/dl/article/download/2423/2416/2452 | Examined |
 | S39 | Serrino et al. (2019), DeepRole, NeurIPS. https://arxiv.org/abs/1906.02330 | Abstract |
-| S40 | Andersen et al. (2012), "The impact of tutorials on games of varying complexity", CHI. https://grail.cs.washington.edu/projects/game-abtesting/chi2012/ | Examined |
+| S40 | Andersen et al. (2012), "The impact of tutorials on games of varying complexity", CHI. https://grail.cs.washington.edu/projects/game-abtesting/chi2012/ | Abstract (project page) |
 | S41 | W3C WCAG 2.2 SC 2.5.8 and 2.5.5. https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html | Examined |
 | S42 | Google accessibility help, touch target size. https://support.google.com/accessibility/android/answer/7101858 | Examined |
 | S43 | Nielsen and Landauer (1993) via NN/g summary. https://www.nngroup.com/articles/why-you-only-need-to-test-with-5-users/ | Examined (summary of the paper) |
