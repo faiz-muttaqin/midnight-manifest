@@ -27,6 +27,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | [Asset pipeline](asset-pipeline.md) | Authoring, compression, budget, provenance |
 | [Playtesting](playtesting.md) | Experiments, metrics, verification |
 | [Research sources](research-sources.md) | References, rationale and limitations |
+| [Bots](bots.md) | Seat-filling bots: architecture, fairness, LLM option, learning and phases |
 
 ## Roadmap and gates
 
@@ -35,6 +36,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | A / P0 | Research documentation (this proposal) | Baseline and hypotheses clearly separated |
 | B / P0 | World-first HUD, touch input, accessible controls, movement/interaction feedback and minimal telemetry | Keyboard and phone join-to-rematch; no rule changes; measure baseline |
 | C / P0 | Feature-flagged cargo workload, graybox, sabotage/evidence/audit variants, one factor per playtest | Meaningful participation at 4/6/8; credible choices for each role; no leaked secrets |
+| Bots / P0 | Server-side bots fill empty seats so one human can start (minimum stays 4 seats): refactor, heuristic bots, belief model and difficulty, then simulator tuning. Optional LLM advisor and RL only as flagged experiments. See [bots.md](bots.md) | One human finishes a round with 3 bots; bots see only their seat's view; role win rates 40 to 60% in simulation; bots labelled |
 | D / P1 | First authored GLB map after graybox gate; asset pack and caching | Real-device transfer/frame budget; collision alignment and rollback |
 | E / P1 | Character animation, VFX/audio, quick claims, selected round modifiers, settings | Readable feedback with sound off and reduced motion; repeated sessions |
 | P2 | Optional voice, extra maps, cosmetics and progression; engine or WASM evaluation if measured | First map earns voluntary rematches; dedicated tests and moderation plan |

@@ -41,6 +41,7 @@ The integration test runs four SDK clients through a real local server. It cover
 | [Interactive storyboard](storyboard/index.html) | Original screen flow. Open this file locally for the clickable prototype. |
 | [Technical experiments](experiments/README.md) | Reproducible wire-size measurements and a small JS–WASM comparison |
 | [Deployment](docs/deploy.md) | systemd service, nginx with WebSocket upgrades, deploy and rollback script |
+| [Bots](docs/bots.md) | Proposed seat-filling bots so one player can start without waiting |
 | [Art provenance](src/client/assets/art/README.md) | Prompts, tools and checks for the generated illustrations and app icons |
 | [Agent guide](AGENTS.md) | Source map, commands and rules for coding agents, plus the local knowledge graph |
 
