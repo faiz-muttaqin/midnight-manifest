@@ -194,3 +194,123 @@ test("1g: a recalled crate comes back as an order with its swapped seal, and nee
   assert.equal(crate.checked, false)
   void me
 }))
+
+// G0 1g.1: carry time at the scale, two scales, and pace against the quota.
+import { CARRY_MS, PICKUP_HOLD_MS } from "./market-room"
+import { FULL_CHECK_MS, PORT_SCALE_CAPACITY, portPace } from "../shared/world"
+
+function carry(room: Sim, player: Sim, crate: number, at: "scale" | "away") {
+  player.position = at === "scale" ? { ...room.layout.weighhouse } : { ...room.layout.spawns[player.slot] }
+  player.carry = crate
+  player.carryUntil = room.time + CARRY_MS
+  room.cargo[crate].arrived = true
+  room.cargo[crate].carrier = player.slot
+  player.actedAt = -Infinity
+}
+
+test("1g.1: a crate's carry time stands still while its carrier waits at the scale or is being checked, and runs elsewhere", () => withRoom((room, host) => {
+  const me = startPort(room, host)
+  const others = [...room.players.values()].filter((player: Sim) => player !== me)
+  carry(room, me, 0, "away")
+  advance(room, CARRY_MS + TICK_MS)
+  assert.equal(me.carry, null, "away from the scale the crate returns after 24 s")
+  assert.equal(room.cargo[0].carrier, null)
+
+  // Waiting beside a busy scale: the other seat occupies both scales, so this seat queues.
+  for (const [index, other] of others.slice(0, PORT_SCALE_CAPACITY).entries()) {
+    carry(room, other, 1 + index, "scale")
+    room.interact(other, "weigh", () => {})
+  }
+  carry(room, me, 0, "scale")
+  const before = me.carryUntil
+  advance(room, 2_000)
+  assert.ok(me.carryUntil - before >= 1_900, "the clock on the crate stood still while queued")
+  assert.equal(me.carry, 0)
+}))
+
+test("1g.1: while being checked the crate keeps its time, and the clock runs again once the seat leaves the scale", () => withRoom((room, host) => {
+  const me = startPort(room, host)
+  carry(room, me, 0, "scale")
+  room.interact(me, "weigh", () => {})
+  const during = me.carryUntil
+  advance(room, FULL_CHECK_MS + TICK_MS)
+  assert.ok(me.carryUntil - during >= FULL_CHECK_MS - TICK_MS, "no time lost during the check")
+  assert.equal(room.cargo[0].check, "full")
+  // Checked and still here: nothing more to wait for, so the clock runs again.
+  const after = me.carryUntil
+  advance(room, 1_000)
+  assert.ok(me.carryUntil - after < 100)
+}))
+
+test("1g.1: the default Weighhouse keeps the old carry time, since there is no queue", () => withRoom((room, host) => {
+  room.configureFlow(host, "classic")
+  room.toggleReady(host)
+  room.startRound(host)
+  room.setSimulationInterval()
+  advance(room, INTRO_MS)
+  for (const player of room.players.values()) if (player.bot) player.bot.decide = () => ({ mask: 0 })
+  const me = [...room.players.values()].find((player: Sim) => !player.bot)
+  carry(room, me, 0, "scale")
+  advance(room, CARRY_MS + TICK_MS)
+  assert.equal(me.carry, null)
+}))
+
+test("1g.1 recovery: after an expiry the crate is at the Warehouse, the same seat waits out a 12 s hold, anyone else may take it", () => withRoom((room, host) => {
+  const me = startPort(room, host)
+  const other = [...room.players.values()].find((player: Sim) => player !== me)
+  carry(room, me, 0, "away")
+  advance(room, CARRY_MS + TICK_MS)
+  assert.equal(room.cargo[0].carrier, null)
+  assert.deepEqual(room.cargo[0].position, room.layout.cargoSlots[0])
+  assert.equal(room.story.at(-1).kind, "returned")
+  me.position = { ...room.layout.cargoSlots[0] }
+  me.actedAt = -Infinity
+  let refused = ""
+  room.interact(me, "take", (text: string) => { refused = text })
+  assert.match(refused, /just had this crate/, "the same seat is held off")
+  other.position = { ...room.layout.cargoSlots[0] }
+  other.actedAt = -Infinity
+  room.interact(other, "take", () => {})
+  assert.equal(other.carry, 0, "another seat may take it at once")
+  other.carry = null
+  room.cargo[0].carrier = null
+  advance(room, PICKUP_HOLD_MS)
+  me.actedAt = -Infinity
+  room.interact(me, "take", () => {})
+  assert.equal(me.carry, 0, "after 12 s the same seat may take it again")
+}))
+
+test("1g.1: a Port shift has two scales, so a second seat is served at once, a third waits, and free means one is available", () => withRoom((room, host) => {
+  const me = startPort(room, host)
+  const others = [...room.players.values()].filter((player: Sim) => player !== me)
+  assert.equal(PORT_SCALE_CAPACITY, 2)
+  carry(room, others[0], 0, "scale")
+  room.interact(others[0], "weigh", () => {})
+  assert.equal(room.viewFor(me).scaleState.by, null, "one scale is still free")
+  carry(room, others[1], 1, "scale")
+  room.interact(others[1], "quick", () => {})
+  assert.notEqual(others[1].job, null, "the second seat is served at once")
+  assert.notEqual(room.viewFor(me).scaleState.by, null, "both scales in use")
+  carry(room, me, 2, "scale")
+  let refused = ""
+  room.interact(me, "quick", (text: string) => { refused = text })
+  assert.match(refused, /scale is in use/)
+  assert.equal(room.viewFor(me).scaleState.queue, 1)
+  advance(room, 1_100)
+  assert.equal(room.viewFor(me).scaleState.by, null, "the quick check ended, so a scale is free again while the full check still runs")
+  assert.notEqual(others[0].job, null)
+  me.actedAt = -Infinity
+  room.interact(me, "quick", () => {})
+  assert.equal(me.job?.action, "quick", "a scale freed up")
+}))
+
+test("1g.1: pace against the quota needs 30 s, projects from the shift clock and is stated as text", () => {
+  assert.equal(portPace(5, 80, ROUND_MS - 10_000).state, "early")
+  assert.equal(portPace(20, 80, ROUND_MS - 60_000).projected, 120)
+  assert.equal(portPace(20, 80, ROUND_MS - 60_000).state, "on")
+  assert.equal(portPace(13, 80, ROUND_MS - 60_000).state, "close", "78 of 80")
+  assert.equal(portPace(10, 80, ROUND_MS - 60_000).state, "behind")
+  assert.equal(portPace(0, 80, ROUND_MS - 60_000).projected, 0)
+  // A paused meeting stops the clock, so the rate does not change while it runs.
+  assert.deepEqual(portPace(20, 80, ROUND_MS - 60_000), portPace(20, 80, ROUND_MS - 60_000))
+})

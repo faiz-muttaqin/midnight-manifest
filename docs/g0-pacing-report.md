@@ -254,7 +254,7 @@ Every earlier piece worked, but the default round still ended in 17 to 29 s, bec
 | --- | --- |
 | Shift | Runs to the departure clock. Loading the last open order does not end it. A Harbor Meeting with the clock paused (M2) does not cost shift time. |
 | Orders | The Warehouse has `ceil(1.25 x seats)` slots (at most 8, its capacity), so open orders per seat stay near 1.0 to 1.5 (1.1 at 4 seats, 1.2 at 6, 0.9 at 8 where the 8 slots cap it). `ceil(0.75 x seats)` orders are there at the start. A loaded order leaves its slot after 1.5 s and the slot takes the next order, which arrives no sooner than one gap after the last (at most 4.5 arrivals per seat per minute). Each order has a destination pier (manifest orders). Arrivals are silent: the orders on the dock are the cue. |
-| Quota | A table by seat count and layout (4 seats: 65 Canal, 86 Compact; 6: 97, 108; 8: 102, 109). Each value is the median clean throughput of the simulated bot Crew minus 4. Measured at 4, 6 and 8 seats; the other counts are interpolated and not measured. The HUD shows "Orders served / quota". |
+| Quota | A table by seat count and layout (4 seats: 68 Canal, 91 Compact; 6: 111, 140; 8: 137, 174, as recalibrated in 1g.1). Each value is the median clean throughput of the simulated bot Crew minus 4. Measured at 4, 6 and 8 seats; the other counts are interpolated and not measured. The HUD shows "Orders served / quota". |
 | Score | Net = verified orders served minus 3 for every smuggled crate aboard, where a smuggled crate also counts as one served order and is worth nothing. One smuggled crate therefore costs 4 net. |
 | Goals | **Crew:** net at least the quota at departure. **Smuggler:** the Crew misses the quota, by getting smuggled crates aboard (B2 checks), or by anything that makes the Crew miss it. A Crew win is never awarded on invalid cargo. |
 | Smuggled crate | A swapped crate loaded after only a quick check (B2, unchanged). A swap clears a crate's check, so it must pass the scale again. |
@@ -314,4 +314,41 @@ Simulated, one difficulty, 2 seeds per cell, bot proxies at bot pace. The cooper
 ```sh
 npx tsx experiments/bot-matrix.mts port-control --summary
 npx tsx experiments/bot-matrix.mts port-arms --summary   # 16 arms: orders, scale, sabotage, harbour
+```
+
+## Step 1g.1: Port shift fixes (experiment)
+
+Three follow-ups from a play session as the Smuggler on Compact: the Smuggler carried an order for 24 s, walked to a scale that was always busy with bots, lost the crate to the carry limit, and a bot's full check found the swap. One factor at a time, paired seeds, human Crew and Smuggler, cooperative proxy (90 and 18 rounds), the Port shift preset, 4/6/8 seats, both layouts (`port-fix1` and `port-fix2`: 432 rounds each, `port-final`: 216; the table counts the cooperative-proxy rows).
+
+| Step | Carry expiries per round (Smuggler / Crew) | Queue wait p90 | Served orders | Bot idle share | Full-check share | Smuggler win share (human Crew / human Smuggler) | T13 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A. Before (1g) | 1.86 / 8.59 | 10.7 s | 104 | 0.51 | 81% | 46% / 50% | 100% |
+| B. Carry time stands still while queued | 0.18 / 0.58 | 12.4 s | 107 | 0.52 | 80% | 32% / 22%, quota stale | 100% |
+| C. B plus two scales | 0.17 / 0.67 | 3.1 s | 136 | 0.40 | 82% | 4% / 6%, quota stale | 100% |
+| D. C with the quota recalibrated | 0.17 / 0.67 | 3.1 s | 136 | 0.40 | 82% | **60% / 44%** | 100% |
+
+Rows B and C use the 1g quota, which was calibrated to throughput that the old expiries had depressed; their win shares only say the quota is stale. D recalibrates it (median clean throughput minus 4, as before), so its win share is a calibration result and not new evidence about balance.
+
+### 1. Carry time and the queue
+
+A crate's carry time stands still while its carrier is next to the shared scale needing a check for it, or is being checked. It runs normally everywhere else, and in the default Weighhouse there is no queue, so nothing changes there. A seat cannot freeze its time away from the scale, and it only freezes while it has a crate that still needs a check. Carry expiries per round fell from 1.9 to 0.2 for the Smuggler and from 8.6 to 0.6 for the Crew. The drop says most of the 8.6 Crew expiries came from the queue (I did not label each expiry's cause), and the lost crates also held back throughput (104 to 107 orders). The 0.6 that remain are not classified.
+
+R-SYS recovery tests are in `port.test.ts`: after an expiry the crate is at its Warehouse slot, the same seat is held off for 12 s, any other seat may take it at once, and after 12 s the same seat may take it again.
+
+### 2. Queue p90: two scales
+
+The one soft-capacity change tried: the Weighhouse runs two checks at once (two scales). Checks still take 1 s and 3 s, the quick or full choice is untouched, and a seat is "waiting" only when both are in use (`scaleState.by` names a seat only then). Queue wait p90 fell from 12.4 s to 3.1 s (target 8 s), idle share fell from 0.52 to 0.40 (not raised), full checks stayed at 80% of checks, and T13 stayed at 100%. It also raised throughput by a quarter (107 to 136 orders at the same seats), most at 6 and 8 seats where one scale had capped it, so the quota table was recalibrated (4 seats: 68 Canal, 91 Compact; 6: 111, 140; 8: 137, 174). It is in the Port shift preset only (`PORT_SCALE_CAPACITY`); the lobby has no separate control. Not tried, per one change at a time: a shorter quick check, or a third scale.
+
+### 3. Pace against the quota in the HUD
+
+The Orders pill now shows pace as a symbol and text, never colour alone: `Orders 9/86 ▲ On pace`, `● Close`, `▼ Behind`, with the full sentence in the pill's accessible label ("Behind pace: on course for 70 of 86") and in the objective line. Pace needs 30 s of shift, projects served orders at the current rate over the six minutes, and counts "close" within 10% of the quota. The shift clock stands still in a paused meeting, so the rate is not distorted. It is a projection: the rate changes during a shift. Not measured with people.
+
+### Limits
+
+Simulated, Normal bots, 3 seeds per cell, 18 human-Smuggler rounds per row. Win shares in D follow from the calibration, and one order either way moves them. The idle human Crew now loses almost always (97%) because the recalibrated quota assumes every seat works. The HUD change has been checked visually only.
+
+```sh
+npx tsx experiments/bot-matrix.mts port-fix1 --summary   # carry fix off and on
+npx tsx experiments/bot-matrix.mts port-fix2 --summary   # one and two scales
+npx tsx experiments/bot-matrix.mts port-final --summary  # the result, with the new quota
 ```
