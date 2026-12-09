@@ -18,7 +18,7 @@ Non-goals:
 
 - No change to the round rules, the 4 to 8 player range or the no-chat design.
 - No bot that out-plays strong humans. The aim is a credible seat-filler, not a champion.
-- No free-text or voice generation. The game has none to imitate.
+- No runtime free-text or voice generation in the current bot. C0/C1/D2 propose bounded template claims; optional human text does not require LLM bots.
 - No training on human play without consent (see [Fairness, ethics and privacy](#fairness-ethics-and-privacy)).
 
 ## Recommendation on MIN_PLAYERS
@@ -365,3 +365,7 @@ Proposed selector factors (normalized; hard eligibility first):
 Start with current cargo parity, then add audit initiation using normal server validation (currently bot intent supports voting but not calling). For Harbor Office use spatial goal and progress cancellation. No API exposing hidden truth. Later add claim consistency and goal variety; avoid deterministic role-specific movement or timing tells. Difficulty changes bounded memory horizon, reaction/hesitation, evidence integration, planning horizon and mistake rate; movement speed and information access stay equal. Keep reaction-only variant as comparison. No intentional bot mistakes that break validation or force a loss.
 
 Suggested module split only when complexity warrants it: server/bot/{observation,memory,utility,goals/...}. Keep existing bot-controller.ts facade, bot-navigation.ts flow fields and current authoritative handlers. Score on meaningful changes or bounded cadence, not an external request per 50ms tick. Record sampled goal transitions in offline simulator only, not secret production telemetry. Gate on deterministic replay (seed + config + controlled inputs/clock), trace parity for refactor, both role win paths reachable, no stalls or secret leakage, budgeted tick cost, active-human comfort. Defer LLM and RL to optional offline research/advisor evaluation, not production runtime.
+
+## Stage-three meeting claims
+
+[C0 meeting and E1 visibility](meeting-camera-research.md) revise the order: D1 parity can proceed independently, D2 may add own-action/public-fact claims and normal audit/meeting decisions after C0b. Eyewitness claims require a shared authorized local observation policy, not current server-global positions. Until then no bot claims of seeing actors based on global coordinates. Record bounded authorized observations (own action, saw player/cargo, shared fact, time window, confidence); role-neutral timing and claim volume; Smuggler may make plausible unverified false claims based on allowed knowledge only. Both roles use the same validation, meeting budget, rate limits and vote phases; freeze gameplay deliberation on paused clock, meeting-specific response timers use monotonic wall time. E1C can precede D2, avoiding a dependency cycle. No LLM/voice required; test deterministic template decisions and human-assisted comfort separately.

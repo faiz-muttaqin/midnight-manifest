@@ -33,7 +33,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 
 ## Roadmap and gates
 
-The table below records the first research iteration and completed foundation. For current implementation priority, follow the [stage-two dependency-aware queue](advanced-gameplay-plan.md#dependency-aware-implementation-queue), which supersedes the earlier ordering. P0 is synchronized start, arrival pacing, experiment instrumentation and active-human baseline, then isolated workload experiments.
+The table below records the first research iteration and completed foundation. For current implementation priority, follow the [updated dependency-aware queue](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and [iteration-three meeting and camera spec](meeting-camera-research.md). A1/A2 and the simulation harness are implemented, B1 is a non-default experiment; P0 is active-human baseline, B2 and independently tested C0 communication.
 
 | Priority / PR | Scope | Gate |
 | --- | --- | --- |

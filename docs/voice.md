@@ -14,3 +14,7 @@ The game works with structured evidence sharing and timed voting. Groups can kee
 Existing Pion conferencing architecture can inform WebRTC signaling and forwarding. Evaluate LiveKit as the self-hosted SFU alternative. Use short-lived room tokens and publish audio by opt-in. Keep entitlement and phase checks on the server. When disabled, hide mic controls, skip loading the media client, stop tracks, and revoke media access without interrupting the game room. [LiveKit self-hosting](https://docs.livekit.io/transport/self-hosting/) · [Track subscriptions](https://docs.livekit.io/transport/media/subscribe/)
 
 With eight speakers at 24 kbps each and seven recipients per speaker, payload egress would be about 1.344 Mbps for one room before overhead. Run a dedicated load test with actual participant behavior and TURN ratios before any public trial. [LiveKit benchmarking](https://docs.livekit.io/transport/self-hosting/benchmark/)
+
+## Stage-three communication ordering
+
+[Harbor Meeting](meeting-camera-research.md) prioritizes quick claims and optional meeting-only private-room text over in-game voice. Reuse room messages for text; voice remains a separate P2 opt-in trial, external calls still supported. Do not require voice or assume voice users and no-voice users are equivalent in balance experiments. Review consent, mute/deafen, abuse handling, accessibility and moderation before expanding voice cohorts. No raw voice/chat analytics by default.
