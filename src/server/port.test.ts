@@ -62,7 +62,19 @@ function advance(room: Sim, ms: number) {
   }
 }
 
+test("1h: a new room is a Port shift with its full preset, and Standard can be chosen and chosen back", () => withRoom((room, host) => {
+  const preset = () => [room.flow, room.orders, room.scale, room.sabotage, room.harbour, room.investigation, room.arrival, room.jobs]
+  assert.deepEqual(preset(), ["port", "manifest", "checks", "seals", "none", "M2", "start", "standard"], "the default is the preset")
+  assert.equal(room.viewFor([...room.players.values()][0]).flow, "port")
+  room.configureFlow(host, "classic")
+  assert.deepEqual(preset(), ["classic", "any", "single", "seals", "none", "M0", "start", "standard"], "Standard is the baseline")
+  room.configureFlow(host, "port")
+  assert.deepEqual(preset(), ["port", "manifest", "checks", "seals", "none", "M2", "start", "standard"], "and back again")
+  room.configureFlow(host, "classic")
+}))
+
 test("1g: the Port shift is a preset that sets every component option, and Standard puts them back", () => withRoom((room, host) => {
+  room.configureFlow(host, "classic")
   room.configureFlow({ sessionId: "nobody", send: () => {} }, "port")
   assert.equal(room.flow, "classic", "host only")
   room.configureFlow(host, "sideways")
@@ -313,4 +325,46 @@ test("1g.1: pace against the quota needs 30 s, projects from the shift clock and
   assert.equal(portPace(0, 80, ROUND_MS - 60_000).projected, 0)
   // A paused meeting stops the clock, so the rate does not change while it runs.
   assert.deepEqual(portPace(20, 80, ROUND_MS - 60_000), portPace(20, 80, ROUND_MS - 60_000))
+})
+
+test("1h: a rematch keeps the room's chosen shift, for the default and for Standard", async () => {
+  for (const flow of ["port", "classic"] as const) {
+    await withRoom((room, host) => {
+      room.configureFlow(host, flow)
+      room.toggleReady(host)
+      room.startRound(host)
+      room.setSimulationInterval()
+      // Bots may call a meeting that pauses the clock, so run until the shift ends rather than for a fixed time.
+      for (let elapsed = 0; elapsed < INTRO_MS + ROUND_MS + 300_000 && room.phase !== "results"; elapsed += TICK_MS) advance(room, TICK_MS)
+      assert.equal(room.phase, "results")
+      room.rematch(host)
+      assert.equal(room.phase, "lobby")
+      assert.equal(room.flow, flow, "the shift survives the rematch")
+      assert.equal(room.viewFor([...room.players.values()][0]).flow, flow)
+    })
+  }
+})
+
+import { setTelemetry } from "./market-room"
+
+test("1h: round_start telemetry records the shift, for the default and for Standard", async () => {
+  const seen: { name: string; fields: Record<string, unknown> | undefined }[] = []
+  const previous = setTelemetry({
+    enabled: true, event: (name: string, fields?: Record<string, unknown>) => { seen.push({ name, fields }) },
+    flush: async () => {}, close: async () => {}, stats: () => ({ written: 0, dropped: 0, failures: 0 }),
+  } as never)
+  try {
+    for (const flow of ["port", "classic"] as const) {
+      await withRoom((room, host) => {
+        room.configureFlow(host, flow)
+        room.toggleReady(host)
+        room.startRound(host)
+        room.setSimulationInterval()
+        advance(room, INTRO_MS)
+      })
+    }
+  } finally {
+    setTelemetry(previous)
+  }
+  assert.deepEqual(seen.filter((entry) => entry.name === "round_start").map((entry) => entry.fields?.flow), ["port", "classic"])
 })

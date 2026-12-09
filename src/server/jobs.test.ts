@@ -34,6 +34,7 @@ async function withShift(jobs: "standard" | "prep", run: (room: Sim, me: Sim, no
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     room.configureJobs(host, jobs)
     room.toggleReady(host)
     room.startRound(host)

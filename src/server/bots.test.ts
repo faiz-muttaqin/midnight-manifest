@@ -102,6 +102,10 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     })
 
     const solo = await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 3, "solo roster")
+    // A new room is a Port shift (DEC-018). This test follows the Standard baseline: three crates, the ship leaves when they are loaded.
+    assert.equal(solo.flow, "port")
+    host.send("flow", "classic")
+    await hostState.waitFor((view) => view.flow === "classic", "Standard shift")
     assert.equal(solo.fillWithBots, true)
     assert.equal(solo.botDifficulty, "normal")
     assert.ok(solo.players.filter((seat) => seat.bot).every((seat) => seat.ready && seat.online))

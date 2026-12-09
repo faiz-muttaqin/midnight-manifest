@@ -268,7 +268,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
-      {reveal && <RoleReveal role={role} sabotage={view.sabotage} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length}
+      {reveal && <RoleReveal role={role} sabotage={view.sabotage} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length} quota={view.quota}
         startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
       {evidenceOpen && view.phase === "shift" && (
         <EvidenceSheet view={view} reconnecting={reconnecting} send={send} onClose={() => setEvidenceOpen(false)} />
@@ -330,7 +330,7 @@ export function PracticeScreen({ exit, paused, openSettings }: {
         }
         info={<>
           <Objective text={done
-            ? "Crate verified. You matched the square seal. In a shift, load verified crates at either open pier"
+            ? "Crate verified. You matched the square seal. In a shift, load verified crates at a pier. In a Port shift each order names its pier, and a quick check is faster but skips the seal"
             : carrying ? "Carry the crate to the Weighhouse and inspect its seal"
               : "Move to the crate at the Warehouse, then pick it up"} />
           {(carrying || done) && <HeldCrate crate={trainingCrate} seal="Square" verified={done} />}

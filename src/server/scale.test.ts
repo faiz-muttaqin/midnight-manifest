@@ -34,6 +34,7 @@ async function withShift(scale: "single" | "shared", run: (room: Sim, me: Sim, o
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     room.configureScale(host, scale)
     room.toggleReady(host)
     room.startRound(host)
@@ -168,6 +169,7 @@ test("G0 scale: only the host picks the option, in the lobby, and the choice sur
     const host = room.clients[0]
     host.send = () => {}
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     room.configureScale({ sessionId: "nobody", send: () => {} }, "shared")
     assert.equal(room.scale, "single")
     room.configureScale(host, "sideways")

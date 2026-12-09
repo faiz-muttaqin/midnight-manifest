@@ -40,6 +40,7 @@ async function withShift(options: Options, run: (room: Sim, me: Sim, notices: st
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     if (options.arrival) room.configureArrival(host, options.arrival)
     if (options.orders) room.configureOrders(host, options.orders)
     if (options.investigation) room.configureInvestigation(host, options.investigation)
@@ -191,6 +192,7 @@ test("G0: only the host can change the options, only in the lobby, and a change 
     const host = room.clients[0]
     host.send = () => {}
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     const stranger = { sessionId: "nobody", send: () => {} }
     room.configureArrival(stranger, "waves")
     room.configureOrders(stranger, "manifest")

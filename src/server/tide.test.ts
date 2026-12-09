@@ -43,6 +43,7 @@ async function withShift(
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     if (options.harbour) room.configureHarbour(host, options.harbour)
     if (options.investigation) room.configureInvestigation(host, options.investigation)
     room.toggleReady(host)

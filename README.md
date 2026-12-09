@@ -1,6 +1,6 @@
 # Midnight Manifest
 
-Midnight Manifest is a browser-based social deduction game for 4–8 friends. At a lantern-lit floating market, the crew has six minutes to verify and load three crates. A hidden smuggler can change seals to delay the shipment. Players can share evidence and vote to audit a pier. Everyone stays in the game until the boat leaves.
+Midnight Manifest is a browser-based social deduction game for 4–8 friends. At a lantern-lit floating market, the crew has six minutes to serve a quota of verified orders before the boat leaves (or, in the Standard baseline shift, to verify and load three crates). A hidden smuggler can change seals to delay the shipment. Players can share evidence and vote to audit a pier. Everyone stays in the game until the boat leaves.
 
 This repository contains the first playable build, a solo practice mode, the original UI storyboard, and the design and engineering research.
 
