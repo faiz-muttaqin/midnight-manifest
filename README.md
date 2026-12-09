@@ -1,0 +1,44 @@
+# Midnight Manifest
+
+Midnight Manifest is a browser-based social deduction game for 4–8 friends. At a lantern-lit floating market, the crew has six minutes to verify and load three crates. A hidden smuggler can change seals to delay the shipment. Players can share evidence and vote to audit a pier. Everyone stays in the game until the boat leaves.
+
+This repository contains the first playable build, a solo practice mode, the original UI storyboard, and the design and engineering research.
+
+## Play locally
+
+Use Node.js **22.12 or newer**.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**. Create a room, open its invite in three more browser tabs or send the link to friends on a shared deployment, and mark each player ready. The host starts the shift. **Try solo practice** opens the local tutorial without a game-server connection.
+
+Use **WASD** or **arrow keys** to move and **E** to interact. The map also has touch controls and an on-screen action button. WebGL 2 is required for the 3D map.
+
+## Production build and checks
+
+```sh
+npm run check
+npm test
+npm run build
+npm start
+```
+
+The production server serves the web build and WebSocket connections at **http://127.0.0.1:2567**. Deploy behind HTTPS with WebSocket upgrades forwarded. `/health` returns service health. See [deployment settings](docs/engineering.md#deployment-and-verification).
+
+The integration test runs four SDK clients through a real local server. It covers private roles, distance checks, sabotage, audit voting, automatic reconnect, delivery, and a rematch. A separate test checks the compact movement codec.
+
+## Project guide
+
+| File | Contents |
+| --- | --- |
+| [Product and gameplay](docs/product.md) | Game rules, UI, audience, and playtest goals |
+| [Engineering](docs/engineering.md) | Rendering, wire protocol, deployment, WASM experiments, and future asset caching |
+| [Delivery plan](docs/delivery.md) | Playable scope and criteria for a wider alpha |
+| [Optional voice](docs/voice.md) | External calls today and a separate plan for opt-in in-game voice |
+| [Interactive storyboard](storyboard/index.html) | Original screen flow. Open this file locally for the clickable prototype. |
+| [Technical experiments](experiments/README.md) | Reproducible wire-size measurements and a small JS–WASM comparison |
+
+The first version uses a single 3D map, preset display names, private invite rooms, and in-memory matches. A server restart clears matches in progress. Built-in voice and install prompts are outside the playable build.

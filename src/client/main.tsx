@@ -1,0 +1,255 @@
+import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
+import { createRoot } from "react-dom/client"
+import { type Room } from "@colyseus/sdk"
+import art from "../../storyboard/assets/floating-market.webp"
+import { MAX_PLAYERS } from "../shared/world"
+import { NAMES, ROOM_CODE, type RoomView } from "../shared/protocol"
+import { MovementSession, openRoom } from "./session"
+import "./styles.css"
+
+const GameScreen = lazy(() => import("./play").then((module) => ({ default: module.GameScreen })))
+const PracticeScreen = lazy(() => import("./play").then((module) => ({ default: module.PracticeScreen })))
+
+type Session = { room: Room; movement: MovementSession }
+type View = { value: RoomView; receivedAt: number }
+
+function initialCode() {
+  const value = new URLSearchParams(location.search).get("room")?.toUpperCase() ?? ""
+  return ROOM_CODE.test(value) ? value : ""
+}
+
+function Landing({ busy, error, open, practice }: {
+  busy: boolean
+  error: string
+  open: (name: string, code?: string) => void
+  practice: () => void
+}) {
+  const [name, setName] = useState<string>(NAMES[0])
+  const [code, setCode] = useState(initialCode)
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (ROOM_CODE.test(code)) open(name, code)
+  }
+  return (
+    <div className="home">
+      <section className="hero">
+        <img src={art} alt="Lantern-lit warehouse and a cargo boat in a floating night market." width="1536" height="1024" />
+        <div className="hero-copy">
+          <p className="eyebrow">Lantern Market</p>
+          <h1>Midnight<br />Manifest</h1>
+          <p>Three crates must make the last boat. Someone in your crew is changing the seals.</p>
+        </div>
+      </section>
+
+      <section className="card room-entry">
+        <h2>Play with friends</h2>
+        <p>A six-minute mystery for a private room of 4–8 players.</p>
+        <label htmlFor="name">Display name</label>
+        <select id="name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy}>
+          {NAMES.map((option) => <option key={option}>{option}</option>)}
+        </select>
+        <button className="primary" type="button" onClick={() => open(name)} disabled={busy}>Create a room</button>
+        <form onSubmit={submit}>
+          <label htmlFor="code">Room code</label>
+          <div className="join-row">
+            <input id="code" value={code} maxLength={6} placeholder="ABC234" autoComplete="off"
+              disabled={busy} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))} />
+            <button className="secondary" disabled={!ROOM_CODE.test(code) || busy}>Join</button>
+          </div>
+        </form>
+        <button className="quiet" type="button" onClick={practice} disabled={busy}>Try solo practice</button>
+        {busy && <p className="notice" role="status">Connecting to the room…</p>}
+        {error && <p className="notice warning" role="alert">{error}</p>}
+      </section>
+    </div>
+  )
+}
+
+function Lobby({ view, notice, reconnecting, send }: {
+  view: RoomView
+  notice: string
+  reconnecting: boolean
+  send: (action: string) => void
+}) {
+  const [copy, setCopy] = useState("")
+  const invited = new URL(window.location.href)
+  invited.searchParams.set("room", view.code)
+  const ready = view.players.find((player) => player.slot === view.me.slot)?.ready
+  const isHost = view.me.slot === view.host
+  const canStart = view.players.length >= view.minimumPlayers && view.players.every((player) => player.ready && player.online)
+
+  async function share() {
+    try {
+      await navigator.clipboard.writeText(invited.href)
+      setCopy("Invite link copied.")
+    } catch {
+      setCopy("Use the invite link or share the room code.")
+    }
+  }
+
+  return (
+    <section className="lobby-layout">
+      <div className="card invite">
+        <p className="eyebrow">Lantern Market</p>
+        <h1 className="section-title">Your crew</h1>
+        <p>Share the invite and start when everyone is ready.</p>
+        <strong className="room-code" aria-label={"Room code " + view.code}>{view.code}</strong>
+        <label htmlFor="invite-link">Invite link</label>
+        <div className="join-row">
+          <input id="invite-link" readOnly value={invited.href} onFocus={(event) => event.currentTarget.select()} />
+          <button className="secondary" type="button" onClick={share}>Copy</button>
+        </div>
+        {copy && <p role="status">{copy}</p>}
+      </div>
+      <div className="card seats">
+        <h2>Players <span>{view.players.length} / {MAX_PLAYERS}</span></h2>
+        <ul>
+          {view.players.map((player) => (
+            <li key={player.slot}>
+              <span>{player.name}{player.slot === view.me.slot ? " (you)" : ""}</span>
+              <small>{player.slot === view.host ? "Host · " : ""}
+                {!player.online ? "Reconnecting" : player.ready ? "Ready" : "Getting ready"}</small>
+            </li>
+          ))}
+        </ul>
+        <button className="primary" type="button" disabled={reconnecting}
+          onClick={() => send("ready")}>{ready ? "Unready" : "Ready"}</button>
+        {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}
+          onClick={() => send("start")}>Start shift</button>}
+        <p>{view.players.length < view.minimumPlayers ? "Waiting for at least " + view.minimumPlayers + " players."
+          : canStart ? "Everyone is ready." : "Waiting for everyone to be ready."}</p>
+        {reconnecting && <p className="notice warning" role="status">Reconnecting…</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+      </div>
+    </section>
+  )
+}
+
+function Results({ view, send, leave, reconnecting }: {
+  view: RoomView
+  send: (action: string) => void
+  leave: () => void
+  reconnecting: boolean
+}) {
+  if (!view.result) return null
+  const { winner, smuggler, reason } = view.result
+  return (
+    <section className="result card" data-winner={winner}>
+      <div className="result-mark" aria-hidden="true">{winner === "crew" ? "✦" : "◆"}</div>
+      <p className="eyebrow">Shift complete</p>
+      <h1 className="section-title">{winner === "crew" ? "Crew wins" : "Smuggler wins"}</h1>
+      <strong>{view.delivered} of 3 crates delivered</strong>
+      <p>{reason}</p>
+      <dl>
+        <div><dt>Smuggler</dt><dd>{smuggler}</dd></div>
+        <div><dt>Crates you loaded</dt><dd>{view.me.deliveries}</dd></div>
+        <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
+      </dl>
+      {view.me.slot === view.host ? <button className="primary" type="button"
+        disabled={reconnecting} onClick={() => send("again")}>Play again</button> :
+        <p>{reconnecting ? "Reconnecting…" : "Waiting for the host to start a rematch."}</p>}
+      <button className="quiet" type="button" onClick={leave}>Leave room</button>
+    </section>
+  )
+}
+
+function App() {
+  const session = useRef<Session | null>(null)
+  const [view, setView] = useState<View | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [practice, setPractice] = useState(false)
+  const [notice, setNotice] = useState("")
+  const [error, setError] = useState("")
+  const [reconnecting, setReconnecting] = useState(false)
+  const previousPhase = useRef<RoomView["phase"] | null>(null)
+
+  function send(action: string, payload?: unknown) {
+    if (!reconnecting) session.current?.room.send(action, payload)
+  }
+
+  function clearSession() {
+    const active = session.current
+    session.current = null
+    active?.movement.dispose()
+    setBusy(false)
+    setReconnecting(false)
+    setView(null)
+    setNotice("")
+    previousPhase.current = null
+    return active
+  }
+
+  function leave() {
+    const active = clearSession()
+    if (active) void active.room.leave()
+    history.replaceState(null, "", location.pathname)
+  }
+
+  async function open(name: string, code?: string) {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    setNotice("")
+    try {
+      const room = await openRoom(name, code)
+      room.reconnection.minUptime = 0
+      const movement = new MovementSession(room)
+      session.current = { room, movement }
+      room.onMessage("view", (value: RoomView) => {
+        if (session.current?.room !== room) return
+        if (previousPhase.current !== value.phase) setNotice("")
+        previousPhase.current = value.phase
+        movement.updateView(value)
+        setView({ value, receivedAt: performance.now() })
+        setBusy(false)
+      })
+      room.onMessage("notice", (value: string) => {
+        if (session.current?.room === room) setNotice(value)
+      })
+      room.onMessage("movement", (bytes: Uint8Array) => movement.receive(bytes))
+      room.onDrop(() => {
+        if (session.current?.room !== room) return
+        movement.setOnline(false)
+        setReconnecting(true)
+      })
+      room.onReconnect(() => {
+        if (session.current?.room !== room) return
+        movement.setOnline(true)
+        setReconnecting(false)
+        room.send("sync")
+      })
+      room.onLeave(() => {
+        if (session.current?.room !== room) return
+        clearSession()
+        setError("The connection to the room ended. Join again or create a new room.")
+      })
+      room.send("sync")
+    } catch {
+      setBusy(false)
+      setError(code ? "Could not join this room. Check the code and ask whether the shift has started."
+        : "Could not create a room. Check your connection and try again.")
+    }
+  }
+
+  const received = view?.value
+  return (
+    <main>
+      <header className="site-header">
+        <div className="brand"><span aria-hidden="true">◆</span> Midnight Manifest</div>
+        {session.current && received?.phase !== "results" && (
+          <button className="quiet" type="button" onClick={leave}>Leave room</button>
+        )}
+      </header>
+      <Suspense fallback={<section className="card loading" role="status">Opening Lantern Market…</section>}>
+        {practice ? <PracticeScreen exit={() => setPractice(false)} />
+          : !received ? <Landing busy={busy} error={error} open={open} practice={() => setPractice(true)} />
+            : received.phase === "lobby" ? <Lobby view={received} notice={notice} send={send} reconnecting={reconnecting} />
+              : received.phase === "results" ? <Results view={received} send={send} leave={leave} reconnecting={reconnecting} />
+                : session.current && view && <GameScreen view={received} receivedAt={view.receivedAt}
+                  notice={notice} reconnecting={reconnecting} movement={session.current.movement} send={send} />}
+      </Suspense>
+    </main>
+  )
+}
+
+createRoot(document.getElementById("root")!).render(<App />)

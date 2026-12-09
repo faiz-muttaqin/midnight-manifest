@@ -1,0 +1,7 @@
+# Illustrations
+
+`floating-market.webp` was generated with the built-in ImageGen tool for this storyboard and encoded as WebP. It is background concept art for the UI preview. The game map pipeline uses a separate authored scene and exported geometry.
+
+## Image prompt
+
+> Create original landscape concept art for the background of a playable UI storyboard for a lightweight all-ages, isometric 3D social-deduction browser game. An architectural cutaway / toy-like low-poly diorama of a fictional Southeast Asian floating market at blue hour, seen from an elevated isometric gameplay camera, centered near the middle. Include a ramshackle timber cargo warehouse and stacks of three distinctly shaped-sealed crates on the central platform, a small open-sided weigh station with a mechanical cargo scale, and a short dock meeting a wooden cargo boat on the right. Short clear wooden paths connect them over dark jade water, lit by warm amber lanterns, with sea-blue canvas on the far side. Put the playable platforms inside the central 70% of the frame, with dark teal water at the top and bottom so a real HTML user interface can sit on top. Bright readable foreground, large chunky shapes, clean silhouettes, restrained detail, ink teal shadows, jade, weathered wood, warm amber. Style is a deliberately lightweight hand-painted low-poly game environment, almost like a miniature tabletop set, not a high-detail realistic location. Small landscape image around 3:2 ratio. No people, no lettering, no logos, no UI, no text, no watermarks, no game references.

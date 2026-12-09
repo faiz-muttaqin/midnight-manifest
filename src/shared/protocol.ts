@@ -1,0 +1,134 @@
+import { MAX_PLAYERS, type Pier, type Point, type Seal } from "./world"
+
+export const VERSION = 1
+export const ROOM_TYPE = "market"
+export const ROOM_CODE = /^[A-Z2-9]{6}$/
+export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
+export type Phase = "lobby" | "shift" | "audit" | "results"
+export type Role = "crew" | "smuggler"
+export type Interaction = "take" | "weigh" | "stamp" | "load" | "drop"
+
+export type PlayerView = {
+  slot: number
+  name: string
+  ready: boolean
+  online: boolean
+}
+
+export type CrateView = {
+  id: number
+  position: Point
+  carrier: number | null
+  loaded: boolean
+  expectedSeal: Seal
+  kg: number
+}
+
+export type Evidence = { crate: number; pier: Pier; reporter: string }
+
+export type RoomView = {
+  code: string
+  phase: Phase
+  clockMs: number
+  auditMs: number
+  remainingClosureMs: number
+  closedPier: Pier | null
+  auditUsed: boolean
+  auditReport: string | null
+  players: PlayerView[]
+  crates: CrateView[]
+  host: number | null
+  minimumPlayers: number
+  delivered: number
+  evidence: Evidence[]
+  me: {
+    slot: number
+    role: Role | null
+    carry: number | null
+    carrySeal: Seal | null
+    verified: boolean
+    sabotageLeft: number
+    found: Evidence | null
+    voted: boolean
+    deliveries: number
+    sharedFindings: number
+  }
+  result: { winner: Role; smuggler: string; reason: string } | null
+}
+
+export type Movement = { slot: number; position: Point }
+export type Snapshot = { tick: number; ack: number; players: Movement[] }
+
+const MOVE_BYTES = 4
+const SNAPSHOT_HEADER = 6
+const PLAYER_BYTES = 6
+const COORDINATE_ORIGIN = 32
+const POSITION_SCALE = 100
+const INPUT_OPCODE = 1
+const SNAPSHOT_OPCODE = 2
+
+export function encodeInput(sequence: number, mask: number) {
+  const bytes = new Uint8Array(MOVE_BYTES)
+  const view = new DataView(bytes.buffer)
+  view.setUint8(0, INPUT_OPCODE)
+  view.setUint16(1, sequence, true)
+  view.setUint8(3, mask)
+  return bytes
+}
+
+function viewOf(bytes: Uint8Array) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+}
+
+export function decodeInput(bytes: Uint8Array) {
+  if (bytes.length !== MOVE_BYTES || bytes[0] !== INPUT_OPCODE || bytes[3] > 15) return null
+  return { sequence: viewOf(bytes).getUint16(1, true), mask: bytes[3] }
+}
+
+export function newer(sequence: number, previous: number) {
+  const difference = (sequence - previous) & 0xffff
+  return difference > 0 && difference < 0x8000
+}
+
+function quantize(value: number) {
+  return Math.round((value + COORDINATE_ORIGIN) * POSITION_SCALE)
+}
+
+function dequantize(value: number) {
+  return value / POSITION_SCALE - COORDINATE_ORIGIN
+}
+
+export function encodeSnapshot(tick: number, ack: number, players: Movement[]) {
+  const bytes = new Uint8Array(SNAPSHOT_HEADER + players.length * PLAYER_BYTES)
+  const view = viewOf(bytes)
+  view.setUint8(0, SNAPSHOT_OPCODE)
+  view.setUint16(1, tick, true)
+  view.setUint16(3, ack, true)
+  view.setUint8(5, players.length)
+  for (const [index, player] of players.entries()) {
+    const offset = SNAPSHOT_HEADER + index * PLAYER_BYTES
+    view.setUint8(offset, player.slot)
+    view.setUint16(offset + 1, quantize(player.position.x), true)
+    view.setUint16(offset + 3, quantize(player.position.z), true)
+  }
+  return bytes
+}
+
+export function decodeSnapshot(bytes: Uint8Array): Snapshot | null {
+  if (bytes.length < SNAPSHOT_HEADER || bytes[0] !== SNAPSHOT_OPCODE) return null
+  const size = bytes[5]
+  if (size > MAX_PLAYERS || bytes.length !== SNAPSHOT_HEADER + size * PLAYER_BYTES) return null
+  const view = viewOf(bytes)
+  const players: Movement[] = []
+  for (let index = 0; index < size; index++) {
+    const offset = SNAPSHOT_HEADER + index * PLAYER_BYTES
+    players.push({
+      slot: view.getUint8(offset),
+      position: {
+        x: dequantize(view.getUint16(offset + 1, true)),
+        z: dequantize(view.getUint16(offset + 3, true)),
+      },
+    })
+  }
+  return { tick: view.getUint16(1, true), ack: view.getUint16(3, true), players }
+}

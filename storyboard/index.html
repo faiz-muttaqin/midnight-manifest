@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Midnight Manifest · Interactive storyboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="storyboard.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="title">
+      <span class="mark" aria-hidden="true">◆</span>
+      <div>
+        <p class="eyebrow">Interactive storyboard</p>
+        <h1>Midnight Manifest</h1>
+      </div>
+    </header>
+
+    <nav class="scenes" aria-label="Storyboard scenes">
+      <button type="button" data-go="invite" aria-current="step">Invite</button>
+      <button type="button" data-go="lobby">Lobby</button>
+      <button type="button" data-go="practice">Practice</button>
+      <button type="button" data-go="shift">Shift</button>
+      <button type="button" data-go="audit">Audit</button>
+      <button type="button" data-go="results">Results</button>
+    </nav>
+
+    <div class="layout">
+      <figure id="market" data-scene="invite">
+        <img src="assets/floating-market.webp" width="1536" height="1024"
+          alt="An isometric floating market at night with a warehouse, a cargo scale, and a boat.">
+        <div class="scene-overlay" aria-hidden="true"></div>
+        <figcaption><span aria-hidden="true">◆</span> <span id="location">Lantern Market</span></figcaption>
+        <div class="hud" id="hud" hidden>
+          <span id="clock">04:12 left</span>
+          <span id="cargo">2 / 3 crates</span>
+        </div>
+      </figure>
+
+      <div class="panels">
+        <section class="panel" data-scene="invite" aria-labelledby="invite-title">
+          <p class="eyebrow">Private room · 6-minute round</p>
+          <h2 id="invite-title" tabindex="-1">Lantern crew</h2>
+          <p>Load three matching crates before the ship leaves. Someone in your crew is changing the seals.</p>
+          <dl class="facts">
+            <div><dt>Room code</dt><dd class="room-code">LANT8K</dd></div>
+            <div><dt>Seats filled</dt><dd>3 of 8</dd></div>
+          </dl>
+          <button class="primary" type="button" data-action="join">Join room</button>
+          <button class="quiet" type="button" data-action="practice">Try practice</button>
+        </section>
+
+        <section class="panel" data-scene="lobby" aria-labelledby="lobby-title" hidden>
+          <p class="eyebrow">Room LANT8K</p>
+          <h2 id="lobby-title" tabindex="-1">Get ready</h2>
+          <ul class="seats">
+            <li><span class="avatar" aria-hidden="true">S</span><span>Sam</span><span class="seat-status">Host · Ready</span></li>
+            <li><span class="avatar" aria-hidden="true">N</span><span>Noor</span><span class="seat-status">Ready</span></li>
+            <li><span class="avatar" aria-hidden="true">L</span><span>Linh</span><span class="seat-status">Ready</span></li>
+            <li><span class="avatar self" aria-hidden="true">Y</span><span>You</span><span class="seat-status" id="seat-status">Preparing</span></li>
+          </ul>
+          <p class="notice" id="map-status" role="status">Lantern Market · 4 MB map download</p>
+          <button class="primary" type="button" id="map-button" data-action="map">Download map</button>
+          <button class="primary" type="button" id="ready-button" data-action="practice" hidden>Ready</button>
+        </section>
+
+        <section class="panel" data-scene="practice" aria-labelledby="practice-title" hidden>
+          <p class="eyebrow">Practice · Warehouse</p>
+          <h2 id="practice-title" tabindex="-1">Check a seal</h2>
+          <p id="practice-prompt">Inspect a crate to see its seal.</p>
+          <div class="practice-crate" id="practice-crate" role="img" aria-label="Uninspected crate">
+            <span id="practice-mark" aria-hidden="true" hidden>▲</span>
+          </div>
+          <button class="primary" type="button" id="inspect-button" data-action="inspect">Inspect crate</button>
+          <div class="seal-options" id="seal-options" role="group" aria-label="Match the crate seal" hidden>
+            <button type="button" data-seal="square"><span aria-hidden="true">■</span> Square</button>
+            <button type="button" data-seal="triangle"><span aria-hidden="true">▲</span> Triangle</button>
+            <button type="button" data-seal="circle"><span aria-hidden="true">●</span> Circle</button>
+          </div>
+          <p class="notice" id="practice-feedback" role="status" hidden></p>
+          <button class="primary" type="button" id="practice-start" data-action="shift" hidden>Start shift</button>
+          <button class="quiet" type="button" id="skip-practice" data-action="shift">Skip practice</button>
+        </section>
+
+        <section class="panel" data-scene="shift" aria-labelledby="shift-title" hidden>
+          <p class="eyebrow">Your role · Crew</p>
+          <h2 id="shift-title" tabindex="-1">Load matching crates</h2>
+          <p>Two crates are on board. Check the last crate at the Weighhouse.</p>
+          <div class="evidence" id="shift-clue" hidden>
+            <p class="eyebrow">Crate 03 · Weighhouse</p>
+            <p><strong>Triangle seal on the manifest.</strong> The crate has a circle seal and was logged at East Pier.</p>
+          </div>
+          <p class="notice" id="shift-status" role="status" hidden>Evidence shared with the crew.</p>
+          <button class="primary" type="button" id="check-button" data-action="check">Check crate</button>
+          <button class="primary" type="button" id="share-button" data-action="share" hidden>Share evidence</button>
+          <button class="primary" type="button" id="audit-button" data-action="audit" hidden>Call an audit</button>
+        </section>
+
+        <section class="panel" data-scene="audit" aria-labelledby="audit-title" hidden>
+          <p class="eyebrow">Audit · 25 seconds</p>
+          <h2 id="audit-title" tabindex="-1">Which pier needs a check?</h2>
+          <p>The chosen pier closes for 20 seconds and its seal log opens. The other pier stays open.</p>
+          <div class="evidence">
+            <p class="eyebrow">Shared from the Weighhouse</p>
+            <p><strong>Crate 03 has a mismatched seal.</strong> It was last logged at East Pier.</p>
+          </div>
+          <form id="vote">
+            <fieldset>
+              <legend>Choose a pier</legend>
+              <label class="vote-option"><input required type="radio" name="pier" value="east">East Pier</label>
+              <label class="vote-option"><input required type="radio" name="pier" value="west">West Pier</label>
+            </fieldset>
+            <button class="primary" type="submit">Confirm vote</button>
+          </form>
+        </section>
+
+        <section class="panel results" data-scene="results" data-winner="crew" aria-labelledby="results-title" hidden>
+          <p class="eyebrow">Shift complete</p>
+          <h2 id="results-title" tabindex="-1">Crew wins</h2>
+          <p class="result-score" id="result-score">3 of 3 crates delivered</p>
+          <p id="result-story">East Pier’s log uncovered the false seal. The crew verified the replacement crate and loaded it before departure.</p>
+          <dl class="facts">
+            <div><dt>Smuggler</dt><dd>Noor</dd></div>
+            <div><dt id="result-detail-label">Key evidence</dt><dd id="result-detail">Seal mismatch · Crate 03</dd></div>
+          </dl>
+          <button class="primary" type="button" data-action="rematch">Play again</button>
+          <button class="quiet" type="button" data-action="lobby">Back to lobby</button>
+        </section>
+      </div>
+    </div>
+
+    <p class="prototype-note">Storyboard preview · A simulated room, vote and map download.</p>
+  </main>
+</body>
+</html>
