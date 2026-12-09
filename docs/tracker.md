@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-10, with telemetry switched on. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-10, with PR #67 (R-HIST, R-LEVEL and R-ART integrated, plan v0.5). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -51,15 +51,17 @@ Status values:
 | C1 | P1 | Extend structured claims beyond meetings | Not started | C0b (done) | Decide the audience rules for in-world claims. |
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
 | D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1 (done), C0b (done); authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
-| E1A | P1 | Geometry-only graybox comparison (Twin Loops) | Not started | A3 | |
+| E1A | P1 | Geometry-only comparison. E1A-0 route audit done (PR #66, [report](e1a-route-audit.md)): Canal East carries walk 1.84x West; E1A-CS (central scale) evens them; E1A-BP changes no route | E1A-0 done; E1A-CS proposed | G0 1g.3 order fix, A3 | See [integrated plan](research/maritime/integrated-plan.md) Phase 1b |
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
 | E1D | P1 | Combined social topology | Not started | E1A, E1B (done), E1C | |
 | E3 | P2 | Active Smuggler win condition | Not started | E2 (done), human comprehension gate | |
-| F | P1 | Game feel and authored assets | Not started | Core-loop and graybox gates | |
+| F | P1 | Game feel and authored assets. Phase 1b packages V0 render baseline, V1 Warehouse art-only slice, V2 Weighhouse, V3 piers, C1 character poses ([integrated plan](research/maritime/integrated-plan.md)) | Proposed, awaiting owner scope | Core-loop and graybox gates; V0 before V1 | Art-only, behind a client preview toggle |
 
 ## Verification still outstanding
 
 These are not code packages, but releases and promotions depend on them.
+
+- **Port shift order stream (bug, found 2026-12-10 by E1A-0):** every replacement order is ordered to West Pier, so after the first batch a Port shift is a one-pier shift, and the quota was calibrated on that stream. Fix and recalibration: G0 1g.3 (in progress). Fix before the A3 human baseline.
 
 - Production telemetry (DEC-019, DEC-020): **on since 2026-12-09** at build `3577c50`. Files are in `/var/lib/midnight-manifest/telemetry` (root, mode 0750, files 0600), kept a rolling 7 days by `midnight-manifest-prune.timer` (daily 00:10 UTC; the first manual run removed 0 files). A test room on the live site wrote `room_create` and `room_join` with a random room tag and no name, IP or join code. No human round has been recorded yet, so `seat_summary`, the survey and the report on real files are still unchecked.
 - No human playtests yet: no comprehension, fun or role-balance data. Simulated rounds under the default rules and most experiments are all Crew wins. Port shift and the quick or full check give the Smuggler about 44 to 60% in simulation, which is calibrated to the bots and says nothing about people.
