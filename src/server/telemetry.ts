@@ -2,7 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import type { Role } from "../shared/protocol"
-import { CRATES, MAX_PLAYERS, type Pier } from "../shared/world"
+import { CRATES, MAX_PLAYERS, type LayoutId, type Pier } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
 // (session_start, interaction_shown/attempted/confirmed, move/idle aggregates, frame, rtt and
@@ -61,7 +61,7 @@ type NoFields = Record<never, never>
 export type TelemetryFields = {
   room_create: NoFields
   room_join: { players: number }
-  round_start: { players: number; minimumPlayers: number; at: string }
+  round_start: { players: number; minimumPlayers: number; at: string; botSeats?: number; layout?: LayoutId }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
   crate_load: { crate: number; pier: Pier }
@@ -125,7 +125,10 @@ const playerCount = integer(0, MAX_PLAYERS)
 const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> } = {
   room_create: {},
   room_join: { players: playerCount },
-  round_start: { players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime },
+  round_start: {
+    players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, botSeats: playerCount,
+    layout: oneOf(["compact", "canals"]),
+  },
   crate_pickup: { crate: crateId },
   crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch"]) },
   crate_load: { crate: crateId, pier: oneOf(PIER_NAMES) },

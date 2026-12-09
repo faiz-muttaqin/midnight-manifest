@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { type CrateView, type Interaction, type RoomView } from "../shared/protocol"
 import {
-  CRATES, PIERS, PIERS_LIST, STAMPS, WEIGHHOUSE, pierLabel, step, within, type Pier, type Point,
+  CRATES, PIERS_LIST, WEIGHHOUSE, getLayout, pierLabel, step, within, type Pier, type Point,
 } from "../shared/world"
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
@@ -17,17 +17,18 @@ import { WorldBoard } from "./world-board"
 type Choice = ContextChoice & { action: Interaction }
 
 function nearbyAction(view: RoomView, position: Point): Choice | null {
+  const { weighhouse, stamps, piers } = getLayout(view.layout)
   if (view.phase !== "shift") return null
   if (view.me.carry === null) {
     return view.crates.some((crate) => crate.carrier === null && !crate.loaded && within(position, crate.position))
       ? { action: "take", verb: "Pick up", icon: "hand" } : null
   }
-  if (within(position, WEIGHHOUSE)) return { action: "weigh", verb: "Inspect seal", icon: "scale" }
+  if (within(position, weighhouse)) return { action: "weigh", verb: "Inspect seal", icon: "scale" }
   if (view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
-    PIERS_LIST.some((pier) => within(position, STAMPS[pier]))) {
+    PIERS_LIST.some((pier) => within(position, stamps[pier]))) {
     return { action: "stamp", verb: "Swap seal", icon: "stamp" }
   }
-  if (PIERS_LIST.some((pier) => within(position, PIERS[pier]))) return { action: "load", verb: "Load crate", icon: "boat" }
+  if (PIERS_LIST.some((pier) => within(position, piers[pier]))) return { action: "load", verb: "Load crate", icon: "boat" }
   return null
 }
 
@@ -82,7 +83,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const [evidenceOpen, setEvidenceOpen] = useState(false)
   const { pending, guard, begin } = usePending(view, notice)
   const names = useMemo(
-    () => Object.fromEntries(view.players.map((player) => [player.slot, player.name])) as Record<number, string>,
+    () => Object.fromEntries(view.players.map((player) =>
+      [player.slot, player.bot ? player.name + " · Bot" : player.name])) as Record<number, string>,
     [view.players],
   )
 
@@ -108,6 +110,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   return (
     <div className="shift-root">
       <WorldBoard
+        layout={getLayout(view.layout)}
         active={active}
         advance={(mask, ms) => ({
           players: movement.advance(mask, ms), ownSlot: view.me.slot,

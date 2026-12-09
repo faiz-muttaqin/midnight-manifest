@@ -108,6 +108,8 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     }
     await until(() => players.every((player) => player.view?.players.length === 4), "full lobby")
     assert.equal(new Set(players.map((player) => player.view.me.slot)).size, 4)
+    host.room.send("layout", "compact")
+    await until(() => players.every((player) => player.view.layout === "compact"), "compact layout")
     for (const player of players) player.room.send("ready")
     await until(() => host.view.players.every((player) => player.ready), "ready roster")
     host.room.send("start")

@@ -1,9 +1,20 @@
-import { MAX_PLAYERS, type Pier, type Point, type Seal } from "./world"
+import { MAX_PLAYERS, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 1
+export const VERSION = 2
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
+export const MAX_NAME_LENGTH = 20
+
+export function displayName(value: unknown) {
+  if (typeof value !== "string" || value.length > MAX_NAME_LENGTH * 2) return null
+  const name = value.normalize("NFC").trim().replace(/\s+/gu, " ")
+  const length = Array.from(name).length
+  if (length < 2 || length > MAX_NAME_LENGTH || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .’'_\-]*$/u.test(name)) {
+    return null
+  }
+  return name
+}
 export type Phase = "lobby" | "shift" | "audit" | "results"
 export type Role = "crew" | "smuggler"
 export type Interaction = "take" | "weigh" | "stamp" | "load" | "drop"
@@ -13,6 +24,7 @@ export type PlayerView = {
   name: string
   ready: boolean
   online: boolean
+  bot: boolean
 }
 
 export type CrateView = {
@@ -39,6 +51,8 @@ export type RoomView = {
   crates: CrateView[]
   host: number | null
   minimumPlayers: number
+  fillWithBots: boolean
+  layout: LayoutId
   delivered: number
   evidence: Evidence[]
   me: {
@@ -96,6 +110,10 @@ function quantize(value: number) {
 
 function dequantize(value: number) {
   return value / POSITION_SCALE - COORDINATE_ORIGIN
+}
+
+export function quantizedPosition({ x, z }: Point): Point {
+  return { x: dequantize(quantize(x)), z: dequantize(quantize(z)) }
 }
 
 export function encodeSnapshot(tick: number, ack: number, players: Movement[]) {

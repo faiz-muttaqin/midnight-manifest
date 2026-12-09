@@ -5,7 +5,7 @@ import {
 } from "three"
 import { type CrateView, type Movement } from "../shared/protocol"
 import {
-  CRATES, OBSTACLES, PIERS, PIERS_LIST, STAMPS, WEIGHHOUSE, within, type Pier, type Point,
+  PIERS_LIST, getLayout, within, type MarketLayout, type Pier, type Point,
 } from "../shared/world"
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { seatColor } from "./ui/player-color"
@@ -44,16 +44,20 @@ function part(parent: Group | Scene, geometry: BoxGeometry | CylinderGeometry | 
   return mesh
 }
 
-function buildDock(scene: Scene) {
+function buildDock(scene: Scene, layout: MarketLayout) {
+  const width = layout.bounds.maxX - layout.bounds.minX + 1.2
+  const depth = layout.bounds.maxZ - layout.bounds.minZ + .8
+  const plankCount = Math.ceil(depth * 2)
+  const plankDepth = depth / plankCount
   const water = new Mesh(new PlaneGeometry(150, 150), new MeshBasicMaterial({ color: "#13474d" }))
   water.rotation.x = -Math.PI / 2
   water.position.y = -.62
   scene.add(water)
-  part(scene, box, "#533f37", [0, -.29, 0], [20, .5, 12])
-  const planks = new InstancedMesh(box, material("#fff"), 24)
+  part(scene, box, "#533f37", [0, -.29, 0], [width, .5, depth])
+  const planks = new InstancedMesh(box, material("#fff"), plankCount)
   for (let index = 0; index < planks.count; index++) {
-    const transform = new Matrix4().makeScale(19.9, .12, .47)
-    transform.setPosition(0, -.08, (index - 11.5) * .5)
+    const transform = new Matrix4().makeScale(width - .1, .12, plankDepth - .025)
+    transform.setPosition(0, -.08, (index - (plankCount - 1) / 2) * plankDepth)
     planks.setMatrixAt(index, transform)
     planks.setColorAt(index, new Color(["#b27951", "#a9714e", "#ac7350", "#ba8258"][index % 4]))
   }
@@ -62,8 +66,8 @@ function buildDock(scene: Scene) {
   const posts = new InstancedMesh(cylinder, material("#73553c"), 20)
   for (let index = 0; index < posts.count; index++) {
     const alongFront = index < 16
-    const x = alongFront ? ((index % 8) - 3.5) * 2.65 : index < 18 ? -9.75 : 9.75
-    const z = alongFront ? index < 8 ? -5.85 : 5.85 : (index % 2 === 0 ? -2.2 : 2.2)
+    const x = alongFront ? ((index % 8) / 7 - .5) * (width - 1.3) : (index < 18 ? -1 : 1) * (width / 2 - .25)
+    const z = alongFront ? (index < 8 ? -1 : 1) * (depth / 2 - .15) : (index % 2 === 0 ? -2.2 : 2.2)
     const transform = new Matrix4().makeScale(.1, 1.25, .1)
     transform.setPosition(x, .12, z)
     posts.setMatrixAt(index, transform)
@@ -72,17 +76,29 @@ function buildDock(scene: Scene) {
 
   const ripples = new InstancedMesh(box, material("#29747a"), 22)
   for (let index = 0; index < ripples.count; index++) {
-    const x = (index % 11 - 5) * 2.8
-    const z = index < 11 ? -7 - (index % 3) * .7 : 7 + (index % 3) * .7
+    const x = (index % 11 - 5) * (width / 7)
+    const z = (index < 11 ? -1 : 1) * (depth / 2 + 1 + (index % 3) * .7)
     const transform = new Matrix4().makeScale(1.1 + (index % 3) * .3, .012, .07)
     transform.setPosition(x, -.59, z)
     ripples.setMatrixAt(index, transform)
   }
   scene.add(ripples)
 
-  for (const obstacle of OBSTACLES) {
-    part(scene, box, "#805238", [obstacle.x, .36, obstacle.z], [obstacle.w, .72, obstacle.d])
-    part(scene, box, "#c08851", [obstacle.x, .73, obstacle.z], [obstacle.w + .04, .1, obstacle.d + .05])
+  for (const [index, { x, z, w, d, kind }] of layout.obstacles.entries()) {
+    if (kind === "canal") {
+      part(scene, box, "#12646b", [x, .013, z], [w, .026, d])
+      for (const edge of [-1, 1]) {
+        part(scene, box, "#553b31", [x + edge * (w / 2 - .06), .075, z], [.13, .15, d])
+        part(scene, box, "#553b31", [x, .075, z + edge * (d / 2 - .06)], [w, .15, .13])
+      }
+      for (const offset of [-1.4, -.4, .6, 1.6]) {
+        part(scene, box, "#40858b", [x + offset * .45, .032, z + offset], [1.15, .012, .05])
+      }
+    } else {
+      part(scene, box, "#805238", [x, .36, z], [w, .72, d])
+      const color = kind === "stall" ? ["#628782", "#b98158", "#956e93"][index % 3] : "#c08851"
+      part(scene, box, color, [x, .73, z], [w + .04, .1, d + .05])
+    }
   }
   return ripples
 }
@@ -102,10 +118,10 @@ function lantern(scene: Scene, x: number, z: number) {
   scene.add(glow)
 }
 
-function buildStations(scene: Scene) {
+function buildStations(scene: Scene, { crates, piers, stamps, weighhouse }: MarketLayout) {
   for (const [index, pier] of (["west", "east"] as const).entries()) {
-    const { x, z } = PIERS[pier]
-    const stamp = STAMPS[pier]
+    const { x, z } = piers[pier]
+    const stamp = stamps[pier]
     const color = index === 0 ? "#41847d" : "#506aaf"
     part(scene, box, color, [x, .03, z], [2.25, .08, 1.32])
     part(scene, box, "#563c35", [x, -.12, z + 3.01], [3.1, .68, 2.2])
@@ -119,17 +135,18 @@ function buildStations(scene: Scene) {
     lantern(scene, x + 1.2, z - .18)
   }
 
-  const x = WEIGHHOUSE.x
-  const z = WEIGHHOUSE.z
+  const { x, z } = weighhouse
   part(scene, box, "#336d6a", [x, .05, z], [2.04, .1, 1.3])
   part(scene, box, "#c39759", [x, .35, z - .37], [1.25, .68, .52])
   part(scene, cylinder, "#ffde9c", [x, .84, z - .37], [.25, .12, .25]).rotation.x = Math.PI / 2
   lantern(scene, x - 1, z - .4)
-  lantern(scene, -3.9, -4.35)
-  lantern(scene, 3.9, -4.35)
+  const first = crates[0].position
+  const last = crates[crates.length - 1].position
+  lantern(scene, first.x - 1, first.z - 1.05)
+  lantern(scene, last.x + 1, last.z - 1.05)
 }
 
-type Avatar = { figure: Group; rig: CharacterRig; tag: HTMLSpanElement; phase: number; last: Point }
+type Avatar = { figure: Group; rig: CharacterRig; tag: HTMLSpanElement; tagWidth: number; phase: number; last: Point }
 
 function buildAvatar(scene: Scene, slot: number) {
   const figure = new Group()
@@ -157,7 +174,6 @@ function buildCrate(scene: Scene, index: number) {
 const LOAD_MS = 340
 const BOAT_OFFSET_Z = 3.01
 const FOLLOW_VIEW_WIDTH = 13
-const DOCK_HALF_WIDTH = 10.2
 
 export class MarketScene {
   private scene = new Scene()
@@ -180,9 +196,11 @@ export class MarketScene {
   /** Half of the visible width when the narrow-screen follow camera is on, otherwise null. */
   private followHalfWidth: number | null = null
   private cameraX = 0
-  private wasLoaded: boolean[] = CRATES.map(() => false)
+  private wasLoaded: boolean[]
 
-  constructor(private container: HTMLElement) {
+  constructor(private container: HTMLElement, private layout = getLayout("compact")) {
+    const { crates, piers, stamps, warehouse, weighhouse } = layout
+    this.wasLoaded = crates.map(() => false)
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     this.renderer.domElement.setAttribute("aria-hidden", "true")
@@ -194,22 +212,26 @@ export class MarketScene {
     this.scene.add(sun)
     this.camera.near = .1
     this.camera.far = 90
-    this.ripples = buildDock(this.scene)
-    buildStations(this.scene)
-    this.crates = CRATES.map((_, index) => buildCrate(this.scene, index))
+    this.ripples = buildDock(this.scene, layout)
+    buildStations(this.scene, layout)
+    this.crates = crates.map((_, index) => buildCrate(this.scene, index))
     this.marker.rotation.x = -Math.PI / 2
     this.scene.add(this.marker)
     this.focus.rotation.x = -Math.PI / 2
     this.focus.visible = false
     this.scene.add(this.focus)
-    this.closed = { west: this.makeBarrier(PIERS.west), east: this.makeBarrier(PIERS.east) }
-    this.addLabel("Warehouse", { x: 0, z: -4.6 })
+    this.closed = { west: this.makeBarrier(piers.west), east: this.makeBarrier(piers.east) }
+    this.addLabel("Warehouse", warehouse)
+    if (layout.id === "canals") {
+      this.addLabel("Canal Walk", { x: 0, z: 2.75 }, "map-label minor")
+      this.addLabel("North Crossing", { x: 0, z: -4.55 }, "map-label minor")
+    }
     // Labels sit just in front of each station so they never cover a player standing on it.
-    this.addLabel("Weighhouse", { x: WEIGHHOUSE.x, z: WEIGHHOUSE.z + .95 })
-    this.addLabel("West Pier", { x: PIERS.west.x, z: PIERS.west.z + 1.05 })
-    this.addLabel("East Pier", { x: PIERS.east.x, z: PIERS.east.z + 1.05 })
-    this.addLabel("Stamp table", { x: STAMPS.west.x, z: STAMPS.west.z + .7 }, "map-label minor")
-    this.addLabel("Stamp table", { x: STAMPS.east.x, z: STAMPS.east.z + .7 }, "map-label minor")
+    this.addLabel("Weighhouse", { x: weighhouse.x, z: weighhouse.z + .95 })
+    this.addLabel("West Pier", { x: piers.west.x, z: piers.west.z + 1.05 })
+    this.addLabel("East Pier", { x: piers.east.x, z: piers.east.z + 1.05 })
+    this.addLabel("Stamp table", { x: stamps.west.x, z: stamps.west.z + .7 }, "map-label minor")
+    this.addLabel("Stamp table", { x: stamps.east.x, z: stamps.east.z + .7 }, "map-label minor")
     this.resize = new ResizeObserver(() => this.resizeCanvas())
     this.resize.observe(container)
     this.resizeCanvas()
@@ -246,7 +268,7 @@ export class MarketScene {
     // Wide screens show the whole dock. Narrow (portrait phone) screens zoom in on a
     // window about 13 units wide and follow the local player sideways, so crates and
     // seals stay large enough to read instead of shrinking to fit 20 units of dock.
-    const fullHalfHeight = Math.max(7.65, 12.35 / aspect)
+    const fullHalfHeight = Math.max(this.layout.bounds.maxZ * .75 + 3.45, (this.layout.bounds.maxX + 2.95) / aspect)
     this.followHalfWidth = aspect < .9 ? FOLLOW_VIEW_WIDTH / 2 : null
     const halfHeight = this.followHalfWidth === null ? fullHalfHeight : this.followHalfWidth / aspect
     this.camera.left = -halfHeight * aspect
@@ -277,7 +299,7 @@ export class MarketScene {
   /** Slide the narrow-screen camera toward the local player, clamped to the dock edges. */
   private follow(own: Point | null, elapsedMs: number, still: boolean) {
     if (this.followHalfWidth === null || !own) return
-    const limit = Math.max(0, DOCK_HALF_WIDTH - this.followHalfWidth)
+    const limit = Math.max(0, this.layout.bounds.maxX + .8 - this.followHalfWidth)
     const target = Math.max(-limit, Math.min(limit, own.x))
     const next = still ? target : this.cameraX + (target - this.cameraX) * Math.min(1, elapsedMs / 160)
     if (Math.abs(next - this.cameraX) < .001) return
@@ -293,10 +315,11 @@ export class MarketScene {
     figure.position.set(position.x, 0, position.z)
     const tag = document.createElement("span")
     tag.className = "name-tag"
+    tag.dir = "auto"
     tag.setAttribute("aria-hidden", "true")
     tag.style.setProperty("--player", playerColor(slot))
     this.container.append(tag)
-    avatar = { figure, rig, tag, phase: 0, last: { ...position } }
+    avatar = { figure, rig, tag, tagWidth: 0, phase: 0, last: { ...position } }
     this.avatars.set(slot, avatar)
     return avatar
   }
@@ -308,8 +331,9 @@ export class MarketScene {
       return crates.find((crate) => crate.carrier === null && !crate.loaded && within(own, crate.position))
         ?.position ?? null
     }
-    if (within(own, WEIGHHOUSE)) return WEIGHHOUSE
-    return PIERS_LIST.map((pier) => PIERS[pier]).find((pier) => within(own, pier)) ?? null
+    const { weighhouse, piers } = this.layout
+    if (within(own, weighhouse)) return weighhouse
+    return PIERS_LIST.map((pier) => piers[pier]).find((pier) => within(own, pier)) ?? null
   }
 
   render(frame: Frame, elapsedMs: number) {
@@ -355,14 +379,24 @@ export class MarketScene {
 
     // Name tags for other players only: the gold ring already marks the local player,
     // and a tag above your own head would cover the crate you are walking towards.
+    const placed: { left: number; right: number; top: number }[] = []
     for (const { slot } of frame.players) {
       const avatar = this.avatars.get(slot)
       const name = frame.names?.[slot]
       if (!avatar || !name || slot === frame.ownSlot) continue
       const { left, top } = this.screen(avatar.figure.position.x, 1.2, avatar.figure.position.z)
       avatar.tag.hidden = false
-      if (avatar.tag.textContent !== name) avatar.tag.textContent = name
-      avatar.tag.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px) translate(-50%,-100%)"
+      if (avatar.tag.textContent !== name) {
+        avatar.tag.textContent = name
+        avatar.tagWidth = avatar.tag.offsetWidth
+      }
+      const labelLeft = left - avatar.tagWidth / 2
+      const labelRight = left + avatar.tagWidth / 2
+      let labelTop = top
+      while (placed.some((label) => labelLeft < label.right + 3 && labelRight > label.left - 3 &&
+        Math.abs(labelTop - label.top) < 19)) labelTop -= 19
+      placed.push({ left: labelLeft, right: labelRight, top: labelTop })
+      avatar.tag.style.transform = "translate(" + left.toFixed(1) + "px," + labelTop.toFixed(1) + "px) translate(-50%,-100%)"
     }
 
     for (const data of frame.crates) {
@@ -373,7 +407,7 @@ export class MarketScene {
       // Animate a newly loaded crate onto its boat instead of making it vanish.
       if (data.loaded && !this.wasLoaded[data.id] && shownBefore[data.id] && !still) {
         const from = { x: crate.position.x, z: crate.position.z }
-        const pier = PIERS_LIST.map((key) => PIERS[key])
+        const pier = PIERS_LIST.map((key) => this.layout.piers[key])
           .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0]
         this.loading.set(data.id, { from, to: { x: pier.x, z: pier.z + BOAT_OFFSET_Z }, started: this.clock })
       }

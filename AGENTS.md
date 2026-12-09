@@ -6,7 +6,7 @@ Midnight Manifest is a browser social-deduction game for 4 to 8 players: Vite, T
 
 - A local knowledge graph lives in `graphify-out/` (gitignored, so it exists only on machines where it was built). Read `graphify-out/GRAPH_REPORT.md` first for god nodes, communities and cross-file links, or query it with `graphify query "<question>"`.
 - Refresh after code changes with `graphify update .` (AST only, no LLM cost). A full rebuild that re-reads the docs is `/graphify .` in Claude Code.
-- Bot plan (not built yet): [docs/bots.md](docs/bots.md). Start with its Phase 0 refactor.
+- Bot implementation and roadmap: [docs/bots.md](docs/bots.md). Seat filling and basic heuristics are implemented. Difficulty, belief modelling and tuning remain proposals.
 - Product rules: [docs/product.md](docs/product.md). Next-iteration proposals: [docs/design-blueprint.md](docs/design-blueprint.md). Treat blueprint values as hypotheses, not current rules.
 
 ## Commands
@@ -29,6 +29,7 @@ npm start        # production server, serves dist/ and WebSockets on :2567
 | `src/shared/world.ts` | Map constants, colliders, `step()` movement shared by client and server |
 | `src/shared/protocol.ts` | `RoomView` sent to each client, binary input and snapshot codec |
 | `src/server/market-room.ts` | Authoritative room: roles, cargo, sabotage, audit, results, reconnect |
+| `src/server/bot-controller.ts`, `src/server/bot-navigation.ts` | Heuristic seats, per-seat observations, and shared-layout flow fields |
 | `src/server/index.ts` | Express + Colyseus entry, `/health`, static `dist/` |
 | `src/client/main.tsx` | App shell: landing, lobby, results, connection lifecycle |
 | `src/client/play.tsx`, `src/client/ui/` | Shift and practice screens, HUD, sheets, overlays |

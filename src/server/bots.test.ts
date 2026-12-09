@@ -1,0 +1,176 @@
+import assert from "node:assert/strict"
+import { createServer } from "node:http"
+import { setTimeout as delay } from "node:timers/promises"
+import { test } from "node:test"
+import { Server } from "@colyseus/core"
+import { Client, type Room } from "@colyseus/sdk"
+import { WebSocketTransport } from "@colyseus/ws-transport"
+import { ROOM_TYPE, VERSION, decodeSnapshot, displayName, quantizedPosition, type RoomView } from "../shared/protocol"
+import { DEFAULT_LAYOUT, MARKET_LAYOUTS, TICK_MS, step, walkable, within } from "../shared/world"
+import { BOT_REACH, headingTo } from "./bot-navigation"
+import { MarketRoom, activeRoomCount, setTelemetry } from "./market-room"
+import { createTelemetry, type TelemetryEvent } from "./telemetry"
+
+test("display names normalize Unicode and reject markup and overlong names", () => {
+  assert.equal(displayName("  Nguyễn   Lâm  "), "Nguyễn Lâm")
+  assert.equal(displayName("กัลยา"), "กัลยา")
+  assert.equal(displayName("<b>Sam</b>"), null)
+  assert.equal(displayName("X".repeat(21)), null)
+})
+
+test("bots can navigate around the current map's obstacles using player movement", () => {
+  for (const layout of MARKET_LAYOUTS) {
+    const stations = [...layout.crates.map((crate) => crate.position), ...Object.values(layout.piers),
+      ...Object.values(layout.stamps), layout.weighhouse]
+    for (const from of [...layout.spawns, ...stations]) {
+      for (const target of stations) {
+        let point = from
+        for (let counter = 0; counter < 160 && !within(point, target, BOT_REACH); counter++) {
+          const mask = headingTo(quantizedPosition(point), target, layout)
+          point = step(step(point, mask, TICK_MS, layout), mask, TICK_MS, layout)
+        }
+        assert.ok(within(point, target, BOT_REACH), JSON.stringify({ layout: layout.id, from, target, stoppedAt: point }))
+      }
+    }
+  }
+  assert.equal(walkable(0, 0, DEFAULT_LAYOUT), false)
+  assert.equal(walkable(0, -4.55, DEFAULT_LAYOUT), true)
+  assert.equal(walkable(0, 2.75, DEFAULT_LAYOUT), true)
+})
+
+async function until<T>(read: () => T | undefined, description: string, timeout = 3_000): Promise<T> {
+  const end = performance.now() + timeout
+  do {
+    const value = read()
+    if (value !== undefined) return value
+    await delay(25)
+  } while (performance.now() < end)
+  assert.fail("Timed out waiting for " + description)
+}
+
+function observe(room: Room) {
+  let view: RoomView | undefined
+  let updates = 0
+  room.onMessage("view", (message: RoomView) => { view = message; updates++ })
+  room.onMessage("notice", () => {})
+  room.send("sync")
+  return {
+    get updates() { return updates },
+    waitFor: (predicate: (view: RoomView) => boolean, description: string, ms?: number) =>
+      until(() => view && predicate(view) ? view : undefined, description, ms),
+  }
+}
+
+class BotTestRoom extends MarketRoom {
+  protected chooseSmuggler() {
+    return 1
+  }
+}
+
+test("a solo host can finish and rematch with bots, and humans have lobby priority", {
+  timeout: 55_000,
+}, async () => {
+  const http = createServer()
+  const server = new Server({
+    greet: false,
+    gracefullyShutdown: false,
+    transport: new WebSocketTransport({ server: http }),
+  })
+  const events: { event: TelemetryEvent; fields: unknown }[] = []
+  const previous = setTelemetry({
+    ...createTelemetry({ build: "test" }),
+    event: (event, fields) => { events.push({ event, fields }) },
+  })
+  const connected = new Set<Room>()
+
+  try {
+    server.define(ROOM_TYPE, BotTestRoom)
+    await server.listen(0, "127.0.0.1")
+    const address = http.address()
+    assert.ok(address && typeof address !== "string")
+    const client = new Client("http://127.0.0.1:" + address.port)
+    const host = await client.create(ROOM_TYPE, { name: "  Nguyễn   Lâm  ", version: VERSION })
+    connected.add(host)
+    const hostState = observe(host)
+    let changedPosition = false
+    host.onMessage("movement", (bytes: Uint8Array) => {
+      const snapshot = decodeSnapshot(bytes)
+      if (snapshot?.players.some(({ position, slot }) =>
+        slot !== 0 && !within(position, DEFAULT_LAYOUT.spawns[slot], .5))) changedPosition = true
+    })
+
+    const solo = await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 3, "solo roster")
+    assert.equal(solo.fillWithBots, true)
+    assert.ok(solo.players.filter((seat) => seat.bot).every((seat) => seat.ready && seat.online))
+    assert.equal(solo.host, solo.me.slot)
+    assert.equal(solo.layout, "canals")
+    assert.equal(solo.players.find((seat) => seat.slot === solo.me.slot)?.name, "Nguyễn Lâm")
+
+    const guest = await client.joinById(host.roomId, { name: "nguyễn lâm", version: VERSION })
+    connected.add(guest)
+    const guestState = observe(guest)
+    await hostState.waitFor((view) =>
+      view.players.length === 2 && view.players.every((seat) => !seat.bot), "automatic human-only lobby")
+    const guestLobby = await guestState.waitFor((view) => view.players.length === 2, "guest lobby")
+    assert.equal(guestLobby.players.find((seat) => seat.slot === guestLobby.me.slot)?.name, "nguyễn lâm 2")
+
+    guest.send("bots", true)
+    guest.send("layout", "compact")
+    const updates = guestState.updates
+    guest.send("sync")
+    await guestState.waitFor((view) =>
+      guestState.updates > updates && !view.fillWithBots && view.layout === "canals", "host-only settings")
+
+    host.send("bots", true)
+    await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 2, "host-enabled fill")
+    await guest.leave()
+    connected.delete(guest)
+    await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 3, "replacement after leave")
+
+    host.send("bots", false)
+    await hostState.waitFor((view) => view.players.length === 1 && !view.fillWithBots, "host-disabled fill")
+    host.send("bots", true)
+    await hostState.waitFor((view) => view.players.length === 4 && view.fillWithBots, "restored solo fill")
+
+    host.send("ready")
+    await hostState.waitFor((view) => view.players.every((seat) => seat.ready), "host ready")
+    host.send("start")
+    const started = await hostState.waitFor((view) => view.phase === "shift", "solo shift")
+    assert.equal(started.me.role, "crew")
+    assert.ok(started.players.every((seat) => !("role" in seat)))
+    assert.equal(started.result, null)
+    host.send("layout", "compact")
+
+    const evidence = await hostState.waitFor((view) => view.evidence.length > 0, "bot sabotage and evidence", 18_000)
+    assert.equal(changedPosition, true)
+    assert.equal(evidence.layout, "canals")
+    const reportedPier = evidence.evidence[0].pier
+    host.send("audit")
+    await hostState.waitFor((view) => view.phase === "audit", "solo audit")
+    host.send("vote", reportedPier)
+    const audited = await hostState.waitFor((view) => view.phase === "shift" && view.auditUsed, "bot votes", 6_000)
+    assert.equal(audited.closedPier, reportedPier)
+
+    const results = await hostState.waitFor((view) => view.phase === "results", "solo results", 22_000)
+    assert.equal(results.delivered, 3)
+    assert.equal(results.result?.winner, "crew")
+    assert.equal(results.players.find((seat) => seat.name === results.result?.smuggler)?.bot, true)
+    assert.equal(results.me.deliveries, 0)
+    assert.equal(events.filter(({ event }) => event === "audit_vote").length, 1)
+    assert.equal(events.filter(({ event }) => event === "crate_load").length, 0)
+    assert.equal(events.filter(({ event }) => event === "interaction_rejected").length, 0)
+    assert.equal((events.find(({ event }) => event === "round_start")?.fields as { botSeats: number }).botSeats, 3)
+
+    host.send("again")
+    const rematch = await hostState.waitFor((view) => view.phase === "lobby", "solo rematch")
+    assert.equal(rematch.players.filter((seat) => seat.bot && seat.ready).length, 3)
+    assert.equal(rematch.players.find((seat) => seat.slot === rematch.me.slot)?.ready, false)
+    await host.leave()
+    connected.delete(host)
+    await until(() => activeRoomCount() === 0 ? true : undefined, "room disposal after the last human leaves")
+  } finally {
+    await Promise.allSettled([...connected].map((room) => room.leave()))
+    await server.gracefullyShutdown(false)
+    setTelemetry(previous)
+  }
+})

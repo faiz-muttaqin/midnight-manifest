@@ -2,14 +2,15 @@ import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
-import { MAX_PLAYERS } from "../shared/world"
-import { NAMES, ROOM_CODE, type RoomView } from "../shared/protocol"
+import { MARKET_LAYOUTS, MAX_PLAYERS, getLayout, type LayoutId } from "../shared/world"
+import { MAX_NAME_LENGTH, ROOM_CODE, displayName, type RoomView } from "../shared/protocol"
 import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
 import { initSettings } from "./settings"
 import { SettingsDialog } from "./ui/settings-dialog"
 import { autoEnterPlayMode, exitPlayMode } from "./fullscreen"
 import { PlayerAvatar } from "./ui/avatar"
+import { seatColor } from "./ui/player-color"
 import { type Notice } from "./ui/types"
 import "./styles.css"
 
@@ -26,17 +27,19 @@ function initialCode() {
   return ROOM_CODE.test(value) ? value : ""
 }
 
-function Landing({ busy, error, open, practice }: {
+function Landing({ busy, error, name, setName, open, practice }: {
   busy: boolean
   error: string
+  name: string
+  setName: (name: string) => void
   open: (name: string, code?: string) => void
   practice: () => void
 }) {
-  const [name, setName] = useState<string>(NAMES[0])
   const [code, setCode] = useState(initialCode)
+  const cleanName = displayName(name)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (ROOM_CODE.test(code)) open(name, code)
+    if (cleanName && ROOM_CODE.test(code)) open(cleanName, code)
   }
   return (
     <div className="home">
@@ -53,10 +56,12 @@ function Landing({ busy, error, open, practice }: {
         <h2>Play with friends</h2>
         <p>A six-minute mystery for a private room of 4–8 players.</p>
         <label htmlFor="name">Display name</label>
-        <select id="name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy}>
-          {NAMES.map((option) => <option key={option}>{option}</option>)}
-        </select>
-        <button className="primary" type="button" onClick={() => open(name)} disabled={busy}>
+        <input id="name" name="nickname" autoComplete="nickname" dir="auto" value={name} placeholder="Your name"
+          maxLength={MAX_NAME_LENGTH * 2} disabled={busy} aria-describedby="name-rules"
+          onChange={(event) => setName(event.currentTarget.value)} />
+        <p className="field-hint" id="name-rules">2–20 characters. Use letters, numbers, spaces, or simple punctuation.</p>
+        <button className="primary" type="button" onClick={() => { if (cleanName) open(cleanName) }}
+          disabled={!cleanName || busy}>
           <Icon name="lantern" />Create a room
         </button>
         <form onSubmit={submit}>
@@ -64,7 +69,7 @@ function Landing({ busy, error, open, practice }: {
           <div className="join-row">
             <input id="code" value={code} maxLength={6} placeholder="ABC234" autoComplete="off"
               disabled={busy} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))} />
-            <button className="secondary" disabled={!ROOM_CODE.test(code) || busy}><Icon name="players" />Join</button>
+            <button className="secondary" disabled={!cleanName || !ROOM_CODE.test(code) || busy}><Icon name="players" />Join</button>
           </div>
         </form>
         <button className="quiet" type="button" onClick={practice} disabled={busy}>
@@ -81,7 +86,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string) => void
+  send: (action: string, payload?: boolean | LayoutId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -102,7 +107,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   return (
     <section className="lobby-layout">
       <div className="card invite">
-        <p className="eyebrow">Lantern Market</p>
+        <p className="eyebrow">{getLayout(view.layout).label}</p>
         <h1 className="section-title">Your crew</h1>
         <p>Share the invite and start when everyone is ready.</p>
         <strong className="room-code" aria-label={"Room code " + view.code}>{view.code}</strong>
@@ -121,15 +126,34 @@ function Lobby({ view, notice, reconnecting, send }: {
               <span className="seat-name">
                 <span className="seat-avatar" aria-hidden="true">
                   <PlayerAvatar slot={player.slot} size={40} />
-                  <b>{player.slot + 1}</b>
+                  <b style={{ backgroundColor: seatColor(player.slot) }}>{player.slot + 1}</b>
                 </span>
-                {player.name}{player.slot === view.me.slot ? " (you)" : ""}
+                <span className="roster-name" style={{ color: seatColor(player.slot) }}>
+                  <bdi>{player.name}</bdi>{player.slot === view.me.slot ? " (you)" : ""}
+                </span>
               </span>
-              <small>{player.slot === view.host ? "Host · " : ""}
+              <small>{player.bot ? "Bot · " : player.slot === view.host ? "Host · " : ""}
                 {!player.online ? "Reconnecting" : player.ready ? "Ready" : "Getting ready"}</small>
             </li>
           ))}
         </ul>
+        {isHost && (
+          <div className="lobby-options">
+            <label htmlFor="market-layout">Map layout</label>
+            <select id="market-layout" value={view.layout} disabled={reconnecting}
+              onChange={(event) => {
+                const layout = MARKET_LAYOUTS.find(({ id }) => id === event.currentTarget.value)
+                if (layout) send("layout", layout.id)
+              }}>
+              {MARKET_LAYOUTS.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
+            </select>
+            <label className="bot-option">
+              <input type="checkbox" checked={view.fillWithBots} disabled={reconnecting}
+                onChange={(event) => send("bots", event.currentTarget.checked)} />
+              Fill open seats with bots
+            </label>
+          </div>
+        )}
         <button className="primary" type="button" disabled={reconnecting}
           onClick={() => { if (!ready) autoEnterPlayMode(); send("ready") }}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
         {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}
@@ -151,7 +175,7 @@ function Results({ view, send, leave, reconnecting }: {
 }) {
   if (!view.result) return null
   const { winner, smuggler, reason } = view.result
-  const smugglerSlot = view.players.find((player) => player.name === smuggler)?.slot
+  const smugglerSeat = view.players.find((player) => player.name === smuggler)
   return (
     <section className="result card" data-winner={winner}>
       <div className="result-art" data-winner={winner} aria-hidden="true" />
@@ -162,7 +186,9 @@ function Results({ view, send, leave, reconnecting }: {
       <p>{reason}</p>
       <dl>
         <div><dt>Smuggler</dt><dd className="result-smuggler">
-          {smugglerSlot !== undefined && <PlayerAvatar slot={smugglerSlot} size={32} />}{smuggler}
+          {smugglerSeat && <PlayerAvatar slot={smugglerSeat.slot} size={32} />}
+          <bdi style={smugglerSeat && { color: seatColor(smugglerSeat.slot) }}>{smuggler}</bdi>
+          {smugglerSeat?.bot ? " · Bot" : ""}
         </dd></div>
         <div><dt>Crates you loaded</dt><dd>{view.me.deliveries}</dd></div>
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
@@ -179,6 +205,7 @@ function App() {
   const session = useRef<Session | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [busy, setBusy] = useState(false)
+  const [name, setName] = useState("")
   const [practice, setPractice] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -278,7 +305,8 @@ function App() {
       )}
       <Suspense fallback={<section className="card loading" role="status">Opening Lantern Market…</section>}>
         {practice ? <PracticeScreen exit={() => { void exitPlayMode(); setPractice(false) }} paused={settingsOpen} openSettings={openSettings} />
-          : !received ? <Landing busy={busy} error={error} open={open} practice={() => { autoEnterPlayMode(); setPractice(true) }} />
+          : !received ? <Landing busy={busy} error={error} name={name} setName={setName}
+              open={open} practice={() => { autoEnterPlayMode(); setPractice(true) }} />
             : received.phase === "lobby" ? <Lobby view={received} notice={notice} send={send} reconnecting={reconnecting} />
               : received.phase === "results" ? <Results view={received} send={send} leave={leave} reconnecting={reconnecting} />
                 : session.current && view && <GameScreen view={received} receivedAt={view.receivedAt}

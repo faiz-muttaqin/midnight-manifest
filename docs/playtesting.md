@@ -36,6 +36,8 @@ Use temporary random session/round IDs, build + variant IDs, group size, coarse 
 
 Definitions: first meaningful action = first server-confirmed nontrivial job/action after round start; idle = active player-minutes without motion/action (classify observed watching separately, exclude background/offline); miss rate = rejected attempts / attempted interactions; correction distance = predicted-to-authoritative delta; evidence latency = sabotage-to-discovery-to-sharing; rematch rate = next round started / completed eligible rounds (also ask individual intent). Use aggregate social proximity, not raw location trails.
 
+`round_start` records the layout ID and an optional `botSeats` count. Use these fields when comparing modes. Bot actions are excluded from individual action metrics. Round totals still include deliveries completed by bots. Display names stay out of telemetry.
+
 ## Release checks
 
 - Existing npm run check, npm test, npm run build; add deterministic input/collision, protocol visibility, audit variants, both outcome paths, duplicate/rejected events and reconnect tests.

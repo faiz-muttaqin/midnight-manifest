@@ -10,7 +10,7 @@ type Send = (action: string, payload?: Pier) => void
 function SharedItem({ item }: { item: Evidence }) {
   return (
     <li className="evidence-item" data-kind="shared">
-      <p className="evidence-label"><Icon name="players" size={16} /> Shared by {item.reporter}</p>
+      <p className="evidence-label"><Icon name="players" size={16} /> Shared by <bdi>{item.reporter}</bdi></p>
       <strong>Crate {item.crate + 1} · {pierLabel(item.pier)}</strong>
       <span>Seal mismatch</span>
     </li>

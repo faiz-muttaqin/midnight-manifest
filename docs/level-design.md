@@ -1,6 +1,6 @@
 # Level design — graybox before art
 
-Status: experiment. Baseline is the rectangular dock, bounds roughly 18.8 × 11.2 units, four rectangular obstacles, warehouse, weighhouse, two piers and stamp tables. See [world.ts](../src/shared/world.ts) and [scene.ts](../src/client/scene.ts).
+**Playable graybox.** Canal market is available in the lobby beside Compact market, whose baseline dock bounds are 18.8 × 11.2 units. The Canal market's bounding footprint is about 2.2 times larger. The Warehouse is on the north side, the Weighhouse sits west, and the piers sit farther apart on the south side. North Crossing and Canal Walk give separate routes around the water and stalls. Compare travel time, path choice, and how well groups notice sabotage. Both layouts use the same cargo and time limits. [World geometry](../src/shared/world.ts) · [Map renderer](../src/client/scene.ts)
 
 ## Graybox v2 proposal
 

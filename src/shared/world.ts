@@ -1,6 +1,7 @@
 export type Point = { x: number; z: number }
 export type Pier = "west" | "east"
 export type Seal = "Square" | "Triangle" | "Circle"
+export type LayoutId = "compact" | "canals"
 
 export const TICK_MS = 50
 export const MAX_PLAYERS = 8
@@ -35,19 +36,69 @@ export const OBSTACLES = [
   { x: 4.2, z: 0.2, w: 0.85, d: 1.45 },
 ]
 
+type Obstacle = Point & { w: number; d: number; kind?: "canal" | "stall" }
+
+export type MarketLayout = {
+  id: LayoutId
+  label: string
+  bounds: typeof BOUNDS
+  obstacles: readonly Obstacle[]
+  crates: typeof CRATES
+  spawns: readonly Point[]
+  warehouse: Point
+  weighhouse: Point
+  piers: typeof PIERS
+  stamps: typeof STAMPS
+}
+
+const compact: MarketLayout = {
+  id: "compact", label: "Compact market", bounds: BOUNDS, obstacles: OBSTACLES,
+  crates: CRATES, spawns: SPAWNS, warehouse: { x: 0, z: -4.6 },
+  weighhouse: WEIGHHOUSE, piers: PIERS, stamps: STAMPS,
+}
+
+const canals: MarketLayout = {
+  id: "canals", label: "Canal market",
+  bounds: { minX: -14, maxX: 14, minZ: -8.25, maxZ: 8.25 },
+  obstacles: [
+    { x: 0, z: -.9, w: 4.8, d: 5.3, kind: "canal" },
+    { x: -6.8, z: -2.4, w: 2.6, d: 3.3, kind: "stall" },
+    { x: 6.6, z: -1.85, w: 3.2, d: 3.5, kind: "stall" },
+    { x: -5.3, z: 4.1, w: 2.6, d: 1.2, kind: "stall" },
+    { x: 3.15, z: 3.8, w: 2.1, d: 1.5, kind: "stall" },
+    { x: 9.7, z: -5.4, w: 2.6, d: 2, kind: "stall" },
+  ],
+  crates: CRATES.map((crate, index) => ({
+    ...crate, position: { x: (index - 1) * 4.3, z: -6.4 },
+  })),
+  spawns: SPAWNS.map(({ x }) => ({ x, z: 5.9 })),
+  warehouse: { x: 0, z: -7.6 },
+  weighhouse: { x: -10.8, z: -.4 },
+  piers: { west: { x: -10.2, z: 6.5 }, east: { x: 10.2, z: 6.5 } },
+  stamps: { west: { x: -11.8, z: 3.5 }, east: { x: 11.8, z: 3.5 } },
+}
+
+export const DEFAULT_LAYOUT = canals
+export const MARKET_LAYOUTS = [canals, compact] as const
+
+export function getLayout(id: LayoutId): MarketLayout {
+  return id === "canals" ? canals : compact
+}
+
 export function within(a: Point, b: Point, radius = INTERACT_RANGE) {
   return (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= radius ** 2
 }
 
-export function walkable(x: number, z: number) {
-  return BOUNDS.minX <= x && x <= BOUNDS.maxX &&
-    BOUNDS.minZ <= z && z <= BOUNDS.maxZ &&
-    !OBSTACLES.some((obstacle) =>
+export function walkable(x: number, z: number, layout = compact) {
+  const { bounds, obstacles } = layout
+  return bounds.minX <= x && x <= bounds.maxX &&
+    bounds.minZ <= z && z <= bounds.maxZ &&
+    !obstacles.some((obstacle) =>
       Math.abs(x - obstacle.x) < obstacle.w / 2 + PLAYER_RADIUS &&
       Math.abs(z - obstacle.z) < obstacle.d / 2 + PLAYER_RADIUS)
 }
 
-export function step(position: Point, mask: number, ms: number): Point {
+export function step(position: Point, mask: number, ms: number, layout = compact): Point {
   const x = Number(Boolean(mask & MOVE.right)) - Number(Boolean(mask & MOVE.left))
   const z = Number(Boolean(mask & MOVE.down)) - Number(Boolean(mask & MOVE.up))
   if (!x && !z) return position
@@ -55,8 +106,8 @@ export function step(position: Point, mask: number, ms: number): Point {
   const speed = SPEED * ms / 1_000 / Math.hypot(x, z)
   const nextX = position.x + speed * x
   const nextZ = position.z + speed * z
-  const resolvedX = walkable(nextX, position.z) ? nextX : position.x
-  const resolvedZ = walkable(resolvedX, nextZ) ? nextZ : position.z
+  const resolvedX = walkable(nextX, position.z, layout) ? nextX : position.x
+  const resolvedZ = walkable(resolvedX, nextZ, layout) ? nextZ : position.z
   return { x: resolvedX, z: resolvedZ }
 }
 
