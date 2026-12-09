@@ -4,7 +4,7 @@ import { Server, matchMaker } from "@colyseus/core"
 import { Client } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
 import { MarketRoom } from "../src/server/market-room"
-import { BotController } from "../src/server/bot-controller"
+import { BotController, type DeliberationSample } from "../src/server/bot-controller"
 import { INTRO_MS, TICK_MS } from "../src/shared/world"
 import { VERSION } from "../src/shared/protocol"
 
@@ -35,8 +35,14 @@ const originalSendBytes = host.sendBytes.bind(host)
 host.send = () => {}
 host.sendBytes = () => {}
 
+// Count refused actions (bots get the same validation as humans).
+let rejected = 0
+const refuse = room.refuse.bind(room)
+room.refuse = (...args: any[]) => { rejected++; return refuse(...args) }
+
 try {
   const results: any[] = []
+  const deliberation: (DeliberationSample & { layout: string; seed: number })[] = []
   for (const layout of ["compact", "canals"]) {
     for (const difficulty of ["easy", "normal", "hard"]) {
       for (const role of ["human-smuggler", "bot-smuggler"]) {
@@ -45,7 +51,10 @@ try {
           room.configureBotDifficulty(host, difficulty)
           room.selected = role === "human-smuggler" ? 0 : 1
           for (const player of room.players.values()) {
-            if (player.bot) player.bot = new BotController(seed * 1000 + player.slot)
+            if (player.bot) {
+              player.bot = new BotController(seed * 1000 + player.slot)
+              player.bot.onDeliberation = (sample: DeliberationSample) => deliberation.push({ ...sample, layout, seed })
+            }
           }
           room.toggleReady(host)
           room.startRound(host)
@@ -55,6 +64,7 @@ try {
           room.tick()
           assert.equal(room.phase, "shift")
           const start = room.time
+          rejected = 0
           let firstDelivery: number | null = null
           let firstEvidence: number | null = null
           for (let index = 0; index < 7201 && room.phase !== "results"; index++) {
@@ -71,6 +81,7 @@ try {
             seconds: (room.time - start) / 1000, firstDelivery, firstEvidence,
             delivered: room.cargo.filter((crate: any) => crate.loaded).length,
             sabotage: 2 - [...room.players.values()].find((player: any) => player.role === "smuggler").charges,
+            rejected,
           })
           room.rematch(host)
           assert.equal(room.phase, "lobby")
@@ -78,7 +89,7 @@ try {
       }
     }
   }
-  console.log(JSON.stringify(results, null, 2))
+  console.log(JSON.stringify({ results, deliberation }, null, 2))
 } finally {
   host.send = originalSend
   host.sendBytes = originalSendBytes
