@@ -254,7 +254,7 @@ Every earlier piece worked, but the default round still ended in 17 to 29 s, bec
 | --- | --- |
 | Shift | Runs to the departure clock. Loading the last open order does not end it. A Harbor Meeting with the clock paused (M2) does not cost shift time. |
 | Orders | The Warehouse has `ceil(1.25 x seats)` slots (at most 8, its capacity), so open orders per seat stay near 1.0 to 1.5 (1.1 at 4 seats, 1.2 at 6, 0.9 at 8 where the 8 slots cap it). `ceil(0.75 x seats)` orders are there at the start. A loaded order leaves its slot after 1.5 s and the slot takes the next order, which arrives no sooner than one gap after the last (at most 4.5 arrivals per seat per minute). Each order has a destination pier (manifest orders). Arrivals are silent: the orders on the dock are the cue. |
-| Quota | A table by seat count and layout (4 seats: 68 Canal, 91 Compact; 6: 111, 140; 8: 137, 174, as recalibrated in 1g.1). Each value is the median clean throughput of the simulated bot Crew minus 4. Measured at 4, 6 and 8 seats; the other counts are interpolated and not measured. The HUD shows "Orders served / quota". |
+| Quota | A table by seat count and layout (1g.3: 4 seats 61 Canal, 85 Compact; 6: 100, 137; 8: 122, 164). Each value is the median clean throughput of the simulated bot Crew minus 4, recalibrated in 1g.3 on the corrected order stream. Measured at 4, 6 and 8 seats; the other counts follow a stated rule and are not measured. The HUD shows "Orders served / quota". |
 | Score | Net = verified orders served minus 3 for every smuggled crate aboard, where a smuggled crate also counts as one served order and is worth nothing. One smuggled crate therefore costs 4 net. |
 | Goals | **Crew:** net at least the quota at departure. **Smuggler:** the Crew misses the quota, by getting smuggled crates aboard (B2 checks), or by anything that makes the Crew miss it. A Crew win is never awarded on invalid cargo. |
 | Smuggled crate | A swapped crate loaded after only a quick check (B2, unchanged). A swap clears a crate's check, so it must pass the scale again. |
@@ -351,4 +351,44 @@ Simulated, Normal bots, 3 seeds per cell, 18 human-Smuggler rounds per row. Win 
 npx tsx experiments/bot-matrix.mts port-fix1 --summary   # carry fix off and on
 npx tsx experiments/bot-matrix.mts port-fix2 --summary   # one and two scales
 npx tsx experiments/bot-matrix.mts port-final --summary  # the result, with the new quota
+```
+
+## Step 1g.3: Port shift replacement orders to both piers (fix) and quota recalibration
+
+**The bug.** `advancePort` drew each replacement order with `chooseDestinations(1)[0]`. That helper alternates West and East and then shuffles, but a batch of one is never shuffled, so it always returned West (1,000 of 1,000 draws on the real class). Only the first order in each slot was split between the piers. After that, 97% of carries were West orders: East carries were 2.4 to 2.8% of Crew carries in 576 bot rounds. It was found by the E1A-0 audit ([e1a-route-audit.md](e1a-route-audit.md)) and shipped in the playtest default; no human round had been recorded.
+
+**The fix.** Each replacement order now draws West or East with equal chance through its own overridable hook, `chooseReplacement`, from the room's random source. The harness overrides it with a draw seeded from the round, so paired runs share their orders. The first batch is unchanged and the classic flow does not call it. Nothing else changed.
+
+**The quota.** Recalibrated with the 1g.1 method: the median over cooperative-proxy rounds of served orders minus smuggled crates aboard, minus 4. The same filter on the old stream reproduces the old table within 1 (checked first), so the method is the one that made it. It is bot-calibrated like the table it replaces, and it was measured at 4, 6 and 8 seats only. For the other counts: 5 and 7 are the midpoint rounded up, 3 is three quarters of the 4-seat value and 2 is half of it less 2. That rule reproduces the old values at 2, 3, 5 and 7 exactly, and none of them is measured.
+
+| Layout | Seats | Clean median, before | Quota, before | Clean median, after | Quota, after |
+| --- | --- | --- | --- | --- | --- |
+| Compact | 4 | 95 | 91 | 89 | **85** |
+| Compact | 6 | 144 | 140 | 141 | **137** |
+| Compact | 8 | 179 | 174 | 168 | **164** |
+| Canal | 4 | 73 | 68 | 65 | **61** |
+| Canal | 6 | 116 | 111 | 104 | **100** |
+| Canal | 8 | 141 | 137 | 126 | **122** |
+
+The Canal falls most (up to 15 orders at 8 seats) because an East carry there is 4 s longer than a West one (E1A-0). The 2, 3, 5 and 7 seat values are Compact 41, 64, 111, 151 and Canal 29, 46, 81, 111.
+
+**Evidence.** Suite `port-route` (the final Port shift preset, both layouts, 4, 6 and 8 seats, Normal bots, 8 paired seeds, idle and cooperative human-proxy policies, 576 rounds per arm). Before is the old stream and the old quota (`LEGACY_WEST_ORDERS=1`), after is the fix and the new quota. The Smuggler win share is the share of rounds the Smuggler won, pooled over layouts and seat counts, so each row has a mix of 2 and 6 bot seats; it is a calibration result, not evidence of human balance.
+
+| Human proxy | Policy | Rounds | Smuggler win share, before / after | Served (mean), before / after | T13 (2 takes), before / after | Queue wait p90, before / after | East share of Crew carries, before / after | Carry expiry rate West / East, before | Carry expiry rate West / East, after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crew | Cooperative | 240 | 52.9% / **57.1%** | 135.9 / 126.1 | 100% / 100% | 3.1 s / 3.0 s | 2.5% / **50.1%** | 0.6% / 0% | 0.7% / **1.5%** |
+| Crew | Idle | 240 | 97.1% / 97.9% | 127.9 / 115.9 | 100% / 100% | 3.0 s / 2.9 s | 2.8% / 50.4% | 0.7% / 0% | 0.7% / 1.5% |
+| Smuggler | Cooperative | 48 | 37.5% / **45.8%** | 126.7 / 117.5 | 100% / 100% | 3.0 s / 3.0 s | 2.4% / 50.0% | 0.7% / 0% | 0.6% / 1.1% |
+| Smuggler | Idle | 48 | 93.8% / 95.8% | 114.0 / 103.7 | 0% / 0% | 3.1 s / 3.0 s | 2.8% / 50.1% | 0.6% / 0% | 0.5% / 1.3% |
+
+- Served orders fall 7 to 9% on the even stream (cooperative Crew proxy 135.9 to 126.1), which is why the quota falls. Before, the old quota was met on average; the old quota against the new stream would have been missed in nearly every round (E1A-0: Crew wins 1.4%).
+- East is now half of the carries, and East carries expire about twice as often as West ones (1.5% against 0.7% with a Crew proxy), a bot result that matches the E1A-0 audit. Expiries before the fix were all West because there were no East carries to expire.
+- Queue wait p90 (3 s against a target of 8 s), T13 and the idle shares are unchanged within noise. The idle human Crew still loses almost always because the quota assumes every seat works; that is as before.
+- The cooperative proxy rows are the ones that were calibrated: both roles land near the 40 to 60% screening band (57.1% and 45.8%), by construction. One order either way moves them.
+
+Not checked: human play on the corrected stream (none yet), real phones. The quota still needs human sessions, and the destination split of human expiries is not recorded by the A3 telemetry.
+
+```sh
+LEGACY_WEST_ORDERS=1 npx tsx experiments/bot-matrix.mts port-route --summary   # before: the old stream (run it with the old quota)
+npx tsx experiments/bot-matrix.mts port-route --summary                          # after
 ```

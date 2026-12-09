@@ -368,3 +368,47 @@ test("1h: round_start telemetry records the shift, for the default and for Stand
   }
   assert.deepEqual(seen.filter((entry) => entry.name === "round_start").map((entry) => entry.fields?.flow), ["port", "classic"])
 })
+
+// G0 1g.3: every replacement order used to be West (a batch of one is never shuffled). Each now draws its own pier.
+test("1g.3: the replacement-order draw gives West and East in roughly equal share", () => withRoom((room) => {
+  const tally = { west: 0, east: 0 }
+  for (let draw = 0; draw < 4_000; draw++) tally[room.chooseReplacement() as "west" | "east"]++
+  assert.equal(tally.west + tally.east, 4_000)
+  assert.ok(tally.west > 1_800 && tally.east > 1_800, "each pier takes 45 to 55%: " + JSON.stringify(tally))
+}))
+
+test("1g.3: over many recycles a Port shift orders both piers, one draw per replacement, and the first batch is unchanged", () => withRoom((room, host) => {
+  const me = startPort(room, host)
+  const first = room.cargo.map((crate: Sim) => crate.destination)
+  assert.deepEqual(first, room.chooseDestinations(room.cargo.length), "the first batch still comes from chooseDestinations")
+  assert.ok(first.includes("west") && first.includes("east"), "the first batch is split")
+  // A seeded draw through the overridable hook, so the stream is reproducible and each recycle uses exactly one draw.
+  let seed = 12345
+  const drawn: string[] = []
+  room.chooseReplacement = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const pier = (seed >>> 12) % 2 === 0 ? "west" : "east"
+    drawn.push(pier)
+    return pier
+  }
+  const seen: string[] = []
+  for (let cycle = 0; cycle < 50; cycle++) {
+    for (const crate of room.cargo) { crate.arrived = true; crate.arriveAt = room.time }
+    for (const crate of room.cargo) {
+      me.position = { ...room.layout.piers[crate.destination] }
+      me.carry = crate.id
+      me.carryUntil = room.time + 60_000
+      crate.carrier = me.slot
+      crate.checked = true
+      me.actedAt = -Infinity
+      room.interact(me, "load", () => {})
+    }
+    advance(room, PORT_RECYCLE_MS)
+    seen.push(...room.cargo.map((crate: Sim) => crate.destination))
+  }
+  assert.equal(room.phase, "shift")
+  assert.equal(drawn.length, 50 * room.cargo.length, "one draw per replacement order")
+  assert.deepEqual(seen, drawn, "each order takes the drawn pier, in order")
+  const east = seen.filter((pier) => pier === "east").length
+  assert.ok(east > seen.length * .4 && east < seen.length * .6, `East is 40 to 60% of ${seen.length} replacement orders: ${east}`)
+}))

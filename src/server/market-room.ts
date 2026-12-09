@@ -268,6 +268,15 @@ export class MarketRoom extends Room {
   }
 
   /**
+   * The pier of one replacement order in a Port shift (G0 1g.3): West or East with equal chance. It has its own hook because a
+   * batch of one through chooseDestinations is never shuffled and always came out West, so every order after a slot's first was
+   * ordered to West Pier. The harness overrides this to seed the draw, so paired runs share their orders.
+   */
+  protected chooseReplacement(): Pier {
+    return PIERS_LIST[randomInt(PIERS_LIST.length)]
+  }
+
+  /**
    * The pier and start of this shift's tide window, in ms after the shift begins. Overridden by the harness
    * so paired runs share a seed. The Smuggler never sees or influences this: it is chosen on the server.
    */
@@ -1729,7 +1738,7 @@ export class MarketRoom extends Room {
       crate.smuggled = false
       crate.alteredAt = null
       crate.seal = crate.expectedSeal
-      crate.destination = this.orders === "manifest" ? this.chooseDestinations(1)[0] : null
+      crate.destination = this.orders === "manifest" ? this.chooseReplacement() : null
       this.sealLog.west.delete(crate.id)
       this.sealLog.east.delete(crate.id)
       for (const player of this.players.values()) if (player.pickupHold?.crate === crate.id) player.pickupHold = null

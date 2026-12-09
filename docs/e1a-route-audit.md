@@ -167,7 +167,7 @@ Source: 576 Port shift rounds (suite port-route). Crew carriers only; the human-
 
 ### Counterfactual: replacement orders drawn West or East from the round seed
 
-`E1A_BALANCED_ORDERS=1 npx tsx experiments/bot-matrix.mts port-route`. Same seeds, same first batch of orders. This is a harness switch for this audit only; the room code is not changed.
+Run with the audit's harness switch `E1A_BALANCED_ORDERS=1`, which G0 1g.3 replaced: the room now draws replacement orders West or East itself, so this stream is the default and `LEGACY_WEST_ORDERS=1` gives the as-shipped stream. Same seeds, same first batch of orders.
 
 Source: 576 Port shift rounds (suite port-route). Crew carriers only; the human-proxy seat is a Crew or the Smuggler seat as the suite sets it.
 
@@ -237,7 +237,7 @@ Medians over 64 to 128 rounds per cell, including both human-proxy policies and 
 ```sh
 npx tsx experiments/route-audit.mts                          # the route tables above
 npx tsx experiments/route-audit.mts --json                   # the same numbers as JSON
-npx tsx experiments/bot-matrix.mts port-route > as-shipped.json
-E1A_BALANCED_ORDERS=1 npx tsx experiments/bot-matrix.mts port-route > balanced.json
+LEGACY_WEST_ORDERS=1 npx tsx experiments/bot-matrix.mts port-route > as-shipped.json   # the stream this audit found
+npx tsx experiments/bot-matrix.mts port-route > balanced.json                              # after G0 1g.3 (E1A_BALANCED_ORDERS=1 before it)
 npx tsx experiments/route-audit.mts --expiries=balanced.json # route tables, then the expiry tables
 ```

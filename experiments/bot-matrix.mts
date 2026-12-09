@@ -358,6 +358,12 @@ function jamTablesFor(rounds: any[]) {
  * layouts. T2 is the proxy's share of the team's accepted work; T13 counts rounds where the Smuggler seat took at least 2 crates while it
  * still had sabotage points (disruptive opportunities); the win share is the Smuggler's.
  */
+/** Crew carries ("pick") or carry-time expiries ("expire") for one ordered destination, over a group of rounds. */
+function carryCount(group: any[], destination: string, kind: string) {
+  return group.reduce((sum, round) => sum + (round.carryLog as [number, string | null, string, number][])
+    .filter(([, dest, what, crew]) => dest === destination && what === kind && crew === 1).length, 0)
+}
+
 function summarisePort(rounds: any[]) {
   const round1 = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
   const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null
@@ -395,6 +401,12 @@ function summarisePort(rounds: any[]) {
       smuggledAboardMean: mean(group.filter((round) => round.smuggledAboardAtDeparture !== null).map((round) => round.smuggledAboardAtDeparture)),
       swapsMean: mean(group.map((round) => round.swaps)), auditsShare: round1(group.filter((round) => round.audit === "called").length / group.length * 100),
       recalledMean: mean(group.map((round) => round.recalled)),
+      // G0 1g.3: Crew carries and carry-time expiries by the crate's ordered destination, and East's share of the carries.
+      carriesWest: carryCount(group, "west", "pick"), carriesEast: carryCount(group, "east", "pick"),
+      eastShareOfCarries: round1(carryCount(group, "east", "pick") / Math.max(1, carryCount(group, "west", "pick") + carryCount(group, "east", "pick")) * 100),
+      expiriesWest: carryCount(group, "west", "expire"), expiriesEast: carryCount(group, "east", "expire"),
+      expiryRateWest: round1(carryCount(group, "west", "expire") / Math.max(1, carryCount(group, "west", "pick")) * 100),
+      expiryRateEast: round1(carryCount(group, "east", "expire") / Math.max(1, carryCount(group, "east", "pick")) * 100),
       queueWaitP90Seconds: waits.length ? round1((percentile(waits, .9) as number) / 1000) : null,
       jammedMean: mean(group.map((round) => (round.story as { kind: string }[]).filter((line) => line.kind === "jammed").length)),
       rejected: group.reduce((sum, round) => sum + round.rejected, 0),
@@ -595,16 +607,17 @@ async function runWorker(suite: Suite) {
       if (process.env.E2_JAM_MS) this.jamMs = Number(process.env.E2_JAM_MS)
     }
     /**
-     * E1A-0 counterfactual (E1A_BALANCED_ORDERS=1): the shipped room draws a single replacement order with chooseDestinations(1), which
-     * always returns West (a batch of one is never shuffled). This draws each replacement order West or East from the round's seed
-     * instead. Off by default, so every earlier suite and the parity digest are unchanged.
+     * G0 1g.3: each replacement order is West or East, drawn from the round's seed so paired runs share their orders. Before 1g.3 the
+     * room's single draw always returned West; LEGACY_WEST_ORDERS=1 reproduces that stream for the "before" arm of a comparison.
+     * Off by default, so no other suite changes (the parity suite uses no orders).
      */
     singleDraws = 0
+    protected chooseReplacement() {
+      if (process.env.LEGACY_WEST_ORDERS) return "west" as const
+      const seed = Math.imul(this.destinationSeed + ++this.singleDraws * 2654435761, 1664525) + 1013904223 >>> 0
+      return (seed >>> 12) % 2 === 0 ? "west" as const : "east" as const
+    }
     protected chooseDestinations(count: number) {
-      if (count === 1 && process.env.E1A_BALANCED_ORDERS) {
-        const seed = Math.imul(this.destinationSeed + ++this.singleDraws * 2654435761, 1664525) + 1013904223 >>> 0
-        return [(seed >>> 12) % 2 === 0 ? "west" : "east"] as ("west" | "east")[]
-      }
       const piers = Array.from({ length: count }, (_, index) => (index % 2 === 0 ? "west" : "east") as "west" | "east")
       let seed = this.destinationSeed
       for (let index = piers.length - 1; index > 0; index--) {
