@@ -492,7 +492,7 @@ async function runWorker(suite: Suite) {
     smugglerAttempts = 0
     tracking = true
     // P6: verified crates held while the tide kept a pier shut, with what the crate's order allowed, and seat time spent waiting.
-    const tideSeen = new Map<number, { forced: boolean }>()
+    const tideSeen = new Map<number, { destination: string | null }>()
     let tideWaitMs = 0
     const idleTicks = new Map<number, number>()
     const activeTicks = new Map<number, number>()
@@ -510,7 +510,7 @@ async function runWorker(suite: Suite) {
         for (const player of room.players.values()) {
           const crate = player.carry === null ? null : room.cargo[player.carry]
           if (!crate || !crate.checked || crate.seal !== crate.expectedSeal) continue
-          if (!tideSeen.has(crate.id)) tideSeen.set(crate.id, { forced: crate.destination === room.tide.pier })
+          if (!tideSeen.has(crate.id)) tideSeen.set(crate.id, { destination: crate.destination })
           if (within(player.position, level.piers[room.tide.pier])) tideWaitMs += TICK_MS
         }
       }
@@ -576,8 +576,11 @@ async function runWorker(suite: Suite) {
     if (tideLine && tideFrom !== null && tideTo !== null) {
       for (const [id, seen] of tideSeen) {
         const load = loads.find((line: any) => line.crate === id) as { atMs: number; pier: string | null } | undefined
+        // A choice exists only for an unordered crate: load at the open pier now (reroute) or after the reopening (hold).
+        // A crate ordered to the closed pier can only wait (forced). One ordered to the open pier is not affected.
         if (!load) tideLostCrates++
-        else if (seen.forced) tideForcedHolds++
+        else if (seen.destination === tideLine.pier) tideForcedHolds++
+        else if (seen.destination !== null) continue
         else if (load.atMs < tideTo && load.pier !== tideLine.pier) tideReroutes++
         else tideHolds++
       }
