@@ -39,6 +39,14 @@ No mass asset download, competitor extraction, game purchases, live-host stress 
 
 [Core-loop and Task Design Library](reports/R-SYS-task-interactions.md) synthesises the two recent Deep Research reviews with main a91aa43 and subsequent merged reports #30–32 (refreshed main 5d80fae), plus open runtime PRs #33–34. Validate merged manifest experiment; consider staging, bounded verification and conditional cart as supplements to the [integrated plan](integrated-plan.md), which owns the queue. See latest reconciliation in the report. Keep branch results and human evidence separate; orchestrator/QA review before implementation or promotion.
 
+## Visual and spatial research (Partial, merged 2026-12-10)
+
+- [R-ART reviewed direction](reports/R-ART-reviewed-direction.md), [owner visual audit](reports/R-ART-visual-audit.md) and [orchestrator handoff](reports/R-ART-orchestrator-handoff.md): candidate art direction (stylized miniature 3D as a target), corrected claims ART-R01 to R12, source ledger, candidate asset briefs ART-A01 to A09. Not an art bible or approved assets.
+- [R-LEVEL spatial flow](reports/R-LEVEL-spatial-flow.md): pattern library and geometry experiment proposals (E1A-CS, E1A-BP). Proposals only.
+- [E1A-0 route audit](../../e1a-route-audit.md): measured routes and carry slack on the current maps.
+- [R-QA-03](reports/R-QA-03.md): independent source review of R-LEVEL and R-ART.
+- Development packages built from these: [integrated plan](integrated-plan.md), Phase 1b.
+
 ## Historical visual material culture
 
 [Visual reference registry](visual-reference-registry.md) links the reviewed SEA and partial global research, 29 reference rows and 50 candidate asset families. Includes exact available source URLs, inherited evidence states, rights gaps and task mappings. North Java c.1860–1890 is a CH01 working reference only; global candidates are not approved chapters. No source image reuse or final art decisions.

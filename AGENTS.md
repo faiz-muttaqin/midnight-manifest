@@ -64,6 +64,10 @@ Read [maritime research program](docs/research/maritime/README.md) for owner-dir
 
 Read [reviewed core-loop and task library](docs/research/maritime/reports/R-SYS-task-interactions.md) before G0d implementation. Check concurrent PRs and current protocol; reuse existing manifest experiment if accepted, isolate staging/verify/cart, preserve controls and human gates. Do not lengthen rounds with idle waits or force every task into a minigame. Research proposals are not shipped rules.
 
+## Visual and spatial research handoff
+
+Before art, character, layout or obstacle work, read the [integrated plan](docs/research/maritime/integrated-plan.md) Phase 1b packages, [R-ART reviewed direction](docs/research/maritime/reports/R-ART-reviewed-direction.md), [R-LEVEL](docs/research/maritime/reports/R-LEVEL-spatial-flow.md) and the [E1A-0 route audit](docs/e1a-route-audit.md). All are Partial research. Keep art-only, geometry, mechanics and optimisation changes in separate PRs with their own baseline; art-only PRs change no collider, slot, reach, camera, protocol or rule. Concept illustrations are mood references, never topology, scale or historical evidence. Public cosmetics identify seats, never roles.
+
 ## Historical asset research handoff
 
 Before authoring historically inspired props, read [visual reference registry](docs/research/maritime/visual-reference-registry.md) and its SEA/global reports and canonical CSVs. Distinguish catalogue text, actual image inspection, leads, historical inference and fictional game abstractions. Do not treat linked media as cleared, or a foreign analogy as local historical evidence. R-INT owns assignments and final scope.
