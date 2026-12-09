@@ -55,7 +55,7 @@ Status values:
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
 | E1D | P1 | Combined social topology | Not started | E1A, E1B (done), E1C | |
 | E3 | P2 | Active Smuggler win condition | Not started | E2 (done), human comprehension gate | |
-| F | P1 | Game feel and authored assets. Phase 1b packages V0 render baseline, V1 Warehouse art-only slice, V2 Weighhouse, V3 piers, C1 character poses ([integrated plan](research/maritime/integrated-plan.md)) | Proposed, awaiting owner scope | Core-loop and graybox gates; V0 before V1 | Art-only, behind a client preview toggle |
+| F | P1 | Game feel and authored assets. Phase 1b packages V0 render baseline, V1 Warehouse art-only slice, V2 Weighhouse, V3 piers, C1 character poses ([integrated plan](research/maritime/integrated-plan.md)) | V1 Warehouse preview built, in review (client setting Scenery: Current or Preview, default Current). V0, V2, V3 and C1 proposed. | Core-loop and graybox gates; V0 before V1 | Art-only, behind a client preview toggle. V1: procedural open-front storehouse behind the cargo slots on both layouts, no server, shared, collider, slot, camera or protocol change. `parity` digest `b8c6de4f` unchanged. Pending: V0 render numbers and the owner's label-off recognition check. See [evidence](art-a01-evidence/README.md). |
 
 ## Verification still outstanding
 

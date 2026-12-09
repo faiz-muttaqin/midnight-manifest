@@ -5,12 +5,14 @@ export type TouchMode = "joystick" | "dpad"
 export type TextSize = "default" | "large"
 export type FullscreenSetting = "auto" | "off"
 export type CameraSetting = "standard" | "perspective"
+export type ScenerySetting = "current" | "preview"
 export type Settings = {
   motion: MotionSetting; touch: TouchMode | "auto"; text: TextSize; fullscreen: FullscreenSetting; camera: CameraSetting
+  scenery: ScenerySetting
 }
 
 const KEY = "midnight-manifest:settings"
-const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto", camera: "standard" }
+const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto", camera: "standard", scenery: "current" }
 
 function load(): Settings {
   try {
@@ -21,30 +23,45 @@ function load(): Settings {
       text: ["default", "large"].includes(stored.text as string) ? stored.text! : defaults.text,
       fullscreen: ["auto", "off"].includes(stored.fullscreen as string) ? stored.fullscreen! : defaults.fullscreen,
       camera: ["standard", "perspective"].includes(stored.camera as string) ? stored.camera! : defaults.camera,
+      scenery: ["current", "preview"].includes(stored.scenery as string) ? stored.scenery! : defaults.scenery,
     }
   } catch {
     return defaults
   }
 }
 
-/** Writes motion, text size and camera to the root element. The 3D scene reads data-motion and data-camera. */
+/** Writes motion, text size, camera and scenery to the root element. The 3D scene reads data-motion, data-camera and data-scenery. */
 export function applySettings(settings: Settings) {
   const root = document.documentElement
   if (settings.motion === "system") delete root.dataset.motion
   else root.dataset.motion = settings.motion
   if (settings.camera === "perspective") root.dataset.camera = "perspective"
   else delete root.dataset.camera
+  if (settings.scenery === "preview") root.dataset.scenery = "preview"
+  else delete root.dataset.scenery
   if (settings.text === "large") root.dataset.text = "large"
   else delete root.dataset.text
 }
 
-let current = load()
+/** `?scenery=preview` turns the preview on for this visit only. It is not saved unless the setting itself is changed. */
+function sceneryFromUrl(): ScenerySetting | null {
+  try {
+    const value = new URLSearchParams(window.location.search).get("scenery")
+    return value === "preview" || value === "current" ? value : null
+  } catch {
+    return null
+  }
+}
+
+let saved = load()
+let current: Settings = { ...saved, scenery: sceneryFromUrl() ?? saved.scenery }
 const listeners = new Set<() => void>()
 
 export function updateSettings(patch: Partial<Settings>) {
   current = { ...current, ...patch }
+  saved = { ...saved, ...patch }
   try {
-    localStorage.setItem(KEY, JSON.stringify(current))
+    localStorage.setItem(KEY, JSON.stringify(saved))
   } catch {
     // Storage can be unavailable in private browsing. The setting still applies for this visit.
   }
