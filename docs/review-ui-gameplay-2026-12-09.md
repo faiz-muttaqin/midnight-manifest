@@ -29,3 +29,7 @@ Goal: a human in a bot-filled room has meaningful actions for most of the shift,
 | G0c, Smuggler leverage | Take E2 (one alternate sabotage and a budget comparison) earlier. | The Smuggler can win at all (0% so far). | Needs human comprehension checks before any default change. |
 
 Suggested order: G0a first (bot behaviour only, no rule change), then G0b against Scaled cargo, then E2. Acceptance: in the harness with a cooperative human proxy, median round length above 2 minutes, the human proxy completes at least one delivery step in most rounds, and the Smuggler wins a measurable share at Normal difficulty.
+
+## Follow-up owner session (2026-12-09)
+
+[OWNER-PLAY-001](review-owner-gameplay-2026-12-09.md): human Smuggler reports bots finished all three loads at West Pier by the displayed 0:15 (0:10 / 0:12 / 0:15). Owner praises visuals, but describes a shallow delivery simulation and requests meaningful physical/operational obstacles. Exact config/build unconfirmed. Add G0d P0 core-loop review alongside G0a/b/c; investigate all-human workload and choices as well as bot pace. Longer waiting/walking alone is not a fix. See role-specific reproduction, obstacle candidates and human acceptance in the follow-up.

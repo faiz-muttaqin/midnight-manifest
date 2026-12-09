@@ -56,3 +56,7 @@ The playable build uses two layouts of Lantern Market, typed display names, priv
 Start with the [design and development blueprint](docs/design-blueprint.md) for the December 2026 research synthesis, UI/gameplay proposals, asset production, sources and staged roadmap. Current playable rules above are unchanged.
 
 The [advanced gameplay plan](docs/advanced-gameplay-plan.md) is the current next-iteration queue. A1/A2 and B1 experiment are implemented; active-human baseline remains outstanding. [Meeting, map and camera research](docs/meeting-camera-research.md) adds C0 Harbor Meeting as a P0 experiment alongside B2, and separates E1 geometry, camera and authorized visibility. No new playable rules are implied.
+
+## Maritime campaign research (pre-production)
+
+[Research program and handoff](docs/research/maritime/README.md): draft long-term shared-core campaign and social deduction, world maritime history/real port workflows, 80 candidate level slots, difficulty research, original asset references and multi-agent briefs/tracker. Owner will select research batches; not an approved runtime roadmap or product rename. Current playable rules and implementation tracker remain authoritative.

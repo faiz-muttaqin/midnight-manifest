@@ -42,3 +42,7 @@ Record asset ID, source/author, tool/generator and date, prompt/reference where 
 ## Stack decision
 
 Keep React/imperative Three.js/Colyseus, WebGL2 and WebSocket. Evaluate R3F when component composition or lifecycle costs justify rewrite; PlayCanvas when editor iteration is a measured bottleneck; Godot Web when engine-level benefits justify WASM/WebGL2 export and migration. WebGPU and WASM only after coverage/profile evidence. See [engineering.md](engineering.md) and [sources](research-sources.md).
+
+## Maritime visual reference research
+
+See [source and visual catalog](research/maritime/source-catalog.md#visual-reference-board--item-level-photographsobjects) and [research guidelines](research/maritime/research-guidelines.md#6-visual-asset-and-photo-research). Start with original silhouette diversity (baskets, sacks, jars, bales, timber, barrels, boats and stalls) using identical mechanics before new cargo properties. Per-era/region boards require exact archive item records, date/location, creator and item-level rights; links are reference-only until approved, not runtime assets. Technical art and historian cross-review before GLB packs. Existing performance/collider/version/provenance gates apply. No mass asset import authorized.
