@@ -16,3 +16,7 @@
 - Add localization, more maps and progression after the core loop earns rematches. Decide on WASM and a more complex transport from measured bottlenecks.
 
 See the [product playtest plan](product.md#playtest) and [voice plan](voice.md).
+
+## Research-informed next stages
+
+The [design blueprint](design-blueprint.md#roadmap-and-gates) defines staged PRs: documentation; HUD, touch, feedback and telemetry; feature-flagged graybox gameplay experiments; authored asset pipeline; polish. Use the [playtest protocol](playtesting.md) to validate one variable at a time. Complete graybox and core-loop gates before commissioning final map art. Proposed targets are not measured results. Existing hosted-alpha and optional-voice verification remains in scope.

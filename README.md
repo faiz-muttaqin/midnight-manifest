@@ -42,3 +42,7 @@ The integration test runs four SDK clients through a real local server. It cover
 | [Technical experiments](experiments/README.md) | Reproducible wire-size measurements and a small JS–WASM comparison |
 
 The first version uses a single 3D map, preset display names, private invite rooms, and in-memory matches. A server restart clears matches in progress. Built-in voice and install prompts are outside the playable build.
+
+## Next design iteration (research proposal)
+
+Start with the [design and development blueprint](docs/design-blueprint.md) for the December 2026 research synthesis, UI/gameplay proposals, asset production, sources and staged roadmap. Current playable rules above are unchanged.

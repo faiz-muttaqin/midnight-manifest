@@ -42,3 +42,7 @@ Keep the important controls at least 44 × 44 CSS pixels, show clear focus state
 Run groups through an unaided join, first inspection, full round, and rematch. Test mobile touch and desktop keyboard controls on Wi-Fi and mobile data. Compare solo practice with prompts encountered directly in a live game. Ask players to explain their objective, a seal mismatch, and why the winning side won.
 
 Initial iteration targets are 80% of new players completing an inspection within one minute of getting control, and 80% explaining the result in one sentence. Record time to ready, reports of confusing controls, whether anyone left before results, and whether the group chose a rematch. Start with private invites, preset names and structured evidence sharing. Evaluate moderation needs before introducing broader social features.
+
+## Next iteration proposals
+
+See [gameplay design](gameplay-design.md), [UI/UX](game-ui-ux.md), [level design](level-design.md) and [playtesting](playtesting.md) for research-driven experiments. These do not replace the current round rules until validated and implemented. Preserve no elimination, private invites and optional voice while testing participation and deduction.
