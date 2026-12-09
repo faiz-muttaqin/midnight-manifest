@@ -168,6 +168,9 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     assert.equal(results.result?.winner, "crew")
     assert.equal(results.players.find((seat) => seat.name === results.result?.smuggler)?.bot, true)
     assert.equal(results.me.deliveries, 0)
+    const smugglerSlot = results.players.find((seat) => seat.name === results.result?.smuggler)?.slot
+    assert.ok(results.result?.story.some((line) => line.kind === "swap" && line.slot === smugglerSlot))
+    assert.equal(results.result?.story.filter((line) => line.kind === "loaded").length, 3)
     assert.equal(events.filter(({ event }) => event === "audit_vote").length, 1)
     assert.equal(events.filter(({ event }) => event === "crate_load").length, 0)
     assert.equal(events.filter(({ event }) => event === "interaction_rejected").length, 0)

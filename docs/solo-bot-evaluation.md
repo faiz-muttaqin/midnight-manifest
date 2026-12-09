@@ -37,9 +37,22 @@ When the human was the Smuggler, no sabotage occurred because that seat was idle
 
 The larger Canal layout increased the time to the first delivery in this scenario. The current difficulty setting had little effect on the shortest rounds, because bots can travel to a station while their action delay is running. The results do not establish real-world fun, bot fairness, or win rates for active groups.
 
+## Pacing change
+
+After the [9 December review](review-2026-12-09.md), bots wait 2.5 seconds for the role card, start their reaction delay when they arrive at a station instead of while walking, and the bot Smuggler sets a swapped crate down near the Weighhouse instead of at the stamp table. The same 60-round script, with the same seeds, then gave:
+
+| Layout | Idle human role | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Compact | Smuggler | 16.8–19.0 s | 13.4–13.7 s | 11.2–11.6 s |
+| Compact | Crew | 25.9–31.5 s | 17.0–18.6 s | 12.9–13.4 s |
+| Canal | Smuggler | 21.3–23.2 s | 17.2–17.8 s | 15.4–15.8 s |
+| Canal | Crew | 30.7–33.1 s | 21.8–22.8 s | 17.9–18.7 s |
+
+The Crew still won all 60 rounds. The bot Smuggler swapped once in each of its 30 rounds and a Crew bot shared every mismatch. Difficulty now changes round length: Easy takes about 1.5 to 2 times as long as Hard. Rounds are still far shorter than the six-minute clock, so pacing bots cannot fix this alone. The workload and clock experiment in the review plan is the next step.
+
 ## Development decisions
 
-1. **P0 — Give players time to participate.** Instrument round duration and first meaningful action in bot-assisted sessions, then test a bot pacing change against the existing rules. Evaluate a delay when a bot arrives at a new objective and a shared work cadence. Keep server validation and the same movement speed. Verify both roles, both maps and reconnect. Do not declare a target duration achieved from an idle-player scenario alone.
+1. **P0 — Give players time to participate.** First change shipped, see [Pacing change](#pacing-change). Instrument round duration and first meaningful action in bot-assisted sessions, then test a bot pacing change against the existing rules. Evaluate a delay when a bot arrives at a new objective and a shared work cadence. Keep server validation and the same movement speed. Verify both roles, both maps and reconnect. Do not declare a target duration achieved from an idle-player scenario alone.
 2. **P0 — Make difficulty visibly meaningful.** Measure action and vote delay distributions at each level with paired seeds. Tune Easy, Normal and Hard after the pacing change. Keep role timing comparable so the Smuggler is not identified by timing alone.
 3. **P0 — Assess active play.** Recruit groups of four humans and solo players on desktop and physical Android/iPhone devices. Compare Compact and Canal in alternating order. Record time to first action, missed turns, travel time, role understanding and whether people choose a rematch. Keep bot-assisted and all-human results separate.
 4. **P1 — Expand the simulator.** Cover active human-like policies, different Smuggler seats, 4/6/8 players, timeouts, both win paths and audits. Measure role win rate and rejected actions across more seeds. Keep the same authoritative logic and avoid deriving balance from the five-seed sample.

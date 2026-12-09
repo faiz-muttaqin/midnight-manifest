@@ -28,6 +28,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | [Playtesting](playtesting.md) | Experiments, metrics, verification |
 | [Research sources](research-sources.md) | References, rationale and limitations |
 | [Bots](bots.md) | Seat-filling bots: architecture, fairness, LLM option, learning and phases |
+| [December review](review-2026-12-09.md) | Live UI and gameplay review, shipped fixes, and the ordered plan for rule experiments |
 
 ## Roadmap and gates
 

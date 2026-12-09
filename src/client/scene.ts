@@ -174,6 +174,13 @@ function buildCrate(scene: Scene, index: number) {
 const LOAD_MS = 340
 const BOAT_OFFSET_Z = 3.01
 const FOLLOW_VIEW_WIDTH = 13
+/** Short landscape screens with buttons over the map zoom in by this much and follow the player. */
+const LANDSCAPE_ZOOM = 1.25
+const SHORT_SCREEN = 520
+/** The camera looks down at about 41 degrees, so ground depth shrinks on screen by this factor. */
+const CAMERA_HEIGHT = 17
+const CAMERA_BACK = 19.7
+const GROUND_SCALE = CAMERA_HEIGHT / Math.hypot(CAMERA_HEIGHT, CAMERA_BACK)
 
 export class MarketScene {
   private scene = new Scene()
@@ -186,7 +193,7 @@ export class MarketScene {
     color: "#ffd58b", transparent: true, opacity: .75, depthWrite: false,
   }))
   private ripples: InstancedMesh
-  private labels: { label: HTMLSpanElement; position: Point }[] = []
+  private labels: { label: HTMLSpanElement; position: Point; edge: boolean; side: string; width: number; height: number }[] = []
   private closed: Record<Pier, Group>
   private size = { width: 1, height: 1 }
   private resize: ResizeObserver
@@ -196,6 +203,11 @@ export class MarketScene {
   /** Half of the visible width when the narrow-screen follow camera is on, otherwise null. */
   private followHalfWidth: number | null = null
   private cameraX = 0
+  /** Ground depth at the screen centre. Only moves when the camera also follows in depth. */
+  private centerZ = .3
+  private followDepth = false
+  private halfHeight = 1
+  private insets = { top: 0, bottom: 0 }
   private wasLoaded: boolean[]
 
   constructor(private container: HTMLElement, private layout = getLayout("compact")) {
@@ -252,7 +264,16 @@ export class MarketScene {
     label.textContent = text
     label.setAttribute("aria-hidden", "true")
     this.container.append(label)
-    this.labels.push({ label, position })
+    // Station labels stay on screen: when a station is out of view, its label waits at the edge with an arrow.
+    this.labels.push({ label, position, edge: className === "map-label", side: "", width: 0, height: 0 })
+  }
+
+  /** Screen space covered by the HUD, in CSS pixels from the top and bottom of the map. */
+  setInsets(top: number, bottom: number) {
+    const next = { top: Math.round(top), bottom: Math.round(bottom) }
+    if (next.top === this.insets.top && next.bottom === this.insets.bottom) return
+    this.insets = next
+    this.resizeCanvas()
   }
 
   private screen(x: number, y: number, z: number) {
@@ -268,9 +289,16 @@ export class MarketScene {
     // Wide screens show the whole dock. Narrow (portrait phone) screens zoom in on a
     // window about 13 units wide and follow the local player sideways, so crates and
     // seals stay large enough to read instead of shrinking to fit 20 units of dock.
+    // Short landscape screens (phones) with buttons over the map zoom in and follow the player in
+    // both directions, keeping the player centred in the part of the map the HUD leaves clear.
     const fullHalfHeight = Math.max(this.layout.bounds.maxZ * .75 + 3.45, (this.layout.bounds.maxX + 2.95) / aspect)
-    this.followHalfWidth = aspect < .9 ? FOLLOW_VIEW_WIDTH / 2 : null
-    const halfHeight = this.followHalfWidth === null ? fullHalfHeight : this.followHalfWidth / aspect
+    this.followDepth = aspect >= .9 && height < SHORT_SCREEN && this.insets.bottom > 0
+    this.followHalfWidth = aspect < .9 ? FOLLOW_VIEW_WIDTH / 2
+      : this.followDepth ? fullHalfHeight / LANDSCAPE_ZOOM * aspect : null
+    const halfHeight = this.followDepth ? fullHalfHeight / LANDSCAPE_ZOOM
+      : this.followHalfWidth === null ? fullHalfHeight : this.followHalfWidth / aspect
+    this.halfHeight = halfHeight
+    if (!this.followDepth) this.centerZ = .3
     this.camera.left = -halfHeight * aspect
     this.camera.right = halfHeight * aspect
     this.camera.top = halfHeight
@@ -282,15 +310,36 @@ export class MarketScene {
   }
 
   private placeCamera() {
-    this.camera.position.set(this.cameraX, 17, 20)
-    this.camera.lookAt(this.cameraX, 0, .3)
+    this.camera.position.set(this.cameraX, CAMERA_HEIGHT, this.centerZ + CAMERA_BACK)
+    this.camera.lookAt(this.cameraX, 0, this.centerZ)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
   }
 
   private placeLabels() {
-    for (const { label, position } of this.labels) {
-      const { left, top } = this.screen(position.x, .35, position.z)
+    const { width, height } = this.size
+    for (const entry of this.labels) {
+      const { label, position } = entry
+      let { left, top } = this.screen(position.x, .35, position.z)
+      let side = ""
+      if (entry.edge) {
+        if (!entry.width) {
+          entry.width = label.offsetWidth + 16
+          entry.height = label.offsetHeight
+        }
+        const half = entry.width / 2 + 4
+        const highest = this.insets.top + entry.height * 1.15 + 4
+        const lowest = height - this.insets.bottom - 4
+        if (left < half) [side, left] = ["left", half]
+        else if (left > width - half) [side, left] = ["right", width - half]
+        if (top < highest) [side, top] = [side || "up", highest]
+        else if (top > lowest && lowest > highest) [side, top] = [side || "down", lowest]
+      }
+      if (side !== entry.side) {
+        entry.side = side
+        if (side) label.dataset.edge = side
+        else delete label.dataset.edge
+      }
       label.style.left = left + "px"
       label.style.top = top + "px"
     }
@@ -301,9 +350,23 @@ export class MarketScene {
     if (this.followHalfWidth === null || !own) return
     const limit = Math.max(0, this.layout.bounds.maxX + .8 - this.followHalfWidth)
     const target = Math.max(-limit, Math.min(limit, own.x))
-    const next = still ? target : this.cameraX + (target - this.cameraX) * Math.min(1, elapsedMs / 160)
-    if (Math.abs(next - this.cameraX) < .001) return
+    const ease = still ? 1 : Math.min(1, elapsedMs / 160)
+    const next = this.cameraX + (target - this.cameraX) * ease
+    let depth = this.centerZ
+    if (this.followDepth) {
+      // Ground depth per CSS pixel, then centre the player in the band between the HUD bars.
+      const perPixel = 2 * this.halfHeight / this.size.height / GROUND_SCALE
+      const halfGround = this.halfHeight / GROUND_SCALE
+      const { minZ, maxZ } = this.layout.bounds
+      const low = minZ - 2 + halfGround - this.insets.top * perPixel
+      const high = maxZ + 2.6 - halfGround + this.insets.bottom * perPixel
+      const wanted = own.z + (this.insets.bottom - this.insets.top) / 2 * perPixel
+      const goal = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, wanted))
+      depth = this.centerZ + (goal - this.centerZ) * ease
+    }
+    if (Math.abs(next - this.cameraX) < .001 && Math.abs(depth - this.centerZ) < .001) return
     this.cameraX = next
+    this.centerZ = depth
     this.placeCamera()
     this.placeLabels()
   }

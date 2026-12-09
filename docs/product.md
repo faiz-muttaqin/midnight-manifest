@@ -8,13 +8,13 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 
 | Stage | Rule |
 | --- | --- |
-| Invite | Hosts create a private room and share a link or a six-character code. Players type a display name and mark themselves ready. A shift needs at least four occupied seats by default, up to eight. Bots fill empty seats for a solo host by default. When another human joins, automatic fill turns off unless the host has chosen a setting. |
+| Invite | Hosts create a private room and share a link or a six-character code. Players type a display name and mark themselves ready. The host's **Start shift** counts as their own Ready. A shift needs at least four occupied seats by default, up to eight. Bots fill empty seats for a solo host by default. When another human joins, automatic fill turns off unless the host has chosen a setting. |
 | Roles | The server assigns one **Smuggler** and makes everyone else **Crew**. Each player sees their own role. |
-| Cargo | Crew needs to deliver three verified crates. Fetch a crate at the Warehouse, inspect it at the Weighhouse, and load it at either open pier. Each player can hold one crate. The six-minute departure clock includes audit time. |
+| Cargo | Crew needs to deliver three verified crates. Fetch a crate at the Warehouse, inspect it at the Weighhouse, and load it at either open pier. Each player can hold one crate for 24 seconds. A crate that runs out of carry time returns to the Warehouse. A player who sets a crate down, or whose crate ran out of time, waits 12 seconds before taking that same crate again. The six-minute departure clock includes audit time. |
 | Sabotage | The Smuggler can carry crates to a stamp table at either pier and change two seals per round. Each change enters the server's pier log. Carrying time is limited and an overdue crate returns to the Warehouse. |
 | Evidence | The first inspection of a mismatched crate records a private clue. The player can share the clue and inspect again to replace the seal. Any player may call one audit once evidence is shared. |
 | Audit | Players have up to 25 seconds to vote for East or West Pier. A majority of votes between the two choices opens that pier's server log and closes the pier for 20 seconds. A tie or no votes leaves both piers open. The departure clock keeps running. |
-| Results | Crew wins if the three crates are aboard before departure. The Smuggler wins when time runs out earlier. Results show the winner, cargo delivered, the revealed Smuggler, and the viewer's recorded contributions. The host can start a rematch. |
+| Results | Crew wins if the three crates are aboard before departure. The Smuggler wins when time runs out earlier. Results show the winner, cargo delivered, the revealed Smuggler, the viewer's recorded contributions, and a timed story of the round: seal swaps, findings, shared evidence, audits, loads and carry timeouts. The story stays on the server until results. The host can start a rematch. |
 
 The server validates proximity, crate ownership, phase, and the current role before applying an action. A disconnected player can reclaim their seat within 30 seconds. When a player leaves for good during a shift, their held crate returns to the Warehouse. A lobby host can leave and the remaining players can continue with the new host.
 
@@ -47,7 +47,7 @@ Practice teaches the first action through interaction. The in-round objective st
 | Full screen and landscape | On phones and tablets, tapping **Ready**, **Start shift** or **Try solo practice** switches to full screen and locks landscape where the browser allows it (Android Chrome). Browsers only allow this after a tap, so it never happens on page load. A HUD button toggles full screen, and leaving a room or practice exits it. |
 | iPhone | iPhone browsers do not allow full screen or orientation lock for web pages, so the game stays playable in portrait and shows a dismissible hint to turn the phone sideways. Confirm on a real device before relying on this. |
 
-The map fills the screen and the HUD sits on top of it. In portrait, the controls tray sits under the map. In landscape, it overlays the bottom edge with movement on the left and actions on the right. Narrow screens zoom in and follow the player sideways so crates and seals stay readable.
+The map fills the screen and the HUD sits on top of it. A station out of view keeps its label at the screen edge with an arrow. On short landscape screens with buttons over the map, the camera zooms in and follows the player so the player stays clear of the top bar and the buttons. In portrait, the controls tray sits under the map. In landscape, it overlays the bottom edge with movement on the left and actions on the right. Narrow screens zoom in and follow the player sideways so crates and seals stay readable.
 
 Settings are saved on the device: Motion (match device, reduce, full), Touch controls (joystick or D-pad), Text size (default or large), and Full screen when playing (on or off).
 

@@ -36,6 +36,7 @@ export type ActionLabel = (typeof ACTION_LABELS)[number]
 
 export const REJECTION_REASONS = [
   "not_near_crate",
+  "pickup_hold",
   "no_crate",
   "wrong_station",
   "wrong_role",

@@ -11,6 +11,7 @@ import { SettingsDialog } from "./ui/settings-dialog"
 import { autoEnterPlayMode, exitPlayMode } from "./fullscreen"
 import { PlayerAvatar } from "./ui/avatar"
 import { seatColor } from "./ui/player-color"
+import { RoundStory } from "./ui/round-story"
 import { type Notice } from "./ui/types"
 import "./styles.css"
 
@@ -54,7 +55,7 @@ function Landing({ busy, error, name, setName, open, practice }: {
 
       <section className="card room-entry">
         <h2>Play with friends</h2>
-        <p>A six-minute mystery for a private room of 4–8 players.</p>
+        <p>A six-minute mystery for a private room of 4–8 players. Bots fill empty seats, so you can also play alone.</p>
         <label htmlFor="name">Display name</label>
         <input id="name" name="nickname" autoComplete="nickname" dir="auto" value={name} placeholder="Your name"
           maxLength={MAX_NAME_LENGTH * 2} disabled={busy} aria-describedby="name-rules"
@@ -94,6 +95,14 @@ function Lobby({ view, notice, reconnecting, send }: {
   const ready = view.players.find((player) => player.slot === view.me.slot)?.ready
   const isHost = view.me.slot === view.host
   const canStart = view.players.length >= view.minimumPlayers && view.players.every((player) => player.ready && player.online)
+  // The host's own Ready is implied by pressing Start, so a solo host needs one tap.
+  const othersReady = view.players.length >= view.minimumPlayers && view.players.every((player) =>
+    player.online && (player.ready || player.slot === view.me.slot))
+  function start() {
+    autoEnterPlayMode()
+    if (!ready) send("ready")
+    send("start")
+  }
 
   async function share() {
     try {
@@ -132,8 +141,9 @@ function Lobby({ view, notice, reconnecting, send }: {
                   <bdi>{player.name}</bdi>{player.slot === view.me.slot ? " (you)" : ""}
                 </span>
               </span>
-              <small>{player.bot ? "Bot · " : player.slot === view.host ? "Host · " : ""}
-                {!player.online ? "Reconnecting" : player.ready ? "Ready" : "Getting ready"}</small>
+              <small>{!player.online ? (player.slot === view.host ? "Host · " : "") + "Reconnecting"
+                : player.bot ? "Bot · Ready" : player.slot === view.host ? "Host · Starts the shift"
+                  : player.ready ? "Ready" : "Getting ready"}</small>
             </li>
           ))}
         </ul>
@@ -168,12 +178,17 @@ function Lobby({ view, notice, reconnecting, send }: {
           </div>
         )}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
-        <button className="primary" type="button" disabled={reconnecting}
-          onClick={() => { if (!ready) autoEnterPlayMode(); send("ready") }}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
-        {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}
-          onClick={() => { autoEnterPlayMode(); send("start") }}><Icon name="boat" />Start shift</button>}
+        {isHost ? (
+          <button type="button" className="primary" disabled={!othersReady || reconnecting} onClick={start}>
+            <Icon name="boat" />Start shift
+          </button>
+        ) : (
+          <button className="primary" type="button" disabled={reconnecting}
+            onClick={() => { if (!ready) autoEnterPlayMode(); send("ready") }}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
+        )}
         <p>{view.players.length < view.minimumPlayers ? "Waiting for at least " + view.minimumPlayers + " players."
-          : canStart ? "Everyone is ready." : "Waiting for everyone to be ready."}</p>
+          : isHost ? othersReady ? "Everyone is ready. Start when you are." : "Waiting for everyone to be ready."
+            : canStart ? "Everyone is ready. Waiting for the host to start." : "Waiting for everyone to be ready."}</p>
         {reconnecting && <p className="notice warning" role="status">Reconnecting…</p>}
         {notice && <p className="notice" role="status">{notice.text}</p>}
       </div>
@@ -207,6 +222,7 @@ function Results({ view, send, leave, reconnecting }: {
         <div><dt>Crates you loaded</dt><dd>{view.me.deliveries}</dd></div>
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
       </dl>
+      <RoundStory story={view.result.story} players={view.players} smugglerSlot={smugglerSeat?.slot ?? null} />
       {view.me.slot === view.host ? <button className="primary" type="button"
         disabled={reconnecting} onClick={() => send("again")}>Play again</button> :
         <p>{reconnecting ? "Reconnecting…" : "Waiting for the host to start a rematch."}</p>}
