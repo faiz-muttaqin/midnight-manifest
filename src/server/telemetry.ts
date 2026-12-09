@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
 import {
-  ARRIVALS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SABOTAGES, STATIONS, type ArrivalId, type CargoProfileId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+  ARRIVALS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SABOTAGES, SCALES, STATIONS, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier,
   type SabotageId, type StationId,
 } from "../shared/world"
 
@@ -37,7 +37,7 @@ export const TELEMETRY_EVENTS = [
 ] as const
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number]
 
-const INTERACTION_LABELS = ["take", "drop", "weigh", "stamp", "load", "prep", "jam", "repair"] as const
+const INTERACTION_LABELS = ["take", "drop", "weigh", "quick", "stamp", "load", "prep", "jam", "repair"] as const
 const ACTION_LABELS = [...INTERACTION_LABELS, "audit", "start", "other"] as const
 export type ActionLabel = (typeof ACTION_LABELS)[number]
 
@@ -61,6 +61,8 @@ export const REJECTION_REASONS = [
   "not_jammed",
   "hands_full",
   "wrong_pier",
+  "scale_busy",
+  "already_checked",
 ] as const
 export type RejectionReason = (typeof REJECTION_REASONS)[number]
 
@@ -79,10 +81,10 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; sabotage?: SabotageId; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; scale?: ScaleId; sabotage?: SabotageId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
-  crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
+  crate_inspect: { crate: number; outcome: "verified" | "mismatch" | "quick" }
   crate_load: { crate: number; pier: Pier }
   crate_return: { crate: number; cause: "timeout" | "departed" }
   pier_prepared: { pier: Pier }
@@ -151,11 +153,11 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
     cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
-    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), sabotage: oneOf(SABOTAGES),
+    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), scale: oneOf(SCALES), sabotage: oneOf(SABOTAGES),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
-  crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch"]) },
+  crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch", "quick"]) },
   crate_load: { crate: crateId, pier: oneOf(PIER_NAMES) },
   crate_return: { crate: crateId, cause: oneOf(["timeout", "departed"]) },
   pier_prepared: { pier: oneOf(PIER_NAMES) },

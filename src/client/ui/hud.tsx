@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { type CrateView } from "../../shared/protocol"
+import { type CrateView, type ScaleEntry, type ScaleState } from "../../shared/protocol"
 import { pierLabel, type Pier, type Seal } from "../../shared/world"
 import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
@@ -136,7 +136,7 @@ export function HeldCrate({ crate, seal, verified, onDrop }: {
           <strong>Crate {crate.id + 1} · {seal} seal</strong>
           <span>
             {crate.kg} kg · <Icon name={verified ? "check" : "info"} size={14} />
-            {" "}{verified ? "Verified" : "Needs inspection"}
+            {" "}{verified ? crate.check === "quick" ? "Quick check only" : "Verified" : "Needs inspection"}
           </span>
           {crate.destination && <DestinationTag pier={crate.destination} />}
         </div>
@@ -158,6 +158,34 @@ export function DestinationTag({ pier }: { pier: Pier }) {
       <span aria-hidden="true">{pier === "west" ? "◀" : "▶"}</span>
       {" "}Ordered to {pierLabel(pier)}
     </span>
+  )
+}
+
+/** Shared scale (G0): whether the scale is in use, for how long, and how many seats wait. */
+export function ScalePill({ state, receivedAt, names }: { state: ScaleState; receivedAt: number; names: Record<number, string> }) {
+  const busy = state.by !== null
+  return (
+    <div className="pill scale-pill" data-busy={busy} role="status">
+      <Icon name="scale" />
+      <span>
+        {busy ? <>Scale · {names[state.by!] ?? "Someone"} · <Countdown ms={state.busyMs} receivedAt={receivedAt} /></> : "Scale free"}
+        {state.queue > 0 && <> · {state.queue} waiting</>}
+      </span>
+    </div>
+  )
+}
+
+/** The public check log (`checks`): which crates only had a quick check, and who did it. */
+export function ScaleLog({ log, names }: { log: ScaleEntry[]; names: Record<number, string> }) {
+  if (!log.length) return null
+  return (
+    <ul className="scale-log" aria-label="Recent checks at the scale">
+      {log.slice(-3).reverse().map((entry, index) => (
+        <li key={log.length - index} data-kind={entry.kind}>
+          Crate {entry.crate + 1} · {entry.kind === "quick" ? "Quick check" : "Full check"} · {names[entry.slot] ?? "Someone"}
+        </li>
+      ))}
+    </ul>
   )
 }
 

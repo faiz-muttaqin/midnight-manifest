@@ -215,10 +215,10 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", nextWave: null, preparedMs: { west: 0, east: 0 },
-    sabotage: "seals", jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 }, meeting: null, delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", scale: "single", scaleState: { busyMs: 0, by: null, queue: 0 }, scaleLog: [], nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
+    sabotage: "seals", jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 },
     crates: layout.crates.map(({ position, seal, kg }, id) =>
-      ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null })),
+      ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null, check: "none" })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0, jamCooldownMs: 0,
       found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
@@ -426,9 +426,9 @@ test("bots with no arrived crate wait instead of walking to the Warehouse", () =
   assert.equal(pickFrom(view), "idle")
 })
 
-function pickFrom(view: RoomView, etiquette = true, positions?: { human: Point; before: Point; me: Point }) {
+function pickFrom(view: RoomView, etiquette = true, positions?: { human: Point; before: Point; me: Point }, share = false) {
   const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
-  const bot = new BotController(1, "easy", etiquette)
+  const bot = new BotController(1, "easy", etiquette, share)
   bot.reset(0, "easy")
   const me = positions?.me ?? layout.spawns[1]
   if (positions) {
@@ -518,4 +518,178 @@ test("a bot whose ordered pier is closed walks there and waits, and does not try
     position = step(step(position, intent.mask, TICK_MS, layout), intent.mask, TICK_MS, layout)
   }
   assert.ok(within(position, layout.piers.west, BOT_REACH), "waits at the ordered pier")
+})
+
+// G0 PR A: bounded bot share. While a human is working a bot leaves that human crates and does not take more
+// than a fair share of the chains. It never slows a bot down and it ignores humans who are not working.
+function fourSeats(edit: (view: RoomView) => void = () => {}) {
+  return seatedView("crew", (view) => {
+    view.players = [
+      { slot: 0, name: "Sam", ready: true, online: true, bot: false },
+      { slot: 1, name: "Tide", ready: true, online: true, bot: true },
+      { slot: 2, name: "Reed", ready: true, online: true, bot: true },
+      { slot: 3, name: "Kite", ready: true, online: true, bot: true },
+    ]
+    edit(view)
+  })
+}
+
+function shareGoal(view: RoomView, share: boolean, now = 100, humanMoves = false, ticks = 1) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, share)
+  bot.reset(0, "easy")
+  let goal: string | null = null
+  for (let tick = 0; tick < ticks; tick++) {
+    const human = { x: layout.spawns[0].x + (humanMoves ? (tick % 2) * .2 : 0), z: layout.spawns[0].z }
+    bot.decide({
+      view, now: now + tick * 100,
+      positions: [{ slot: 0, position: quantizedPosition(human) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    goal = bot.lastGoal
+  }
+  return goal
+}
+
+test("a bot leaves one crate for a working human, and takes the rest", () => {
+  assert.equal(shareGoal(fourSeats(), true), "fetch", "three free crates, one reserved: the bot may take one")
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(twoTaken, true), "idle", "the last free crate is for the human")
+  assert.equal(shareGoal(twoTaken, false), "fetch", "share off: the old behaviour")
+  // The human already has a crate in hand, so nothing is reserved for them.
+  const humanHasOne = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 0 })
+  assert.equal(shareGoal(humanHasOne, true), "fetch")
+})
+
+test("a human who stands still, or an all-bot room, never holds a bot back", () => {
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, true)
+  bot.reset(0, "easy")
+  const still = [{ slot: 0, position: quantizedPosition(layout.spawns[0]) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }]
+  bot.decide({ view: twoTaken, now: 100, positions: still })
+  assert.equal(bot.lastGoal, "idle", "a human who has just started still has a crate held for them")
+  bot.decide({ view: twoTaken, now: 20_000, positions: still })
+  assert.equal(bot.lastGoal, "fetch", "the human has not moved for more than 8 s")
+  const allBots = fourSeats((view) => { view.players[0].bot = true; view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(allBots, true), "fetch")
+  const gone = fourSeats((view) => { view.players[0].online = false; view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(gone, true), "fetch")
+})
+
+test("a reserved crate is released once nobody has taken it for 30 s, and a bot stops at its fair share", () => {
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  // A human who keeps moving but never takes the crate.
+  assert.equal(shareGoal(twoTaken, true, 100, true, 1), "idle")
+  assert.equal(shareGoal(twoTaken, true, 31_000, true, 2), "idle", "the reserve only lapses by the cargo clock, measured from the first sight")
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, true)
+  bot.reset(0, "easy")
+  const seen: (string | null)[] = []
+  for (let now = 0; now <= 40_000; now += 500) {
+    const human = { x: layout.spawns[0].x + (Math.round(now / 500) % 2) * .2, z: layout.spawns[0].z }
+    bot.decide({
+      view: twoTaken, now,
+      positions: [{ slot: 0, position: quantizedPosition(human) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    seen.push(bot.lastGoal)
+  }
+  assert.equal(seen[0], "idle")
+  assert.equal(seen.at(-1), "fetch", "after 30 s with the crate untouched, the bot takes it")
+  // Fair share: a bot that already loaded one of the first chains does not start another while a human works.
+  const doneOne = fourSeats((view) => { view.crates[0].loaded = true; view.delivered = 1 })
+  const owner = new BotController(1, "easy", false, true)
+  owner.reset(0, "easy")
+  const decideWith = (view: RoomView, now: number) => {
+    owner.decide({
+      view, now, positions: [{ slot: 0, position: quantizedPosition({ x: now % 200 ? 0 : .2, z: layout.spawns[0].z }) },
+        { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    return owner.lastGoal
+  }
+  const carrying = fourSeats((view) => { view.crates[0].carrier = 1 })
+  decideWith(carrying, 100)
+  assert.equal(decideWith(doneOne, 200), "idle", "already one of the team's one chain, so over a fair share of 1/4 plus the allowance")
+})
+
+// G0 card P3, step B1: bots wait beside a busy scale, like a human would, and inspect when it is free.
+test("a bot waits beside a busy shared scale and does not try it, then inspects when it is free", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const carrying = (edit: (view: RoomView) => void) => seatedView("crew", (view) => {
+    view.scale = "shared"
+    view.me.carry = 0; view.me.carrySeal = view.crates[0].expectedSeal
+    view.crates[0].carrier = 1
+    edit(view)
+  })
+  const busy = carrying((v) => { v.scaleState = { busyMs: 2_000, by: 2, queue: 1 } })
+  const bot = new BotController(3, "hard")
+  bot.reset(0, "hard")
+  const position = { ...layout.weighhouse }
+  for (let now = 0; now < 6_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view: busy, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    assert.equal(intent.action, undefined, "never acts while another seat uses the scale")
+  }
+  const free = carrying(() => {})
+  let action: string | null = null
+  for (let now = 6_000; now < 12_000 && !action; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view: free, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    if (intent.action?.type === "interact") action = intent.action.interaction
+  }
+  assert.equal(action, "weigh")
+  // The default Weighhouse never waits, whatever the scale state says.
+  const single = carrying((v) => { v.scale = "single"; v.scaleState = { busyMs: 2_000, by: 2, queue: 1 } })
+  const other = new BotController(3, "hard")
+  other.reset(0, "hard")
+  let acted = false
+  for (let now = 0; now < 6_000 && !acted; now += 2 * TICK_MS) {
+    acted = Boolean(other.decide({ view: single, positions: [{ slot: 1, position: quantizedPosition(position) }], now }).action)
+  }
+  assert.ok(acted)
+})
+
+// G0 B2: quick or full checks. Bots follow the same rules and see the same public log as humans.
+function checksView(role: "crew" | "smuggler", edit: (view: RoomView) => void = () => {}) {
+  return seatedView(role, (view) => {
+    view.scale = "checks"
+    view.me.carry = 0; view.me.carrySeal = view.crates[0].expectedSeal; view.me.sabotageLeft = 0
+    view.crates[0].carrier = 1
+    edit(view)
+  })
+}
+
+function firstCheck(view: RoomView, seed = 3) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(seed, "hard")
+  bot.reset(0, "hard")
+  for (let now = 0; now < 8_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(layout.weighhouse) }], now })
+    if (intent.action?.type === "interact") return intent.action.interaction
+  }
+  return null
+}
+
+test("with quick and full checks a Crew bot takes a full check when nobody waits and a quick check when others queue; the Smuggler bot always takes a quick check", () => {
+  assert.equal(firstCheck(checksView("crew")), "weigh", "nobody waiting: a full check costs nothing")
+  assert.equal(firstCheck(checksView("crew", (v) => { v.scaleState = { busyMs: 0, by: null, queue: 2 } })), "quick")
+  assert.equal(firstCheck(checksView("crew", (v) => {
+    v.scaleState = { busyMs: 0, by: null, queue: 2 }
+    v.me.carrySeal = v.crates[0].expectedSeal === "Square" ? "Circle" : "Square"
+  })), "weigh", "a seal that looks wrong gets a full check")
+  assert.equal(firstCheck(checksView("smuggler")), "quick")
+  assert.equal(firstCheck(checksView("smuggler", (v) => { v.scaleState = { busyMs: 0, by: null, queue: 0 } })), "quick")
+})
+
+test("the Smuggler bot checks and loads a swapped crate at the quick-check scale instead of setting it down", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const swappedSeal = (v: RoomView) => { v.me.carrySeal = v.crates[0].expectedSeal === "Square" ? "Circle" : "Square"; v.me.sabotageLeft = 1 }
+  const bot = new BotController(3, "hard")
+  bot.reset(0, "hard")
+  bot.decide({ view: checksView("smuggler", swappedSeal), positions: [{ slot: 1, position: quantizedPosition(layout.weighhouse) }], now: 100 })
+  assert.equal(bot.lastGoal, "weigh", "it does not try to swap the same seal again")
+  const other = new BotController(3, "hard")
+  other.reset(0, "hard")
+  other.decide({
+    view: checksView("smuggler", (v) => { swappedSeal(v); v.scale = "single" }),
+    positions: [{ slot: 1, position: quantizedPosition(layout.weighhouse) }], now: 100,
+  })
+  assert.equal(other.lastGoal, "dispose", "the default Weighhouse keeps the old behaviour")
 })

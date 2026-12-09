@@ -20,6 +20,17 @@ export class BotMemory {
   role: DeliberationSample["role"] = null
   /** Each visible seat's position on the previous decision, to tell who is walking towards a crate. */
   seen = new Map<number, Point>()
+  /** Bounded bot share: when each seat last moved, who last carried each crate, and when cargo last arrived. */
+  lastMoved = new Map<number, number>()
+  lastCarrier = new Map<number, number>()
+  startedAt: number | null = null
+  cargoChangedAt = 0
+  arrivedCount = 0
+
+  /** Every seat seen carrying each crate. A crate others have handled gets a full check at the shared scale. */
+  handlers = new Map<number, Set<number>>()
+  /** The check this bot chose for the crate it carries, so the choice holds while it walks and waits. */
+  checkChoice: { crate: number; action: "weigh" | "quick" } | null = null
 
   /** A new round or a rematch. The role stays until the next view shows it. */
   reset() {
@@ -30,6 +41,13 @@ export class BotMemory {
     this.voteSeenAt = null
     this.voteAt = null
     this.seen.clear()
+    this.lastMoved.clear()
+    this.lastCarrier.clear()
+    this.startedAt = null
+    this.cargoChangedAt = 0
+    this.arrivedCount = 0
+    this.handlers.clear()
+    this.checkChoice = null
   }
 
   /** Stores this tick's positions for the next decision. Called after the goals have run. */

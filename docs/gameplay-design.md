@@ -45,3 +45,7 @@ See [advanced gameplay plan](advanced-gameplay-plan.md) for the current sequence
 ## Stage-three meeting design
 
 See [C0](meeting-camera-research.md#c0--harbor-meeting) for one evidence-gated meeting, protected discussion, quick claims, optional meeting-only private-room text, vote East/West (Skip tested separately), independently compared clock pause and no elimination. Keep the current audit consequence for initial comparisons. No suspect restriction until both roles have legitimate station use and counterplay. B2 remains parallel; compare each rules change separately. C1 extends quick claims, C2 tests investigation consequences/world audit.
+
+## Reusable maritime interactions
+
+See [reviewed task library](research/maritime/reports/R-SYS-task-interactions.md). Contextual pickup/drop/dispatch remain simple. Prototype destination matching (merged experiment #33), recoverable staging separately, bounded verify without bypassing seal checks, and shared cart only if justified. Same role-neutral work, recoverable errors, meaningful alternatives and solo fallback. Cargo waves require productive work between arrivals; no forced delay, partner lock or routine modal puzzles. Distinguish campaign scoring from deduction outcomes.
