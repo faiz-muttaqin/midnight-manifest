@@ -2,6 +2,8 @@
 
 Status: proposed; no human results yet. Preserve existing [delivery](delivery.md) and [product](product.md) targets. Goal is comfortable play and voluntary repeat rounds, not maximizing time spent.
 
+The [solo bot evaluation](solo-bot-evaluation.md) records an automated baseline for both layouts and three difficulties. Its idle human does not replace the active participant studies below.
+
 ## Experiment order
 
 1. Capture baseline on desktop and actual Android/iPhone, first-time players and familiar groups, with and without external calls. Observe unaided join/practice/round/rematch.

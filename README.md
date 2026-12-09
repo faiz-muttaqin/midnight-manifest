@@ -41,6 +41,7 @@ Integration tests cover a four-human shift on the Compact market and an assisted
 | [Interactive storyboard](storyboard/index.html) | Original screen flow. Open this file locally for the clickable prototype. |
 | [Technical experiments](experiments/README.md) | Reproducible wire-size measurements and a small JS–WASM comparison |
 | [Deployment](docs/deploy.md) | systemd service, nginx with WebSocket upgrades, deploy and rollback script |
+| [Solo bot evaluation](docs/solo-bot-evaluation.md) | Automated pacing results and next priorities |
 | [Bots](docs/bots.md) | Current seat-filling bots and the difficulty and tuning roadmap |
 | [Art provenance](src/client/assets/art/README.md) | Prompts, tools and checks for the generated illustrations and app icons |
 | [Agent guide](AGENTS.md) | Source map, commands and rules for coding agents, plus the local knowledge graph |
