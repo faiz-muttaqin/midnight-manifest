@@ -425,9 +425,9 @@ test("bots with no arrived crate wait instead of walking to the Warehouse", () =
   assert.equal(pickFrom(view), "idle")
 })
 
-function pickFrom(view: RoomView, etiquette = true, positions?: { human: Point; before: Point; me: Point }) {
+function pickFrom(view: RoomView, etiquette = true, positions?: { human: Point; before: Point; me: Point }, share = false) {
   const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
-  const bot = new BotController(1, "easy", etiquette)
+  const bot = new BotController(1, "easy", etiquette, share)
   bot.reset(0, "easy")
   const me = positions?.me ?? layout.spawns[1]
   if (positions) {
@@ -517,4 +517,95 @@ test("a bot whose ordered pier is closed walks there and waits, and does not try
     position = step(step(position, intent.mask, TICK_MS, layout), intent.mask, TICK_MS, layout)
   }
   assert.ok(within(position, layout.piers.west, BOT_REACH), "waits at the ordered pier")
+})
+
+// G0 PR A: bounded bot share. While a human is working a bot leaves that human crates and does not take more
+// than a fair share of the chains. It never slows a bot down and it ignores humans who are not working.
+function fourSeats(edit: (view: RoomView) => void = () => {}) {
+  return seatedView("crew", (view) => {
+    view.players = [
+      { slot: 0, name: "Sam", ready: true, online: true, bot: false },
+      { slot: 1, name: "Tide", ready: true, online: true, bot: true },
+      { slot: 2, name: "Reed", ready: true, online: true, bot: true },
+      { slot: 3, name: "Kite", ready: true, online: true, bot: true },
+    ]
+    edit(view)
+  })
+}
+
+function shareGoal(view: RoomView, share: boolean, now = 100, humanMoves = false, ticks = 1) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, share)
+  bot.reset(0, "easy")
+  let goal: string | null = null
+  for (let tick = 0; tick < ticks; tick++) {
+    const human = { x: layout.spawns[0].x + (humanMoves ? (tick % 2) * .2 : 0), z: layout.spawns[0].z }
+    bot.decide({
+      view, now: now + tick * 100,
+      positions: [{ slot: 0, position: quantizedPosition(human) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    goal = bot.lastGoal
+  }
+  return goal
+}
+
+test("a bot leaves one crate for a working human, and takes the rest", () => {
+  assert.equal(shareGoal(fourSeats(), true), "fetch", "three free crates, one reserved: the bot may take one")
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(twoTaken, true), "idle", "the last free crate is for the human")
+  assert.equal(shareGoal(twoTaken, false), "fetch", "share off: the old behaviour")
+  // The human already has a crate in hand, so nothing is reserved for them.
+  const humanHasOne = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 0 })
+  assert.equal(shareGoal(humanHasOne, true), "fetch")
+})
+
+test("a human who stands still, or an all-bot room, never holds a bot back", () => {
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, true)
+  bot.reset(0, "easy")
+  const still = [{ slot: 0, position: quantizedPosition(layout.spawns[0]) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }]
+  bot.decide({ view: twoTaken, now: 100, positions: still })
+  assert.equal(bot.lastGoal, "idle", "a human who has just started still has a crate held for them")
+  bot.decide({ view: twoTaken, now: 20_000, positions: still })
+  assert.equal(bot.lastGoal, "fetch", "the human has not moved for more than 8 s")
+  const allBots = fourSeats((view) => { view.players[0].bot = true; view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(allBots, true), "fetch")
+  const gone = fourSeats((view) => { view.players[0].online = false; view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  assert.equal(shareGoal(gone, true), "fetch")
+})
+
+test("a reserved crate is released once nobody has taken it for 30 s, and a bot stops at its fair share", () => {
+  const twoTaken = fourSeats((view) => { view.crates[0].carrier = 2; view.crates[1].carrier = 3 })
+  // A human who keeps moving but never takes the crate.
+  assert.equal(shareGoal(twoTaken, true, 100, true, 1), "idle")
+  assert.equal(shareGoal(twoTaken, true, 31_000, true, 2), "idle", "the reserve only lapses by the cargo clock, measured from the first sight")
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", false, true)
+  bot.reset(0, "easy")
+  const seen: (string | null)[] = []
+  for (let now = 0; now <= 40_000; now += 500) {
+    const human = { x: layout.spawns[0].x + (Math.round(now / 500) % 2) * .2, z: layout.spawns[0].z }
+    bot.decide({
+      view: twoTaken, now,
+      positions: [{ slot: 0, position: quantizedPosition(human) }, { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    seen.push(bot.lastGoal)
+  }
+  assert.equal(seen[0], "idle")
+  assert.equal(seen.at(-1), "fetch", "after 30 s with the crate untouched, the bot takes it")
+  // Fair share: a bot that already loaded one of the first chains does not start another while a human works.
+  const doneOne = fourSeats((view) => { view.crates[0].loaded = true; view.delivered = 1 })
+  const owner = new BotController(1, "easy", false, true)
+  owner.reset(0, "easy")
+  const decideWith = (view: RoomView, now: number) => {
+    owner.decide({
+      view, now, positions: [{ slot: 0, position: quantizedPosition({ x: now % 200 ? 0 : .2, z: layout.spawns[0].z }) },
+        { slot: 1, position: quantizedPosition(layout.spawns[1]) }],
+    })
+    return owner.lastGoal
+  }
+  const carrying = fourSeats((view) => { view.crates[0].carrier = 1 })
+  decideWith(carrying, 100)
+  assert.equal(decideWith(doneOne, 200), "idle", "already one of the team's one chain, so over a fair share of 1/4 plus the allowance")
 })

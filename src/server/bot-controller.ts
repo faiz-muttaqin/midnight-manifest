@@ -28,12 +28,16 @@ export class BotController {
    * `etiquette` (default on) lets a bot leave a free crate to a human seat that is nearer and walking
    * towards it. The simulator turns it off to measure the rule on its own.
    */
-  constructor(seed: number, difficulty: BotDifficulty = "normal", etiquette = true) {
+  /**
+   * `share` (default on) bounds how much of the team's work a bot takes while a human is working
+   * (see bots/share.ts). The simulator turns it off to measure it on its own.
+   */
+  constructor(seed: number, difficulty: BotDifficulty = "normal", etiquette = true, share = true) {
     this.pacer = new Pacer(seed, difficulty)
     const sample = (kind: DeliberationSample["kind"], since: number, now: number) =>
       this.onDeliberation?.({ kind, role: this.memory.role, difficulty: this.pacer.difficulty, waitedMs: now - since })
     this.station = new StationFsm(this.pacer, sample)
-    this.seat = { memory: this.memory, pacer: this.pacer, station: this.station, sample, etiquette }
+    this.seat = { memory: this.memory, pacer: this.pacer, station: this.station, sample, etiquette, share }
   }
 
   reset(now: number, difficulty: BotDifficulty = "normal") {
@@ -66,7 +70,22 @@ export class BotController {
       memory.avoidCrates.set(memory.lastCarry, now + 12_000)
     }
     memory.lastCarry = view.me.carry
+    this.observeWork(view, positions, now)
     return { stage: "shift", view, now, position, layout: getLayout(view.layout), positions, previous: memory.seen }
+  }
+
+  /** Records who carried what, who moved, and when cargo arrived, from the view alone. */
+  private observeWork(view: BotObservation["view"], positions: BotObservation["positions"], now: number) {
+    const { memory } = this
+    memory.startedAt ??= now
+    for (const crate of view.crates) if (crate.carrier !== null) memory.lastCarrier.set(crate.id, crate.carrier)
+    for (const { slot, position } of positions) {
+      const before = memory.seen.get(slot)
+      if (before && (before.x !== position.x || before.z !== position.z)) memory.lastMoved.set(slot, now)
+    }
+    const arrived = view.crates.filter((crate) => crate.arrived).length
+    if (arrived > memory.arrivedCount) memory.cargoChangedAt = now
+    memory.arrivedCount = arrived
   }
 
   decide(observation: BotObservation): BotIntent {
