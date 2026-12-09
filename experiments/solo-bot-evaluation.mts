@@ -54,6 +54,7 @@ try {
     for (const difficulty of ["easy", "normal", "hard"]) {
       for (const role of ["human-smuggler", "bot-smuggler"]) {
         for (let seed = 1; seed <= 5; seed++) {
+          room.configureFlow(host, "classic") // a new room is a Port shift; this evaluation measures the Standard baseline
           room.configureLayout(host, layout)
           room.configureBotDifficulty(host, difficulty)
           room.selected = role === "human-smuggler" ? 0 : 1

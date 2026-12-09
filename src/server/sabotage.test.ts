@@ -41,6 +41,7 @@ async function withShift(sabotage: SabotageId, asSmuggler: boolean, run: (room: 
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     room.smuggler = asSmuggler ? 0 : 1
     room.configureSabotage(host, sabotage)
     room.toggleReady(host)

@@ -34,6 +34,7 @@ async function withShift(scale: "single" | "shared" | "checks", run: (room: Sim,
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     room.configureScale(host, scale)
     room.toggleReady(host)
     room.startRound(host)

@@ -37,6 +37,7 @@ async function withRoom(run: (room: Sim, host: any) => void | Promise<void>) {
     const host = room.clients[0] as any
     host.send = () => {}
     host.sendBytes = () => {}
+    room.configureFlow(host, "classic")
     await run(room, host)
   } finally {
     await sdk.leave()

@@ -153,7 +153,11 @@ export class MarketRoom extends Room {
   private botDifficulty: BotDifficulty = "normal"
   private layout = DEFAULT_LAYOUT
   private cargoProfile: CargoProfileId = "baseline"
-  private investigation: InvestigationId = "M0"
+  /**
+   * A new room starts as a Port shift with its full preset (DEC-018, a provisional playtest default). Standard stays selectable as
+   * the baseline: configureFlow("classic") puts every option back to its default. Keep these values in step with configureFlow.
+   */
+  private investigation: InvestigationId = "M2"
   private jobs: JobsId = "standard"
   private sabotage: SabotageId = "seals"
   /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
@@ -181,8 +185,8 @@ export class MarketRoom extends Room {
   /** Station log (E2): each jam as a window on the departure clock. It names the station and times, never the actor. */
   private stationLog: { station: StationId; from: number; to: number | null }[] = []
   private arrival: ArrivalId = "start"
-  private orders: OrdersId = "any"
-  private flow: FlowId = "classic"
+  private orders: OrdersId = "manifest"
+  private flow: FlowId = "port"
   /**
    * Port shift state. `aboard` is the server's record of every order aboard (truth: which were smuggled).
    * `quickAboard` is public, taken from the check log. `returns` are recalled crates waiting for a slot.
@@ -192,7 +196,7 @@ export class MarketRoom extends Room {
     aboard: { crate: number; smuggled: boolean; swappedAt: Pier | null; seal: Seal }[]
     returns: { pier: Pier; seal: Seal }[]
   } | null = null
-  private scale: ScaleId = "single"
+  private scale: ScaleId = "checks"
   private harbour: HarbourId = "none"
   /**
    * The seeded tide window (P6). Times are on this room's clock. It stays hidden until `warnAt`, and is then

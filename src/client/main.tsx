@@ -54,7 +54,7 @@ function Landing({ busy, error, name, setName, open, practice }: {
         <div className="hero-copy">
           <p className="eyebrow">Lantern Market</p>
           <h1>Midnight<br />Manifest</h1>
-          <p>Three crates must make the last boat. Someone in your crew is changing the seals.</p>
+          <p>Serve enough verified orders before the boat leaves. Someone in your crew is changing the seals.</p>
         </div>
       </section>
 
@@ -160,12 +160,13 @@ function Lobby({ view, notice, reconnecting, send }: {
                 const variant = FLOWS.find((id) => id === event.currentTarget.value)
                 if (variant) send("flow", variant)
               }}>
-              <option value="classic">Standard · the ship leaves when the last crate is loaded</option>
-              <option value="port">Port shift (experiment)</option>
+              <option value="classic">Standard (baseline) · the ship leaves when the last crate is loaded</option>
+              <option value="port">Port shift (playtest default)</option>
             </select>
             <p id="flow-description" className="field-hint">
-              {view.flow === "classic" ? "Choosing Port shift sets the options below to its preset. You can still change any of them."
-                : "The shift runs to departure. Orders keep arriving, the Crew needs a quota of verified orders, and smuggled crates count against it. Sets manifest orders, the shared scale with quick or full checks and a Harbor Meeting with the clock paused."}
+              {"Choosing a shift sets the options below to its preset. You can still change any of them. "}
+              {view.flow === "classic" ? "Standard: the ship leaves the moment the last crate is loaded."
+                : "Port shift: the shift runs to departure, orders keep arriving, and the Crew needs a quota of verified orders. Smuggled crates count against it."}
             </p>
             <label htmlFor="market-layout">Map layout</label>
             <select id="market-layout" value={view.layout} disabled={reconnecting}
@@ -304,7 +305,9 @@ function Lobby({ view, notice, reconnecting, send }: {
           </div>
         )}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
-        {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
+        {!isHost && (view.flow === "port"
+          ? <p>Shift · Port shift: serve {view.quota} verified orders before departure</p>
+          : <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>)}
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
         {!isHost && view.scale === "shared" && <p>Weighhouse · Shared scale: one crate at a time</p>}
@@ -355,7 +358,7 @@ function Results({ view, send, leave, reconnecting }: {
           <bdi style={smugglerSeat && { color: seatColor(smugglerSeat.slot) }}>{smuggler}</bdi>
           {smugglerSeat?.bot ? " · Bot" : ""}
         </dd></div>
-        <div><dt>Crates you loaded</dt><dd>{view.me.deliveries}</dd></div>
+        <div><dt>{view.quota ? "Orders you loaded" : "Crates you loaded"}</dt><dd>{view.me.deliveries}</dd></div>
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
       </dl>
       <RoundStory story={view.result.story} players={view.players} smugglerSlot={smugglerSeat?.slot ?? null} />
