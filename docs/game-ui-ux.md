@@ -1,6 +1,6 @@
 # Game UI/UX — world first
 
-Status: largely implemented in the December 2026 alpha (world-first HUD, role reveal, evidence and audit sheets, reconnect overlay, settings, joystick, full screen and landscape on phones). Current behaviour is in [product.md](product.md#controls-and-display). Still proposals: remappable controls, sound settings, quick claims and client-side telemetry. Keep world visible while reducing attention shifts.
+Status: largely implemented in the December 2026 alpha (world-first HUD, role reveal, evidence and audit sheets, reconnect overlay, settings, joystick, full screen and landscape on phones). Current behaviour is in [product.md](product.md#controls-and-display). The [December review](review-2026-12-09.md) added the round story on results, edge labels for stations out of view, a follow camera for short landscape phones, and a one-tap Start for the host. Still proposals: remappable controls, sound settings, quick claims and client-side telemetry. Keep world visible while reducing attention shifts.
 
 ## Screen flow and states
 

@@ -10,9 +10,9 @@
 | Map graybox | Canal market with two crossings and a lobby choice to compare it with Compact market | Automated paths and end-to-end shifts pass on both layouts. Check route choice, pace, and rematches with human groups. |
 | Asset packs and optional voice | Versioned authored maps and, separately, opt-in audio trials | Warm starts reuse unchanged files. An audio failure leaves the game playable. |
 
-## Priority from the solo bot evaluation
+## Priority from the solo bot evaluation and the December review
 
-The [60-round evaluation](solo-bot-evaluation.md) found Crew wins in 7–21 seconds with an idle human, before most human decisions can occur. First fix synchronized start and investigate arrival-based bot delays in isolated changes, while collecting a reproducible baseline and recruiting active humans. Test workload count and optional job dependency separately; do not add idle delays solely to extend a round.
+The [60-round evaluation](solo-bot-evaluation.md) found Crew wins in 7–21 seconds with an idle human, before most human decisions can occur. The [9 December review](review-2026-12-09.md) closed a crate stall that let a human Smuggler win every round, added a round story to results, fixed phone and lobby layout problems, and shipped a first arrival-based bot delay (rounds now 11–33 seconds). Next, follow the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue): synchronized start and arrival pacing as isolated changes, a reproducible baseline and active humans, then workload count and optional job dependency separately. Do not add idle delays solely to extend a round.
 
 ## Next playtest work
 

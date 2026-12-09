@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 3
+export const VERSION = 4
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -40,6 +40,13 @@ export type CrateView = {
 
 export type Evidence = { crate: number; pier: Pier; reporter: string }
 
+/**
+ * One line of the round story, revealed only on the results screen. Times are relative to the
+ * round start. `slot` is the acting seat. For "audit", `pier` is the closed pier or null.
+ */
+export type StoryKind = "swap" | "found" | "shared" | "loaded" | "audit" | "returned"
+export type StoryEvent = { atMs: number; kind: StoryKind; slot: number | null; crate: number | null; pier: Pier | null }
+
 export type RoomView = {
   code: string
   phase: Phase
@@ -70,7 +77,7 @@ export type RoomView = {
     deliveries: number
     sharedFindings: number
   }
-  result: { winner: Role; smuggler: string; reason: string } | null
+  result: { winner: Role; smuggler: string; reason: string; story: StoryEvent[] } | null
 }
 
 export type Movement = { slot: number; position: Point }

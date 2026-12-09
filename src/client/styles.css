@@ -688,3 +688,23 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 }
 .rotate-hint > .icon { color: var(--gold); flex: none; }
 .rotate-hint button { min-width: 36px; min-height: 36px; }
+
+/* Results: the round story, revealed after the shift. */
+.round-story { margin-top: 4px; }
+.round-story h2 { font-size: 1.15rem; margin: 0 0 8px; }
+.round-story ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+.round-story li { display: grid; grid-template-columns: 3.2em 20px minmax(0, 1fr); align-items: start; gap: 8px; font-size: .92rem; line-height: 1.35; }
+.round-story time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.round-story li .icon { color: var(--gold); margin-top: 1px; }
+.round-story li[data-kind="swap"] .icon { color: var(--plum); }
+.round-story li > span { display: inline; }
+.round-story li > span > svg, .round-story li > span > .avatar { vertical-align: middle; margin-right: 4px; }
+.story-name { font-weight: 700; }
+.story-role { color: var(--plum); font-weight: 700; }
+
+/* A station label held at the map edge while the station is out of view. */
+.map-label[data-edge] { border-color: var(--gold); }
+.map-label[data-edge="left"]::before { content: "← "; }
+.map-label[data-edge="right"]::after { content: " →"; }
+.map-label[data-edge="up"]::before { content: "↑ "; }
+.map-label[data-edge="down"]::after { content: " ↓"; }

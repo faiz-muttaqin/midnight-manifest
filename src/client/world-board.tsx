@@ -148,6 +148,25 @@ export function WorldBoard(props: Props) {
     }
     frame = requestAnimationFrame(animate)
 
+    // Tell the scene how much of the map the HUD covers, so it can keep the player and the
+    // stations they walk to clear of the top bar and of the action buttons over the map.
+    const shift = container.current?.closest(".shift")
+    const measure = () => {
+      const world = container.current?.getBoundingClientRect()
+      if (!world || !shift) return
+      const top = shift.querySelector(".hud-top")?.getBoundingClientRect()
+      const side = shift.querySelector(".tray-side")?.getBoundingClientRect()
+      const overlaid = side && side.height > 0 && side.top < world.bottom - 1
+      renderer?.setInsets(top ? Math.max(0, top.bottom - world.top) : 0,
+        overlaid ? Math.max(0, world.bottom - side.top) : 0)
+    }
+    const insets = new ResizeObserver(measure)
+    if (shift) {
+      insets.observe(shift)
+      for (const element of shift.querySelectorAll(".hud-top, .shift-tray")) insets.observe(element)
+    }
+    measure()
+
     const clear = () => {
       keys.current.clear()
       touches.current.clear()
@@ -175,6 +194,7 @@ export function WorldBoard(props: Props) {
       window.removeEventListener("blur", clear)
       document.removeEventListener("visibilitychange", clear)
       cancelAnimationFrame(frame)
+      insets.disconnect()
       renderer?.dispose()
     }
   }, [layout])

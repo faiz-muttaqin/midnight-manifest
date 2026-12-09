@@ -2,7 +2,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView,
+  type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
   AUDIT_MS, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
@@ -56,6 +56,9 @@ const codeCharacters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const botNames = ["Lantern", "Tide", "Reed", "Kite", "Otter", "Fern", "Pebble", "Rain"]
 const ignoreNotice: Reply = () => {}
 const reservedCodes = new Set<string>()
+/** How long a player who set a crate down, or let its carry time run out, must wait to take that crate again. */
+export const PICKUP_HOLD_MS = 12_000
+export const CARRY_MS = 24_000
 const configuredMinimum = Number(process.env.MIN_PLAYERS ?? 4)
 const minimumPlayers = Number.isInteger(configuredMinimum) &&
   configuredMinimum >= 2 && configuredMinimum <= MAX_PLAYERS ? configuredMinimum : 4
@@ -119,6 +122,7 @@ export class MarketRoom extends Room {
   private layout = DEFAULT_LAYOUT
   private cargo = prepareCargo(this.layout)
   private evidence: Evidence[] = []
+  private story: StoryEvent[] = []
   private roundEnd = 0
   private auditEnd = 0
   private auditBegan = 0
@@ -403,6 +407,7 @@ export class MarketRoom extends Room {
     this.cargo = prepareCargo(this.layout)
     this.result = null
     this.evidence = []
+    this.story = []
     this.closure = null
     this.auditEnd = 0
     this.auditReport = null
@@ -451,8 +456,9 @@ export class MarketRoom extends Room {
 
     for (const player of this.players.values()) {
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
-        player.pickupHold = { crate: player.carry, until: now + 12_000 }
+        player.pickupHold = { crate: player.carry, until: now + PICKUP_HOLD_MS }
         this.track("crate_return", { crate: player.carry, cause: "timeout" }, player)
+        this.tell("returned", player, player.carry, null)
         this.releaseCargo(player, true)
         const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
         if (client) this.notice(client, "The crate returned to the Warehouse after the carry time expired.")
@@ -506,20 +512,26 @@ export class MarketRoom extends Room {
     const crate = player.carry === null ? null : this.cargo[player.carry]
     const label = actionLabel(action)
     if (action === "take" && !crate) {
-      const target = this.cargo.find((item) =>
-        !item.loaded && item.carrier === null && within(player.position, item.position) &&
-        !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
+      const nearby = this.cargo.filter((item) =>
+        !item.loaded && item.carrier === null && within(player.position, item.position))
+      const target = nearby.find((item) => !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
+      if (!target && nearby.length) {
+        return this.refuse(reply, label, "pickup_hold",
+          "You just had this crate. Let someone else take it, or wait a few seconds.", player)
+      }
       if (!target) return this.refuse(reply, label, "not_near_crate", "Move closer to an available crate.", player)
       target.carrier = player.slot
       player.carry = target.id
       this.track("crate_pickup", { crate: target.id }, player)
-      player.carryUntil = this.now() + 24_000
+      player.carryUntil = this.now() + CARRY_MS
       reply("Take the crate to the Weighhouse.")
       return this.publish()
     }
 
     if (!crate) return this.refuse(reply, label, "no_crate", "Pick up a crate first.", player)
     if (action === "drop") {
+      // Setting a crate down does not restart its carry time: the same player waits before taking it again.
+      player.pickupHold = { crate: crate.id, until: this.now() + PICKUP_HOLD_MS }
       this.releaseCargo(player, false)
       return this.publish()
     }
@@ -556,7 +568,16 @@ export class MarketRoom extends Room {
   private recordFinding(player: Player, crate: Cargo, pier: Pier) {
     const isNew = player.found?.crate !== crate.id
     player.found = { crate: crate.id, pier, reporter: player.name }
-    if (isNew) this.track("evidence_found", { crate: crate.id }, player)
+    if (isNew) {
+      this.track("evidence_found", { crate: crate.id }, player)
+      this.tell("found", player, crate.id, pier)
+    }
+  }
+
+  /** Adds a line to the round story. It stays on the server until the results screen. */
+  private tell(kind: StoryEvent["kind"], player: Player | null, crate: number | null, pier: Pier | null) {
+    if (this.phase !== "shift" && this.phase !== "audit") return
+    this.story.push({ atMs: Math.max(0, Math.round(this.now() - this.roundStartedAt)), kind, slot: player?.slot ?? null, crate, pier })
   }
 
   private stamp(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
@@ -569,6 +590,7 @@ export class MarketRoom extends Room {
     crate.alteredAt = pier
     this.sealLog[pier].add(crate.id)
     this.track("sabotage", { pier }, player)
+    this.tell("swap", player, crate.id, pier)
     crate.checked = false
     player.charges--
     reply("Seal changed.")
@@ -589,6 +611,7 @@ export class MarketRoom extends Room {
     player.carry = null
     player.deliveries++
     this.track("crate_load", { crate: crate.id, pier }, player)
+    this.tell("loaded", player, crate.id, pier)
     if (this.cargo.every((item) => item.loaded)) return this.finishRound("crew")
     reply("Crate loaded.")
     this.publish()
@@ -608,6 +631,7 @@ export class MarketRoom extends Room {
       item.crate === found.crate && item.pier === found.pier)) return
     this.evidence.push(found)
     this.track("evidence_shared", { crate: found.crate }, player)
+    this.tell("shared", player, found.crate, found.pier)
     player.sharedFindings++
     this.publish()
   }
@@ -661,6 +685,7 @@ export class MarketRoom extends Room {
         : pierLabel(pier) + " log shows no seal changes."
     }
     this.track("audit_resolved", { outcome, logHit })
+    this.tell("audit", null, null, this.closure && outcome === "closed" ? this.closure.pier : null)
     this.auditEnd = 0
     this.phase = "shift"
     this.publish()
@@ -676,6 +701,7 @@ export class MarketRoom extends Room {
       reason: winner === "crew"
         ? "The crew loaded three verified crates before the ship left."
         : "The ship left before the crew could load all three verified crates.",
+      story: this.story,
     }
     if (wasActive) {
       this.track("round_end", {
@@ -702,6 +728,7 @@ export class MarketRoom extends Room {
     this.phase = "lobby"
     this.cargo = prepareCargo(this.layout)
     this.evidence = []
+    this.story = []
     this.auditUsed = false
     this.auditReport = null
     this.closure = null

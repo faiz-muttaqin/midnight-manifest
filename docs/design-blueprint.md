@@ -29,6 +29,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | [Research sources](research-sources.md) | References, rationale and limitations |
 | [Advanced gameplay plan](advanced-gameplay-plan.md) | Stage-two research, ordered experiment queue and rule specifications |
 | [Bots](bots.md) | Seat-filling bots: architecture, fairness, LLM option, learning and phases |
+| [December review](review-2026-12-09.md) | Live UI and gameplay review, shipped fixes, and the ordered plan for rule experiments |
 
 ## Roadmap and gates
 

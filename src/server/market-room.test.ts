@@ -133,6 +133,9 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     assert.equal(investigator.view.evidence.length, 0)
     assert.equal(investigator.view.me.carrySeal, null)
     await smuggler.interact("drop", () => smuggler.view.me.carry === null)
+    // Setting a crate down does not let the same player take it again straight away.
+    await smuggler.interact("take", () => smuggler.notice.startsWith("You just had this crate"))
+    assert.equal(smuggler.view.me.carry, null)
 
     await investigator.go({ x: 7.7, z: 3.9 }, STAMPS.east)
     await investigator.interact("take", () => investigator.view.me.carry === 1)
@@ -181,6 +184,14 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     assert.equal(host.view.result?.smuggler, smuggler.view.players.find((player) =>
       player.slot === smuggler.view.me.slot)?.name)
     assert.equal(host.view.delivered, 3)
+    const story = host.view.result?.story ?? []
+    assert.deepEqual(story.slice(0, 4).map((line) => line.kind), ["swap", "found", "shared", "audit"])
+    assert.equal(story[0].slot, smuggler.view.me.slot)
+    assert.deepEqual([story[0].crate, story[0].pier], [1, "east"])
+    assert.equal(story[1].slot, investigator.view.me.slot)
+    assert.equal(story[3].pier, "east")
+    assert.equal(story.filter((line) => line.kind === "loaded").length, 3)
+    assert.ok(story.every((line, index) => index === 0 || line.atMs >= story[index - 1].atMs))
     host.room.send("again")
     await until(() => players.every((player) => player.view.phase === "lobby"), "rematch lobby")
     assert.ok(host.view.players.every((player) => !player.ready))
@@ -191,6 +202,8 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     assert.equal(names.filter((name) => name === "room_join").length, 4)
     assert.deepEqual(recorded.find((event) => event.name === "interaction_rejected")?.fields,
       { action: "take", reason: "not_near_crate" })
+    assert.ok(recorded.some((event) => event.name === "interaction_rejected" &&
+      event.fields?.reason === "pickup_hold"))
     const milestones = new Set<TelemetryEvent>([
       "round_start", "crate_pickup", "crate_inspect", "sabotage", "audit_called", "audit_resolved", "round_end", "rematch",
     ])
