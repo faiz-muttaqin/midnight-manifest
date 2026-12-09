@@ -8,7 +8,7 @@ import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, CARRY_MS, CARRY_WARN_MS, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, CARRY_MS, CARRY_WARN_MS, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portPace, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
   placesFor, waveOf, type ArrivalId, type FlowId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
   JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
   pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
@@ -46,9 +46,24 @@ type Player = {
   pickupHold: { crate: number; until: number } | null
   deliveries: number
   sharedFindings: number
+  /** A3: a random per-round pseudonym for telemetry (never a name, a session or an address), this round's counts, and the survey answered flag. */
+  seat: string
+  stats: SeatStats
+  surveyed: boolean
   /** A timed job at a station (B2 pier jobs, E2 jam and repair). It completes in tick() and stops if the player leaves. */
   job: { action: JobAction; station: StationId; until: number; crate: number | null } | null
 }
+
+/** What one human seat did this round, for the playtest telemetry (A3). Counted where each event is recorded. */
+type SeatStats = {
+  pickups: number; quickChecks: number; fullChecks: number; loads: number; swaps: number; found: number; shared: number
+  claims: number; votes: number; preps: number; jams: number; repairs: number; expiries: number
+  onlineMs: number; idleMs: number; pausedMs: number; firstActionMs: number | null
+}
+const emptyStats = (): SeatStats => ({
+  pickups: 0, quickChecks: 0, fullChecks: 0, loads: 0, swaps: 0, found: 0, shared: 0, claims: 0, votes: 0, preps: 0, jams: 0, repairs: 0,
+  expiries: 0, onlineMs: 0, idleMs: 0, pausedMs: 0, firstActionMs: null,
+})
 
 type Reply = (text: string) => void
 
@@ -137,7 +152,7 @@ function createPlayer(slot: number, name: string, position: Point, bot: BotContr
     slot, name, bot, online: true, departed: false, ready: bot !== null, role: null,
     position, carry: null, charges: 0, found: null, vote: null,
     sequence: 0, seenInput: false, mask: 0, movedAt: 0, actedAt: -Infinity,
-    carryUntil: 0, carryWarned: false, carryPaused: false, pickupHold: null, deliveries: 0, sharedFindings: 0, job: null,
+    carryUntil: 0, carryWarned: false, carryPaused: false, pickupHold: null, deliveries: 0, sharedFindings: 0, seat: "", stats: emptyStats(), surveyed: false, job: null,
   }
 }
 
@@ -192,7 +207,7 @@ export class MarketRoom extends Room {
    * `quickAboard` is public, taken from the check log. `returns` are recalled crates waiting for a slot.
    */
   private port: {
-    served: number; smuggledAboard: number; quickAboard: number; nextArrivalAt: number
+    served: number; smuggledAboard: number; quickAboard: number; nextArrivalAt: number; recalled: number
     aboard: { crate: number; smuggled: boolean; swappedAt: Pier | null; seal: Seal }[]
     returns: { pier: Pier; seal: Seal }[]
   } | null = null
@@ -305,6 +320,7 @@ export class MarketRoom extends Room {
       const ack = player && this.claim(player, payload)
       if (ack) client.send("claimAck", ack)
     })
+    this.onMessage("survey", (client, payload: unknown) => this.survey(client, payload))
     this.onMessageBytes("input", (client, bytes: Uint8Array) => this.input(client, bytes))
     this.track("room_create")
   }
@@ -572,6 +588,7 @@ export class MarketRoom extends Room {
       arrival: this.arrival,
       orders: this.orders,
       flow: this.flow,
+      telemetry: telemetry.enabled,
       quota: this.flow === "port" ? portQuota(this.players.size, this.layout.id) : null,
       quickAboard: this.flow === "port" ? this.port?.quickAboard ?? 0 : 0,
       harbour: this.harbour,
@@ -686,15 +703,52 @@ export class MarketRoom extends Room {
   // Telemetry is observational. A failing sink must never affect gameplay.
   private track<E extends TelemetryEvent>(name: E, fields?: TelemetryFields[E], player?: Player) {
     if (player?.bot) return
+    if (player) this.countSeat(player, name, fields)
     try {
       telemetry.event(name, fields, {
         room: this.roomTag,
         round: this.roundId,
         t: this.roundId === null ? null : Math.round(this.now() - this.roundStartedAt),
+        seat: player && player.seat !== "" ? player.seat : undefined,
       })
     } catch {
       // Swallowed by design. The sink counts its own failures.
     }
+  }
+
+  /**
+   * The optional post-round survey (A3). Only while results show, only when telemetry is on, once per human seat per round, three fixed
+   * choices at most, no free text. Anything else in the message is dropped by the telemetry schema.
+   */
+  private survey(client: Client, payload: unknown) {
+    const player = this.players.get(client.sessionId)
+    if (!player || player.bot || player.surveyed || this.phase !== "results" || this.roundId === null || !telemetry.enabled) return
+    if (typeof payload !== "object" || payload === null) return
+    const { mastery, autonomy, again } = payload as Record<string, unknown>
+    const scale = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5 ? value : undefined
+    const fields = {
+      ...(scale(mastery) !== undefined && { mastery: scale(mastery) }),
+      ...(scale(autonomy) !== undefined && { autonomy: scale(autonomy) }),
+      ...(again === "yes" || again === "maybe" || again === "no" ? { again } : {}),
+    } as TelemetryFields["survey"]
+    if (Object.keys(fields).length === 0) return
+    player.surveyed = true
+    this.track("survey", fields, player)
+  }
+
+  /** Adds one recorded action to the seat's round counts, and notes when its first one happened. */
+  private countSeat<E extends TelemetryEvent>(player: Player, name: E, fields?: TelemetryFields[E]) {
+    const stats = player.stats
+    const outcome = (fields as { outcome?: string } | undefined)?.outcome
+    const key = name === "crate_pickup" ? "pickups"
+      : name === "crate_inspect" ? (outcome === "quick" ? "quickChecks" : "fullChecks")
+      : name === "crate_load" ? "loads" : name === "sabotage" ? "swaps" : name === "evidence_found" ? "found"
+      : name === "evidence_shared" ? "shared" : name === "claim_sent" ? "claims" : name === "audit_vote" ? "votes"
+      : name === "pier_prepared" ? "preps" : name === "station_jam" ? "jams" : name === "station_repair" ? "repairs"
+      : name === "crate_return" && (fields as { cause?: string } | undefined)?.cause === "timeout" ? "expiries" : null
+    if (key === null) return
+    stats[key]++
+    if (key !== "expiries") stats.firstActionMs ??= Math.max(0, Math.round(this.now() - this.roundStartedAt))
   }
 
   private toggleReady(client: Client) {
@@ -718,7 +772,7 @@ export class MarketRoom extends Room {
     const crateCount = portShift ? portSlots(roster.length) : cargoCount(this.cargoProfile, roster.length)
     this.cargo = prepareCargo(this.layout, crateCount, portShift ? "start" : this.arrival,
       this.orders === "manifest" ? this.chooseDestinations(crateCount) : [])
-    this.port = portShift ? { served: 0, smuggledAboard: 0, quickAboard: 0, nextArrivalAt: 0, aboard: [], returns: [] } : null
+    this.port = portShift ? { served: 0, smuggledAboard: 0, quickAboard: 0, nextArrivalAt: 0, recalled: 0, aboard: [], returns: [] } : null
     if (portShift) for (const crate of this.cargo.slice(portStartOpen(roster.length))) crate.arrived = false
     this.result = null
     this.evidence = []
@@ -753,6 +807,9 @@ export class MarketRoom extends Room {
       player.pickupHold = null
       player.deliveries = 0
       player.sharedFindings = 0
+      player.seat = randomBytes(4).toString("hex")
+      player.stats = emptyStats()
+      player.surveyed = false
       player.job = null
     }
     this.prepared = { west: 0, east: 0 }
@@ -783,6 +840,7 @@ export class MarketRoom extends Room {
       player.movedAt = 0
       player.bot?.reset(now, this.botDifficulty)
     }
+    for (const player of roster) if (!player.bot && player.role) this.track("seat_start", { role: player.role }, player)
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
@@ -829,8 +887,16 @@ export class MarketRoom extends Room {
         if (client) this.notice(client, "The crate returned to the Warehouse after the carry time expired.")
         this.publish()
       }
+      let moved = false
       if (player.online && this.phase === "shift" && now - player.movedAt <= 350) {
-        player.position = step(player.position, player.mask, TICK_MS, this.layout)
+        const next = step(player.position, player.mask, TICK_MS, this.layout)
+        moved = next.x !== player.position.x || next.z !== player.position.z
+        player.position = next
+      }
+      // A3: online shift time, and the part of it with no motion and no job. Humans only, and only while the shift runs.
+      if (this.phase === "shift" && player.online && !player.bot) {
+        player.stats.onlineMs += TICK_MS
+        if (!moved && !player.job) player.stats.idleMs += TICK_MS
       }
     }
     if (this.phase === "shift") this.advanceJobs(now)
@@ -1309,7 +1375,9 @@ export class MarketRoom extends Room {
    * warns them once when 8 s are left. The warning is a notice, so it is text and reaches screen readers through the toast.
    */
   private watchCarry(player: Player, now: number) {
-    const paused = this.carryPause(player) !== null
+    const pause = this.carryPause(player)
+    const paused = pause !== null
+    if (pause === "scale" && !player.bot) player.stats.pausedMs += TICK_MS
     if (paused !== player.carryPaused) {
       player.carryPaused = paused
       this.publish()
@@ -1639,6 +1707,7 @@ export class MarketRoom extends Room {
       port.served--
       port.smuggledAboard--
       port.quickAboard--
+      port.recalled++
       if (entry.swappedAt) port.returns.push({ pier: entry.swappedAt, seal: entry.seal })
       this.tell("recalled", null, entry.crate, entry.swappedAt)
     }
@@ -1696,11 +1765,31 @@ export class MarketRoom extends Room {
       story: this.story,
     }
     if (wasActive) {
+      const port = this.port
+      const quota = port ? portQuota(this.players.size, this.layout.id) : undefined
+      const honest = port ? port.served - port.smuggledAboard : 0
       this.track("round_end", {
         winner,
-        delivered: this.port ? this.port.served : this.cargo.filter((crate) => crate.loaded).length,
+        delivered: port ? port.served : this.cargo.filter((crate) => crate.loaded).length,
         durationMs: Math.round(this.now() - this.roundStartedAt),
+        flow: this.flow,
+        ...(port && quota !== undefined && {
+          quota, served: port.served, net: honest - PORT_SMUGGLED_PENALTY * port.smuggledAboard, smuggled: port.smuggledAboard,
+          cause: winner === "crew" ? "quota_met" as const : port.smuggledAboard > 0 && honest >= quota ? "smuggled" as const : "quota_missed" as const,
+          pace: portPace(port.served, quota, 0).state as "on" | "close" | "behind", audit: this.auditUsed, recalled: port.recalled,
+        }),
       })
+      for (const player of this.players.values()) {
+        if (player.bot || !player.role) continue
+        const { stats } = player
+        this.track("seat_summary", {
+          role: player.role, onlineS: Math.round(stats.onlineMs / 1_000), idleS: Math.round(stats.idleMs / 1_000),
+          ...(stats.firstActionMs !== null && { firstActionS: Math.round(stats.firstActionMs / 1_000) }),
+          pickups: stats.pickups, quickChecks: stats.quickChecks, fullChecks: stats.fullChecks, loads: stats.loads, swaps: stats.swaps,
+          found: stats.found, shared: stats.shared, claims: stats.claims, votes: stats.votes, preps: stats.preps, jams: stats.jams,
+          repairs: stats.repairs, expiries: stats.expiries, pausedS: Math.round(stats.pausedMs / 1_000),
+        } as TelemetryFields["seat_summary"], player)
+      }
     }
     this.setSimulationInterval()
     this.publish()

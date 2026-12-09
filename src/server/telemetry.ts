@@ -31,6 +31,9 @@ export const TELEMETRY_EVENTS = [
   "claim_sent",
   "interaction_rejected",
   "round_end",
+  "seat_start",
+  "seat_summary",
+  "survey",
   "rematch",
   "reconnect_start",
   "reconnect_success",
@@ -100,7 +103,24 @@ export type TelemetryFields = {
   audit_resolved: { outcome: "closed" | "tie" | "none"; logHit: boolean; variant: InvestigationId }
   claim_sent: { kind: (typeof CLAIM_KINDS)[number] }
   interaction_rejected: { action: ActionLabel; reason: RejectionReason }
-  round_end: { winner: Role; delivered: number; durationMs: number }
+  /**
+   * `quota`, `served`, `net`, `smuggled`, `cause`, `pace`, `recalled` are Port shift only. `cause` says why the Crew won or lost:
+   * the quota was met, missed, or missed only because smuggled crates cost orders. `audit` is whether the meeting was called.
+   */
+  round_end: {
+    winner: Role; delivered: number; durationMs: number; flow?: FlowId; quota?: number; served?: number; net?: number; smuggled?: number
+    cause?: "quota_met" | "quota_missed" | "smuggled"; pace?: "on" | "close" | "behind"; audit?: boolean; recalled?: number
+  }
+  /** One human seat at the start of the shift: its role. `seat` (in the envelope) is a pseudonym that changes every round. */
+  seat_start: { role: Role }
+  /** One human seat at the end of the round: role, actions by kind, idle time, first action, carry expiries and time paused at the scale. */
+  seat_summary: {
+    role: Role; onlineS: number; idleS: number; firstActionS: number; pickups: number; quickChecks: number; fullChecks: number; loads: number
+    swaps: number; found: number; shared: number; claims: number; votes: number; preps: number; jams: number; repairs: number
+    expiries: number; pausedS: number
+  }
+  /** An optional, anonymous post-round answer. Each item is optional; there is no free text. */
+  survey: { mastery?: number; autonomy?: number; again?: "yes" | "maybe" | "no" }
   rematch: NoFields
   reconnect_start: NoFields
   reconnect_success: NoFields
@@ -108,7 +128,7 @@ export type TelemetryFields = {
 }
 
 /** Random identifiers and relative time. The room tag is never the join code. */
-export type EventScope = { room: string | null; round: string | null; t: number | null }
+export type EventScope = { room: string | null; round: string | null; t: number | null; seat?: string | null }
 
 export type TelemetryStats = {
   enabled: boolean
@@ -131,6 +151,8 @@ const FLUSH_INTERVAL_MS = 2_000
 const DAY_MS = 86_400_000
 const ROOM_TAG = /^[0-9a-f]{12}$/
 const ROUND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+/** A seat pseudonym: random per round, never derived from a name, a session or an address. */
+const SEAT_ID = /^[0-9a-f]{8}$/
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const PIER_NAMES = ["west", "east"] as const
 
@@ -178,9 +200,19 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   interaction_rejected: { action: oneOf(ACTION_LABELS), reason: oneOf(REJECTION_REASONS) },
   round_end: {
     winner: oneOf(["crew", "smuggler"]),
-    delivered: integer(0, MAX_CRATES),
+    delivered: integer(0, 1_000),
     durationMs: integer(0, DAY_MS),
+    flow: oneOf(FLOWS), quota: integer(0, 1_000), served: integer(0, 1_000), net: integer(-1_000, 1_000), smuggled: integer(0, MAX_CRATES),
+    cause: oneOf(["quota_met", "quota_missed", "smuggled"]), pace: oneOf(["on", "close", "behind"]), audit: flag, recalled: integer(0, 1_000),
   },
+  seat_start: { role: oneOf(["crew", "smuggler"]) },
+  seat_summary: {
+    role: oneOf(["crew", "smuggler"]), onlineS: integer(0, 86_400), idleS: integer(0, 86_400), firstActionS: integer(0, 86_400),
+    pickups: integer(0, 5_000), quickChecks: integer(0, 5_000), fullChecks: integer(0, 5_000), loads: integer(0, 5_000), swaps: integer(0, 100),
+    found: integer(0, 100), shared: integer(0, 100), claims: integer(0, 100), votes: integer(0, 10), preps: integer(0, 5_000), jams: integer(0, 100),
+    repairs: integer(0, 5_000), expiries: integer(0, 5_000), pausedS: integer(0, 86_400),
+  },
+  survey: { mastery: integer(1, 5), autonomy: integer(1, 5), again: oneOf(["yes", "maybe", "no"]) },
   rematch: {},
   reconnect_start: {},
   reconnect_success: {},
@@ -203,10 +235,13 @@ function envelopeOf(scope: EventScope | undefined) {
   const room = scope?.room
   const round = scope?.round
   const t = scope?.t
+  const seat = scope?.seat
   return {
     room: typeof room === "string" && ROOM_TAG.test(room) ? room : null,
     round: typeof round === "string" && ROUND_ID.test(round) ? round : null,
     t: typeof t === "number" && Number.isInteger(t) && t >= 0 ? t : null,
+    // Only on events that belong to one human seat, and only as the per-round pseudonym.
+    ...(typeof seat === "string" && SEAT_ID.test(seat) && { seat }),
   }
 }
 

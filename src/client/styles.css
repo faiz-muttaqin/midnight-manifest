@@ -769,3 +769,18 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .carry-timer[data-urgent="true"] .carry-ring-fill { stroke-width: 5; }
 .carry-timer .carry-text { font-size: .8rem; color: var(--muted); }
 .carry-timer[data-urgent="true"] .carry-text { color: #fff3d8; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+
+/* A3: the telemetry notice and the optional survey card on the results screen. */
+.telemetry-notice { margin: 8px 0 0; }
+.survey-card { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r1); background: var(--surface-raised); text-align: left; }
+.survey-card h2 { margin: 0 0 4px; font-size: 1rem; }
+.survey-item { border: 0; padding: 0; margin: 10px 0 0; }
+.survey-item legend { padding: 0; font-weight: 700; font-size: .9rem; }
+.survey-scale { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.survey-choice { position: relative; display: inline-flex; min-width: 44px; min-height: 44px; }
+.survey-choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.survey-choice span { display: flex; align-items: center; justify-content: center; width: 100%; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r1); }
+.survey-choice[data-selected="true"] span { border-width: 2px; border-color: var(--gold); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.survey-choice input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+.survey-ends { display: flex; justify-content: space-between; margin: 4px 0 0; font-size: .75rem; color: var(--muted); max-width: 20rem; }
+.survey-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }

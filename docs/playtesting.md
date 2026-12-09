@@ -40,6 +40,37 @@ Definitions: first meaningful action = first server-confirmed nontrivial job/act
 
 `round_start` is sent when the shared role intro ends and the departure clock starts. It records `introMs`, the layout ID, the `cargoProfile` and crate count, and, for games with bots, the `botSeats` count and `botDifficulty`. With the harbour event experiment (P6) it also records `harbour`, and `harbour_event` records `warning`, `closed` and `reopened` with the pier. Use these fields when comparing modes. Bot actions are excluded from individual action metrics. Round totals still include deliveries completed by bots. Display names stay out of telemetry.
 
+## Port shift playtest (A3 instrumentation)
+
+Port shift is the provisional playtest default (DEC-018). Telemetry stays **off** unless the operator sets `TELEMETRY_DIR`; turning it on for the live site is the owner's call (DEC-019). When it is on, the server tells the client (`view.telemetry`), and the client shows one plain notice in the lobby and on the survey card: anonymous gameplay events are recorded to improve the game, with no names or IP addresses. The client never guesses. With telemetry off there is no notice and no survey.
+
+### What is recorded, and what is not
+
+Events are JSON Lines in `events-YYYY-MM-DD.jsonl`. Every event has `build`, a random `room` tag, a random `round` ID and `t` (ms since the shift began). Events that belong to one human seat also carry `seat`: **a random 8-hex pseudonym that is new every round** and is never derived from a name, a session or an address, so a person cannot be followed from one round to the next. Not recorded: names, session IDs, IP addresses, positions, claim contents, free text. Bot seats are never recorded; round totals still include bot work.
+
+| Event | Fields |
+| --- | --- |
+| `seat_start` (per human, at the start of the shift) | `role` |
+| `seat_summary` (per human, at round end) | `role`, `onlineS`, `idleS` (online shift time with no motion and no job), `firstActionS`, counts of `pickups`, `quickChecks`, `fullChecks`, `loads`, `swaps`, `found`, `shared`, `claims`, `votes`, `preps`, `jams`, `repairs`, `expiries` (carry timeouts), `pausedS` (carry time paused at the scale) |
+| `round_end` | `winner`, `delivered`, `durationMs`, `flow`. Port shift adds `quota`, `served`, `net`, `smuggled`, `cause` (`quota_met`, `quota_missed`, or `smuggled` when the Crew would have met the quota without the smuggled-crate penalty), `pace` (final `on`, `close` or `behind` against the quota), `audit` (a meeting was called) and `recalled` |
+| `survey` (optional, per human) | `mastery` and `autonomy` (1 to 5) and `again` (`yes`, `maybe`, `no`). Fixed choices only, no free text. Accepted only at results, once per seat per round, and only when telemetry is on |
+
+The post-round card asks: "I felt I was getting better at the tasks" (a PXI mastery item), "I could choose what to do next" (an autonomy item) and "Would you play another shift?". It says its answers are anonymous and that it can be skipped, each item is optional, and Skip hides it.
+
+### The five owner criteria, and the metric for each
+
+Run `npx tsx experiments/playtest-report.mts <dir or files> [--exclude=FROM,TO] [--aggregate=summary.json]`. It prints one column per flow (`port`, `classic`), joined by round ID. `--exclude` drops rounds that started in a window (a load test). `--aggregate` writes only counts and statistics, with no round IDs, room tags, seat pseudonyms or per-seat rows, so it can be kept after the raw files are pruned (DEC-020: raw files a rolling 7 days, aggregates kept longer; the prune script is the integrator's). Read every figure with its n; sessions of four to six people are for discovery, not statistics.
+
+| Criterion | Metric in the report | Where it comes from |
+| --- | --- | --- |
+| Engagement | Rematch rate (rounds followed by a rematch); survey means for mastery and autonomy; share answering "yes" to playing again | `rematch`, `survey` |
+| Pacing | Round seconds p10, median, p90; median first action; idle share of online time | `round_end`, `seat_summary` |
+| Role balance | Smuggler win share, all rounds; win share for human Crew seats and human Smuggler seats; Port shift causes (quota met, missed, smuggled); how often the meeting was called | `round_end`, `seat_start`, `seat_summary` |
+| Task variety | Distinct action kinds per seat, and per seat-minute (seats with at least 30 s online) | `seat_summary` action counts |
+| Carry-time fairness | Carry expiries per carried crate, by role; mean seconds paused at the scale, by role | `seat_summary` `expiries`, `pickups`, `pausedS` |
+
+The 40 to 60% Smuggler band is a warning band only. A low idle share does not alone mean fun. Compare Port shift with Standard from the same sessions, and keep human sessions separate from the simulated numbers in the [G0 pacing report](g0-pacing-report.md).
+
 ## Release checks
 
 - Existing npm run check, npm test, npm run build; add deterministic input/collision, protocol visibility, audit variants, both outcome paths, duplicate/rejected events and reconnect tests.
