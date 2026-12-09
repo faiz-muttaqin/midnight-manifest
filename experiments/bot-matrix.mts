@@ -5,6 +5,7 @@
 //
 //   npx tsx experiments/bot-matrix.mts [suite] > /tmp/matrix.json   (suite: smoke | baseline | difficulty | cargo | meeting | jobs | parity)
 //   npx tsx experiments/bot-matrix.mts parity --summary              (aggregate parity table instead of every round)
+//   npx tsx experiments/bot-matrix.mts g0 --summary                  (G0 pacing rows: waves, orders and bot etiquette, one row per cell)
 //
 // D1 parity output: every round carries `trace` (an FNV-1a digest of every bot intent, in order, with its
 // timestamp), `waits` (arrival-to-action samples) and `stuckSeconds` (seconds a bot held a movement mask
@@ -24,6 +25,10 @@ type Config = {
   cargo: "baseline" | "scaled"
   investigation: "M0" | "M1" | "M2"
   jobs: "standard" | "prep"
+  arrival: "start" | "waves"
+  orders: "any" | "manifest"
+  /** Bot teammate etiquette (G0). The pre-G0 behaviour is `false`. */
+  etiquette: boolean
   smugglerSeat: number
   policy: Policy
   seed: number
@@ -32,6 +37,7 @@ type Config = {
 type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; seeds: number
+  arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; policies?: Policy[]
 }
 const SUITES: Record<string, Suite> = {
   smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 1 },
@@ -51,6 +57,21 @@ const SUITES: Record<string, Suite> = {
   parity: {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["easy", "normal", "hard"], cargo: ["baseline", "scaled"],
     investigations: ["M0", "M2"], jobs: ["standard", "prep"], seeds: 2,
+  },
+  // G0: cargo waves (O1) and manifest orders (O2) alone and combined, with bot etiquette off and on, against the
+  // default. Idle and cooperative human proxies, human Crew and human Smuggler, both cargo profiles.
+  "g0-smoke": {
+    seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [false, true], policies: ["idle", "cooperative"], seeds: 1,
+  },
+  // G0 follow-up: does pier prep (B2) give the wait between waves something to do?
+  "g0-prep": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], jobs: ["standard", "prep"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [true], policies: ["cooperative"], seeds: 3,
+  },
+  g0: {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [false, true], policies: ["idle", "cooperative"], seeds: 3,
   },
 }
 
@@ -73,7 +94,10 @@ if (!process.argv.includes("--worker")) {
     if (worker.status !== 0) throw new Error(worker.stderr)
     rounds.push(...JSON.parse(worker.stdout))
   }
-  if (process.argv.includes("--summary")) console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, ...summarise(rounds as any[]) }, null, 1))
+  if (process.argv.includes("--summary")) {
+    const summary = suiteName.startsWith("g0") ? summariseG0(rounds as any[]) : summarise(rounds as any[])
+    console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, ...summary }, null, 1))
+  }
   else console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, rounds }, null, 1))
 } else {
   await runWorker(JSON.parse(process.argv.at(-1)!))
@@ -127,6 +151,67 @@ function summarise(rounds: any[]) {
   return { rounds: rounds.length, traceDigest: digest.toString(16), byDifficulty }
 }
 
+/** G0 pacing rows: one per arrival, orders, etiquette, cargo, seats, layout, human role and proxy policy. */
+function summariseG0(rounds: any[]) {
+  const rows = new Map<string, any[]>()
+  for (const round of rounds) {
+    const key = [round.arrival, round.orders, round.etiquette ? "etiquette" : "no-etiquette", round.cargo, round.seats, round.layout,
+      round.smugglerSeat === 0 ? "human-smuggler" : "human-crew", round.policy].join("|")
+    rows.set(key, [...(rows.get(key) ?? []), round])
+  }
+  const round1 = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
+  const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null
+  const out = [...rows.entries()].map(([key, group]) => {
+    const [arrival, orders, etiquette, cargo, seats, layout, humanRole, policy] = key.split("|")
+    const seconds = group.map((round) => round.seconds as number)
+    const defined = (values: (number | null)[]) => values.filter((value): value is number => value !== null)
+    return {
+      arrival, orders, etiquette, cargo, seats: Number(seats), layout, humanRole, policy, rounds: group.length,
+      crewWins: group.filter((round) => round.winner === "crew").length,
+      p10: round1(percentile(seconds, .1)), median: round1(percentile(seconds, .5)), p90: round1(percentile(seconds, .9)),
+      under30: group.filter((round) => round.seconds < 30).length,
+      over120: group.filter((round) => round.seconds > 120).length,
+      firstLoad: mean(defined(group.map((round) => round.firstDelivery))),
+      lastLoad: mean(defined(group.map((round) => round.lastLoadS))),
+      proxyMeaningful: group.filter((round) => round.proxySteps > 0).length,
+      proxyFirstAction: round1(percentile(defined(group.map((round) => round.proxyFirstS)), .5)),
+      proxySteps: mean(group.map((round) => round.proxySteps)),
+      botFirstAction: round1(percentile(defined(group.map((round) => round.botFirstS)), .5)),
+      proxyIdleShare: mean(defined(group.map((round) => round.proxyIdleShare))),
+      botIdleShare: mean(defined(group.map((round) => round.botIdleShare))),
+      topSeatShare: mean(group.map((round) => round.topSeatShare)),
+      seatsThatWorked: mean(group.map((round) => round.seatsThatWorked)),
+      smugglerTakes: mean(group.map((round) => round.smugglerTakes)),
+      smugglerAttempts: mean(group.map((round) => round.smugglerAttempts)),
+      smugglerSwaps: mean(group.map((round) => round.swaps)),
+      roundsWithOpportunity: group.filter((round) => round.smugglerTakes > 0).length,
+      rejected: group.reduce((sum, round) => sum + round.rejected, 0),
+      wrongPier: group.reduce((sum, round) => sum + round.wrongPier, 0),
+      stuckSeconds: group.reduce((sum, round) => sum + round.stuckSeconds, 0),
+    }
+  })
+  // Verified timing breakdown of the default (arrival start, orders any, no etiquette), from the round events.
+  const base = rounds.filter((round) => round.arrival === "start" && round.orders === "any" && !round.etiquette)
+  const gaps = { start_to_first_take: [] as number[], take_to_weigh: [] as number[], weigh_to_load: [] as number[], start_to_first_load: [] as number[] }
+  for (const round of base) {
+    const events = round.events as [number, string, number][]
+    const first = events.find(([, kind]) => kind === "take")
+    if (first) gaps.start_to_first_take.push(first[2] / 1000)
+    const firstLoad = events.find(([, kind]) => kind === "load")
+    if (firstLoad) gaps.start_to_first_load.push(firstLoad[2] / 1000)
+    for (const slot of new Set(events.map(([seat]) => seat))) {
+      const mine = events.filter(([seat]) => seat === slot)
+      for (let index = 0; index + 1 < mine.length; index++) {
+        if (mine[index][1] === "take" && mine[index + 1][1] === "weigh") gaps.take_to_weigh.push((mine[index + 1][2] - mine[index][2]) / 1000)
+        if (mine[index][1] === "weigh" && mine[index + 1][1] === "load") gaps.weigh_to_load.push((mine[index + 1][2] - mine[index][2]) / 1000)
+      }
+    }
+  }
+  const breakdown = Object.fromEntries(Object.entries(gaps).map(([name, values]) =>
+    [name, { n: values.length, p10: round1(percentile(values, .1)), median: round1(percentile(values, .5)), p90: round1(percentile(values, .9)) }]))
+  return { rounds: rounds.length, breakdown, rows: out }
+}
+
 async function runWorker(suite: Suite) {
   const { Server, matchMaker } = await import("@colyseus/core")
   const { Client } = await import("@colyseus/sdk")
@@ -141,8 +226,26 @@ async function runWorker(suite: Suite) {
   class SimRoom extends MarketRoom {
     time = 10_000
     selected = 0
+    destinationSeed = 1
+    /** The seat that stands in for a human with a bot brain. Other seats' views must still show it as a human. */
+    proxySlot: number | null = null
     protected now() { return this.time }
     protected chooseSmuggler() { return this.selected }
+    protected chooseDestinations(count: number) {
+      const piers = Array.from({ length: count }, (_, index) => (index % 2 === 0 ? "west" : "east") as "west" | "east")
+      let seed = this.destinationSeed
+      for (let index = piers.length - 1; index > 0; index--) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const other = seed % (index + 1)
+        ;[piers[index], piers[other]] = [piers[other], piers[index]]
+      }
+      return piers
+    }
+    protected viewFor(me: any) {
+      const view = super.viewFor(me)
+      if (this.proxySlot !== null) view.players = view.players.map((entry) => entry.slot === this.proxySlot ? { ...entry, bot: false } : entry)
+      return view
+    }
   }
 
   const http = createServer()
@@ -159,16 +262,42 @@ async function runWorker(suite: Suite) {
   host.sendBytes = () => {}
   let rejected = 0
   const refuse = room.refuse.bind(room)
-  room.refuse = (...args: any[]) => { rejected++; return refuse(...args) }
+  let wrongPier = 0
+  room.refuse = (...args: any[]) => { rejected++; if (args[2] === "wrong_pier") wrongPier++; return refuse(...args) }
+
+  // G0d metrics: every processed, accepted action, with the seat and the time since the shift began.
+  let tracking = false
+  let events: [number, string, number][] = []
+  let roundStart = 0
+  let smugglerTakes = 0
+  let smugglerAttempts = 0
+  const actedTick = new Set<number>()
+  const interact = room.interact.bind(room)
+  room.interact = (player: any, action: unknown, reply: (text: string) => void) => {
+    const acted = player.actedAt
+    const before = rejected
+    const charges = player.charges
+    interact(player, action, reply)
+    if (!tracking || player.actedAt === acted) return
+    actedTick.add(player.slot)
+    if (action === "stamp" && player.role === "smuggler") smugglerAttempts++
+    if (rejected > before) return
+    if (action === "take" || action === "weigh" || action === "stamp" || action === "drop") {
+      events.push([player.slot, String(action), room.time - roundStart])
+      if (action === "take" && player.role === "smuggler" && charges > 0) smugglerTakes++
+    }
+  }
 
   const results: unknown[] = []
   try {
     for (const layout of suite.layouts) for (const difficulty of suite.difficulties) for (const cargo of suite.cargo ?? ["baseline"])
-      for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"]) {
+      for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
+      for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
+      for (const etiquette of suite.etiquette ?? [false]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
-        for (const policy of policiesFor(smugglerSeat === 0)) {
+        for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, etiquette, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -185,6 +314,9 @@ async function runWorker(suite: Suite) {
     room.configureCargo(host, config.cargo)
     room.configureInvestigation(host, config.investigation)
     room.configureJobs(host, config.jobs)
+    room.configureArrival(host, config.arrival)
+    room.configureOrders(host, config.orders)
+    room.destinationSeed = config.seed * 7919 + config.smugglerSeat
     const roster = [...room.players.values()]
     assert.equal(roster.length, config.seats)
     const human = roster.find((player: any) => !player.bot)
@@ -203,7 +335,7 @@ async function runWorker(suite: Suite) {
       return bot
     }
     for (const player of roster) {
-      if (player.bot) player.bot = instrument(new BotController(config.seed * 1000 + player.slot), player.slot)
+      if (player.bot) player.bot = instrument(new BotController(config.seed * 1000 + player.slot, "normal", config.etiquette), player.slot)
     }
     room.selected = config.smugglerSeat
     if (!human.ready) room.toggleReady(host)
@@ -215,10 +347,11 @@ async function runWorker(suite: Suite) {
 
     // The proxy seat borrows a bot brain for cooperative and suspicious play, at Normal pace.
     const proxy = config.policy === "cooperative" || config.policy === "suspicious"
-      ? instrument(new BotController(config.seed * 1000 + 99, "normal"), human.slot) : null
+      ? instrument(new BotController(config.seed * 1000 + 99, "normal", config.etiquette), human.slot) : null
     if (proxy) {
       proxy.reset(room.time, "normal")
       human.bot = proxy
+      room.proxySlot = human.slot
     }
     const level = getLayout(config.layout)
     const start = room.time
@@ -230,6 +363,15 @@ async function runWorker(suite: Suite) {
     let meetingMs = 0
     let stuckSeconds = 0
     const anchors = new Map<number, { x: number; z: number }>()
+    wrongPier = 0
+    events = []
+    roundStart = start
+    smugglerTakes = 0
+    smugglerAttempts = 0
+    tracking = true
+    const idleTicks = new Map<number, number>()
+    const activeTicks = new Map<number, number>()
+    const lastAt = new Map<number, { x: number; z: number }>()
     for (let index = 0; index < 9_000 && room.phase !== "results"; index++) {
       if (room.phase === "meeting" || room.phase === "audit") meetingMs += TICK_MS
       room.time += TICK_MS
@@ -237,7 +379,18 @@ async function runWorker(suite: Suite) {
         room.startAudit(() => {})
       }
       if (config.policy === "hoarder" && room.phase === "shift") hoard(human, level)
+      actedTick.clear()
       room.tick()
+      if (room.phase === "shift") {
+        // Active: moved, doing a timed job or acted this tick. Idle: none of these, with nothing to do or waiting.
+        for (const player of room.players.values()) {
+          const before = lastAt.get(player.slot)
+          const moved = before !== undefined && Math.hypot(player.position.x - before.x, player.position.z - before.z) > 1e-6
+          lastAt.set(player.slot, { x: player.position.x, z: player.position.z })
+          const table = moved || player.job || actedTick.has(player.slot) ? activeTicks : idleTicks
+          table.set(player.slot, (table.get(player.slot) ?? 0) + 1)
+        }
+      }
       if (index % 20 === 19) {
         // One second window: a bot that holds a mask but barely moved is stuck. Timed jobs hold the bot still on purpose.
         for (const player of room.players.values()) {
@@ -256,11 +409,31 @@ async function runWorker(suite: Suite) {
         firstDelivery ??= (room.time - start) / 1000
       }
     }
+    tracking = false
     human.bot = null
+    room.proxySlot = null
     assert.equal(room.phase, "results")
     const story = room.result.story as { kind: string; slot: number | null; atMs: number }[]
     const loads = story.filter((line) => line.kind === "loaded")
     const loaders = new Set(loads.map((line) => line.slot))
+    // Merge the story's loads, preparations, shares and findings with the accepted actions into one timeline.
+    const timeline: [number, string, number][] = [...events, ...story
+      .filter((line) => ["loaded", "prepared", "shared", "found", "swap"].includes(line.kind) && line.slot !== null)
+      .map((line): [number, string, number] => [line.slot as number, line.kind === "loaded" ? "load" : line.kind, line.atMs])]
+    timeline.sort((a, b) => a[2] - b[2])
+    const meaningful = (kind: string) => kind !== "drop"
+    const firstBySeat = new Map<number, number>()
+    for (const [slot, kind, at] of timeline) if (meaningful(kind) && !firstBySeat.has(slot)) firstBySeat.set(slot, at / 1000)
+    const workBySeat = new Map<number, number>()
+    for (const [slot, kind] of timeline) if (["take", "weigh", "load", "prepared"].includes(kind)) workBySeat.set(slot, (workBySeat.get(slot) ?? 0) + 1)
+    const totalWork = [...workBySeat.values()].reduce((sum, count) => sum + count, 0)
+    const idleShare = (slots: number[]) => {
+      const idle = slots.reduce((sum, slot) => sum + (idleTicks.get(slot) ?? 0), 0)
+      const active = slots.reduce((sum, slot) => sum + (activeTicks.get(slot) ?? 0), 0)
+      return idle + active ? idle / (idle + active) : null
+    }
+    const botSlots = roster.filter((player: any) => player.slot !== human.slot).map((player: any) => player.slot as number)
+    const botFirst = botSlots.map((slot: number) => firstBySeat.get(slot)).filter((value: number | undefined): value is number => value !== undefined)
     const result = {
       ...config,
       winner: room.result.winner,
@@ -280,6 +453,18 @@ async function runWorker(suite: Suite) {
       preparations: story.filter((line) => line.kind === "prepared").length,
       seatsThatHelped: new Set(story.filter((line) => line.kind === "loaded" || line.kind === "prepared")
         .map((line) => line.slot)).size,
+      lastLoadS: loads.length ? Math.max(...loads.map((line) => line.atMs)) / 1000 : null,
+      proxySteps: timeline.filter(([slot, kind]) => slot === human.slot && ["weigh", "load", "prepared", "swap"].includes(kind)).length,
+      proxyFirstS: firstBySeat.get(human.slot) ?? null,
+      botFirstS: botFirst.length ? botFirst.sort((a: number, b: number) => a - b)[Math.floor(botFirst.length / 2)] : null,
+      proxyIdleShare: idleShare([human.slot]),
+      botIdleShare: idleShare(botSlots),
+      topSeatShare: totalWork ? Math.max(...workBySeat.values()) / totalWork : 0,
+      seatsThatWorked: workBySeat.size,
+      smugglerTakes,
+      smugglerAttempts,
+      wrongPier,
+      events: timeline,
       trace: trace.toString(16),
       intents,
       waits,
@@ -302,7 +487,7 @@ async function runWorker(suite: Suite) {
       if (now >= player.carryUntil - 1_000) room.interact(player, "drop", () => {})
       return
     }
-    const free = room.cargo.filter((crate: any) => !crate.loaded && crate.carrier === null &&
+    const free = room.cargo.filter((crate: any) => crate.arrived && !crate.loaded && crate.carrier === null &&
       !(player.pickupHold?.crate === crate.id && player.pickupHold.until > now))
     const target = free.sort((a: any, b: any) =>
       Math.hypot(a.position.x - player.position.x, a.position.z - player.position.z) -

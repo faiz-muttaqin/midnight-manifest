@@ -1,12 +1,12 @@
 # Maritime research tracker
 
-Baseline 2026-12-09, PR #28 main. Separate from [implementation tracker](../../tracker.md). All specialist packets unassigned and not started; seed draft/catalog prepared by the initiating assistant. No agents launched. Owner will choose Deep Research batches and delegate to orchestrator. Research status values: Seeded, Queued, Assigned, Investigating, Submitted, Needs verification, Reviewed, Accepted/Rejected/Deferred, Blocked. Accepted report does not mean shipped. Orchestrator records assignment, report link, source IDs, base SHA, reviewer, date and decision ID. Add rows for regional subdivisions instead of overwriting scope.
+Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after PRs #29 to #32. Separate from [implementation tracker](../../tracker.md). All specialist packets unassigned and not started; seed draft/catalog prepared by the initiating assistant. No agents launched. Owner will choose Deep Research batches and delegate to orchestrator. Research status values: Seeded, Queued, Assigned, Investigating, Submitted, Needs verification, Reviewed, Accepted/Rejected/Deferred, Blocked. Accepted report does not mean shipped. Orchestrator records assignment, report link, source IDs, base SHA, reviewer, date and decision ID. Add rows for regional subdivisions instead of overwriting scope.
 
 | ID | Lead / scope | State | Depends on | Output / gate |
 | --- | --- | --- | --- | --- |
-| R0 | Orchestrator: scope/budget, owner selection | Seeded | This handoff reviewed | Approved packet scope and priority; no runtime approval |
-| R-BENCH | Benchmark + documented development lineage | Submitted; merged #30; needs verification | R0 | Actual timestamped walkthrough samples and developer sources, transfer/reject |
-| R-LEARN | Difficulty/flow/learning, 4% verification | Submitted; merged #31; needs verification | R0 | Evidence and measurable alternatives |
+| R0 | Orchestrator: scope/budget, owner selection | Assigned (orchestrator session, 2026-12-09) | This handoff reviewed | Approved packet scope and priority; no runtime approval. First batch chosen for G0d: R-BENCH, R-LEARN, R-OPS-01 |
+| R-BENCH | Benchmark + documented development lineage | Submitted ([report](reports/R-BENCH.md), PR #30, base a91aa43); review R-QA-01 pending | R0 | Transfer matrix and five prototype questions delivered. Not done: footage timestamps, first-hand play, casual versus simulator loading comparison |
+| R-LEARN | Difficulty/flow/learning, 4% verification | Submitted ([report](reports/R-LEARN.md), PR #31, base a91aa43); review R-QA-01 pending | R0 | 4% unsupported; targets T1 to T15 and test protocol delivered |
 | R-HIST-SEA | Nusantara, Melaka, Singapore | Queued | R0 | Dated case/timeline/visual records |
 | R-HIST-IO | Swahili, Arabia, South Asia | Queued | R0 | Regional case cards, independent evidence |
 | R-HIST-EA | East Asian ports | Queued | R0 | Regional evidence |
@@ -14,7 +14,7 @@ Baseline 2026-12-09, PR #28 main. Separate from [implementation tracker](../../t
 | R-HIST-AM | Americas/Caribbean | Queued | R0 | Regional evidence and sensitive histories |
 | R-HIST-OC | Oceania/Pacific | Queued | R0 | Regional evidence |
 | R-HIST-TECH | Cross-region steam/mechanization/container timeline | Queued | R0 | Adoption/overlap, avoid linear universal claims |
-| R-OPS-01 | CH01–02 local/fishing/coastal | Submitted; merged #32; needs verification | R0; align date with history | Real workflow and problem cards |
+| R-OPS-01 | CH01–02 local/fishing/coastal | Submitted ([report](reports/R-OPS-01.md), PR #32, base a91aa43); review R-QA-01 pending | R0; align date with history | Eight problem cards; top three P1, P3, P6 for G0d. Gaps: tally and queue evidence (F30, F31) |
 | R-OPS-02 | CH03–04 merchant/quay | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-03 | CH05–06 industrial/general cargo | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-04 | CH07–08 container/automation | Queued | R0 | Real workflow and problem cards |
@@ -26,9 +26,9 @@ Baseline 2026-12-09, PR #28 main. Separate from [implementation tracker](../../t
 | R-UX | Mode, progression, touch and teaching UX | Queued | R-SYS/R-LEVEL initial | Wireframes and user tests |
 | R-NARR | Educational notes, terminology, context | Queued | R-HIST/R-OPS, R-LEVEL | Fact/fiction-tagged content |
 | R-AUDIO | Ambience and feedback | Queued | R-ART/R-HIST | Source/rights and accessible sound plan |
-| R-QA | Independent research + test gates | Queued | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
+| R-QA | Independent research + test gates | Queued: R-QA-01 (review of R-BENCH, R-LEARN, R-OPS-01) briefed, waiting to start | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
 | R-RIGHTS | IP, source rights, naming/culture review | Queued | R0; review reports/art | No blocked source reuse; name options not clearance |
-| R-INT | Integrate reviewed GDD and implementation queue | Queued | Selected reviewed packets | Decision record, owner-approved prototype scope |
+| R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
 
 ## Candidate priority rubric (not assigned)
 
@@ -57,13 +57,15 @@ For each packet score 1–5 with rationale: decision impact, uncertainty reducti
 | DEC-006 | Fun before realism, evidence-labelled educational abstraction, original assets | Owner direction | Cross-review across disciplines |
 | DEC-007 | Research parallel to existing core game; no default change | Seed boundary | Existing implementation tracker remains authority |
 | DEC-008 | First 3-level prototype, then 10-level chapter | Proposed | Avoid high-cost content before human evidence |
+| DEC-009 | Prioritise meaningful logistics decisions and operational obstacles over slower bots or more content | Owner direction | [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md) |
+| DEC-010 | Use 4% only as an optional test arm on one quantity, never a global ladder rule | Accepted | R-LEARN section 1 |
+| DEC-011 | Bot etiquette on by default | Accepted, owner informed | G0 suite, orchestrator re-run and browser play, R-LEARN 6.2 |
+| DEC-012 | Arrival waves alone are not a pacing fix | Accepted | G0 suite: about 90% idle |
+| DEC-013 | Phase 1 order: bounded bot share, shared scale with check modes, tide window, lot tags, then a combined profile | Accepted for planning | [Integrated plan v0](integrated-plan.md) |
+| DEC-014 | Any change to how the Smuggler wins needs owner approval | Proposed | Owner G0d, package E3 |
 
 Next integration PR should record actual owner, assignment date, report paths and statuses. Do not change other agents' statuses without evidence; explicit blocked reason and next step.
 
 ## Linked immediate game review
 
 OWNER-PLAY-001 / G0d: [owner gameplay feedback](../../review-owner-gameplay-2026-12-09.md), 15s displayed final delivery, human Smuggler, reported bots. P0 current-loop review in the [implementation tracker](../../tracker.md); research inputs R-SYS/R-LEVEL/R-OPS-01/R-BENCH/R-QA. Unassigned. DEC-009 (owner direction): prioritize meaningful logistical decisions and physical/operational obstacles over slowing bots or expanding content; alternatives and acceptance require evidence. No new implementation approved, no change to S0–S5 campaign gates.
-
-## Research integration proposal (2026-12-09)
-
-R-SYS partial report: [core-loop and task interactions](reports/R-SYS-task-interactions.md), **Reviewed with revisions (integration author); independent review pending**. Full R-SYS/R-LEVEL/R-ARCH still open. Initial main a91aa43; refreshed main 5d80fae includes #30 R-BENCH, #31 R-LEARN and #32 R-OPS-01 as submitted reports, not accepted findings. #33 G0 and #34 E2 implementation PRs remain open at refresh. No claim of assigned agents or accepted full packets. Orchestrator refresh heads and review independently. DEC-010 proposed: TL-X1a reuse manifest orders, isolate staging, then verify, conditional cart; reject arbitrary delays, waves without productive work, compulsory modal minigames. DEC-011 proposed: preserve current seal/role rules in task experiments, compare sabotage and E3 separately. See TL-E01–09 and pending QA/owner gate. No change to S0–S5 or level matrix.
