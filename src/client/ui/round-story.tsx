@@ -5,7 +5,7 @@ import { PlayerAvatar } from "./avatar"
 import { seatColor } from "./player-color"
 
 const icons: Record<StoryEvent["kind"], IconName> = {
-  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", audit: "bell", meeting: "players", returned: "clock",
+  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", prepared: "lantern", audit: "bell", meeting: "players", returned: "clock",
 }
 
 function clock(ms: number) {
@@ -20,6 +20,7 @@ function sentence({ kind, crate, pier }: StoryEvent) {
     case "found": return "found the seal mismatch on " + box
     case "shared": return "shared the finding on " + box
     case "loaded": return "loaded " + box + (pier ? " at " + pierLabel(pier) : "")
+    case "prepared": return "prepared " + (pier ? pierLabel(pier) : "a pier") + " so crates load instantly"
     case "returned": return "held " + box + " too long, so it went back to the Warehouse"
     case "audit": return pier ? "The audit closed " + pierLabel(pier) + " for 20 seconds" : "The audit closed no pier"
     case "meeting": return pier ? "The Harbor Meeting closed " + pierLabel(pier) + " for 20 seconds" : "The Harbor Meeting closed no pier"

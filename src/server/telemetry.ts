@@ -2,7 +2,9 @@ import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
-import { INVESTIGATIONS, MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier } from "../shared/world"
+import {
+  INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+} from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
 // (session_start, interaction_shown/attempted/confirmed, move/idle aggregates, frame, rtt and
@@ -15,6 +17,7 @@ export const TELEMETRY_EVENTS = [
   "crate_inspect",
   "crate_load",
   "crate_return",
+  "pier_prepared",
   "sabotage",
   "evidence_found",
   "evidence_shared",
@@ -31,7 +34,7 @@ export const TELEMETRY_EVENTS = [
 ] as const
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number]
 
-const INTERACTION_LABELS = ["take", "drop", "weigh", "stamp", "load"] as const
+const INTERACTION_LABELS = ["take", "drop", "weigh", "stamp", "load", "prep"] as const
 const ACTION_LABELS = [...INTERACTION_LABELS, "audit", "start", "other"] as const
 export type ActionLabel = (typeof ACTION_LABELS)[number]
 
@@ -47,6 +50,8 @@ export const REJECTION_REASONS = [
   "needs_verification",
   "no_time_for_audit",
   "not_all_ready",
+  "busy",
+  "already_prepared",
 ] as const
 export type RejectionReason = (typeof REJECTION_REASONS)[number]
 
@@ -65,12 +70,13 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
   crate_load: { crate: number; pier: Pier }
   crate_return: { crate: number; cause: "timeout" | "departed" }
+  pier_prepared: { pier: Pier }
   sabotage: { pier: Pier }
   evidence_found: { crate: number }
   evidence_shared: { crate: number }
@@ -134,12 +140,14 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
     cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
+    jobs: oneOf(JOBS),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
   crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch"]) },
   crate_load: { crate: crateId, pier: oneOf(PIER_NAMES) },
   crate_return: { crate: crateId, cause: oneOf(["timeout", "departed"]) },
+  pier_prepared: { pier: oneOf(PIER_NAMES) },
   sabotage: { pier: oneOf(PIER_NAMES) },
   evidence_found: { crate: crateId },
   evidence_shared: { crate: crateId },

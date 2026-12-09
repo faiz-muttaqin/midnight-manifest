@@ -1,6 +1,6 @@
 import type { BotDifficulty, Interaction, Movement, RoomView } from "../shared/protocol"
 import {
-  PIERS_LIST, getLayout, within, type MarketLayout, type Pier, type Point,
+  PIERS_LIST, SLOW_LOAD_MS, getLayout, within, type MarketLayout, type Pier, type Point,
 } from "../shared/world"
 import { BOT_REACH, headingTo } from "./bot-navigation"
 
@@ -152,6 +152,9 @@ export class BotController {
     }
     this.shareSeenAt = null
 
+    // A timed pier job (B2) needs the bot to stay put until it finishes.
+    if (view.me.job) return WAIT
+
     if (view.me.carry === null) {
       const available = view.crates.filter((crate) =>
         !crate.loaded && crate.carrier === null && (this.avoidCrates.get(crate.id) ?? 0) <= now)
@@ -161,7 +164,14 @@ export class BotController {
           return best === null || distance < distanceSquared(position, best.position) ? crate : best
         }, null)
       this.targetCrate = target?.id ?? null
-      return target ? this.atStation(position, target.position, "take", now, layout) : WAIT
+      if (target) return this.atStation(position, target.position, "take", now, layout)
+      // Nothing to carry: help by preparing the nearest open pier that is not prepared yet.
+      const unprepared = view.jobs === "prep"
+        ? PIERS_LIST.filter((pier) => pier !== view.closedPier && view.preparedMs[pier] === 0) : []
+      if (!unprepared.length) return WAIT
+      const pier = unprepared.reduce((best, candidate) =>
+        distanceSquared(position, layout.piers[candidate]) < distanceSquared(position, layout.piers[best]) ? candidate : best)
+      return this.atStation(position, layout.piers[pier], "prep", now, layout)
     }
 
     this.targetCrate = null
@@ -183,9 +193,14 @@ export class BotController {
 
     if (!view.me.verified) return this.atStation(position, layout.weighhouse, "weigh", now, layout)
 
-    const openPiers = PIERS_LIST.filter((pier) => pier !== view.closedPier)
-    const closest = openPiers.reduce((best, pier) =>
-      distanceSquared(position, layout.piers[pier]) < distanceSquared(position, layout.piers[best]) ? pier : best)
+    // Pick the open pier with the lowest expected time: walking, plus the timed load at an
+    // unprepared pier in the pier-prep variant (B2). Straight-line distance is a rough guide.
+    const cost = (pier: Pier) => {
+      const walkMs = Math.sqrt(distanceSquared(position, layout.piers[pier])) / 3.7 * 1_000
+      return walkMs + (view.jobs === "prep" && view.preparedMs[pier] <= walkMs ? SLOW_LOAD_MS : 0)
+    }
+    const closest = PIERS_LIST.filter((pier) => pier !== view.closedPier)
+      .reduce((best, pier) => cost(pier) < cost(best) ? pier : best)
     return this.atStation(position, layout.piers[closest], "load", now, layout)
   }
 }

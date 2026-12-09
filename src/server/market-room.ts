@@ -7,7 +7,8 @@ import {
 import {
   AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
-  MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, ROUND_MS, placesFor,
+  JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
+  SLOW_LOAD_MS, placesFor, type JobsId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -39,6 +40,8 @@ type Player = {
   pickupHold: { crate: number; until: number } | null
   deliveries: number
   sharedFindings: number
+  /** A timed job at a pier (B2). It completes in tick() and stops if the player leaves the pier. */
+  job: { action: "load" | "prep"; pier: Pier; until: number; crate: number | null } | null
 }
 
 type Reply = (text: string) => void
@@ -108,7 +111,7 @@ function createPlayer(slot: number, name: string, position: Point, bot: BotContr
     slot, name, bot, online: true, departed: false, ready: bot !== null, role: null,
     position, carry: null, charges: 0, found: null, vote: null,
     sequence: 0, seenInput: false, mask: 0, movedAt: 0, actedAt: -Infinity,
-    carryUntil: 0, pickupHold: null, deliveries: 0, sharedFindings: 0,
+    carryUntil: 0, pickupHold: null, deliveries: 0, sharedFindings: 0, job: null,
   }
 }
 
@@ -125,6 +128,9 @@ export class MarketRoom extends Room {
   private layout = DEFAULT_LAYOUT
   private cargoProfile: CargoProfileId = "baseline"
   private investigation: InvestigationId = "M0"
+  private jobs: JobsId = "standard"
+  /** When each pier's preparation runs out (B2). Zero when not prepared. */
+  private prepared: Record<Pier, number> = { west: 0, east: 0 }
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
   private meeting: {
     id: string; stage: MeetingStage; began: number; stageEnd: number; eligible: Set<number>; pier: Pier | null
@@ -172,6 +178,7 @@ export class MarketRoom extends Room {
     this.onMessage("layout", (client, id: unknown) => this.configureLayout(client, id))
     this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
     this.onMessage("investigation", (client, id: unknown) => this.configureInvestigation(client, id))
+    this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -298,6 +305,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureJobs(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !JOBS.some((variant) => variant === id) || id === this.jobs) return
+    this.jobs = id as JobsId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureInvestigation(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !INVESTIGATIONS.some((variant) => variant === id) || id === this.investigation) return
@@ -389,6 +404,11 @@ export class MarketRoom extends Room {
       layout: this.layout.id,
       cargoProfile: this.cargoProfile,
       investigation: this.investigation,
+      jobs: this.jobs,
+      preparedMs: {
+        west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
+        east: Math.max(0, this.prepared.east - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
+      },
       meeting: this.meeting && {
         id: this.meeting.id,
         stage: this.meeting.stage,
@@ -407,6 +427,7 @@ export class MarketRoom extends Room {
       me: {
         slot: me.slot, role: me.role, carry: me.carry, carrySeal: held?.seal ?? null,
         verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null, vote: me.vote,
+        job: me.job && { action: me.job.action, pier: me.job.pier, ms: Math.max(0, me.job.until - now) },
         deliveries: me.deliveries, sharedFindings: me.sharedFindings,
       },
       result: this.result,
@@ -483,7 +504,9 @@ export class MarketRoom extends Room {
       player.pickupHold = null
       player.deliveries = 0
       player.sharedFindings = 0
+      player.job = null
     }
+    this.prepared = { west: 0, east: 0 }
     this.publish()
     this.setSimulationInterval(() => this.tick(), TICK_MS)
   }
@@ -503,7 +526,7 @@ export class MarketRoom extends Room {
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
-      cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation,
+      cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -541,6 +564,8 @@ export class MarketRoom extends Room {
         player.position = step(player.position, player.mask, TICK_MS, this.layout)
       }
     }
+    if (this.phase === "shift") this.advanceJobs(now)
+    if (this.phase === "results") return
     this.tickNumber = (this.tickNumber + 1) & 0xffff
     if (this.tickNumber % 2 !== 0) return
 
@@ -584,6 +609,8 @@ export class MarketRoom extends Room {
     player.actedAt = this.now()
     const crate = player.carry === null ? null : this.cargo[player.carry]
     const label = actionLabel(action)
+    if (player.job) return this.refuse(reply, label, "busy", "Finish the job at the pier first, or step away to stop it.", player)
+    if (action === "prep" && this.jobs === "prep") return this.prepare(player, reply)
     if (action === "take" && !crate) {
       const nearby = this.cargo.filter((item) =>
         !item.loaded && item.carrier === null && within(player.position, item.position))
@@ -679,6 +706,16 @@ export class MarketRoom extends Room {
       this.refuse(reply, "load", "needs_verification", "This crate needs verification at the Weighhouse.", player)
       return this.publish()
     }
+    // Pier-prep jobs (B2): an unprepared pier takes a timed load; a prepared one is instant.
+    if (this.jobs === "prep" && this.prepared[pier] <= this.now()) {
+      player.job = { action: "load", pier, until: this.now() + SLOW_LOAD_MS, crate: crate.id }
+      reply("Loading. Stay at " + pierLabel(pier) + ".")
+      return this.publish()
+    }
+    this.completeLoad(player, crate, pier, reply)
+  }
+
+  private completeLoad(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     crate.loaded = true
     crate.carrier = null
     player.carry = null
@@ -688,6 +725,52 @@ export class MarketRoom extends Room {
     if (this.cargo.every((item) => item.loaded)) return this.finishRound("crew")
     reply("Crate loaded.")
     this.publish()
+  }
+
+  private prepare(player: Player, reply: Reply) {
+    if (player.carry !== null) return this.refuse(reply, "prep", "no_crate", "Set your crate down before preparing a pier.", player)
+    const pier = PIERS_LIST.find((candidate) => within(player.position, this.layout.piers[candidate]))
+    if (!pier) return this.refuse(reply, "prep", "wrong_station", "Move closer to a pier.", player)
+    if (this.closure?.pier === pier) {
+      return this.refuse(reply, "prep", "pier_closed", pierLabel(pier) + " is temporarily closed.", player)
+    }
+    if (this.prepared[pier] > this.now()) {
+      return this.refuse(reply, "prep", "already_prepared", pierLabel(pier) + " is already prepared.", player)
+    }
+    player.job = { action: "prep", pier, until: this.now() + PREP_MS, crate: null }
+    reply("Preparing " + pierLabel(pier) + ". Stay close.")
+    this.publish()
+  }
+
+  /** Finishes or stops timed pier jobs. Leaving the pier, losing the crate or a closure stops a job. */
+  private advanceJobs(now: number) {
+    for (const player of this.players.values()) {
+      const job = player.job
+      if (!job) continue
+      const reply = (text: string) => {
+        const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
+        if (client) this.notice(client, text)
+      }
+      const stopped = !player.online || player.departed || this.closure?.pier === job.pier ||
+        !within(player.position, this.layout.piers[job.pier]) || job.action === "load" && player.carry !== job.crate
+      if (stopped) {
+        player.job = null
+        reply((job.action === "load" ? "Loading" : "Preparing") + " stopped.")
+        this.publish()
+      } else if (now >= job.until) {
+        player.job = null
+        if (job.action === "prep") {
+          this.prepared[job.pier] = now + PREPARED_MS
+          this.track("pier_prepared", { pier: job.pier }, player)
+          this.tell("prepared", player, null, job.pier)
+          reply(pierLabel(job.pier) + " is prepared. Crates load there instantly for a while.")
+          this.publish()
+        } else {
+          this.completeLoad(player, this.cargo[job.crate!], job.pier, reply)
+          if (this.phase === "results") return
+        }
+      }
+    }
   }
 
   private releaseCargo(player: Player, backToWarehouse: boolean) {
@@ -716,6 +799,7 @@ export class MarketRoom extends Room {
       return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
     }
     this.auditUsed = true
+    this.stopJobs()
     this.phase = "audit"
     this.auditBegan = this.now()
     this.auditEnd = this.auditBegan + AUDIT_MS
@@ -742,6 +826,11 @@ export class MarketRoom extends Room {
     return true
   }
 
+  /** Investigations stop work, so timed pier jobs are cancelled rather than finishing in the background. */
+  private stopJobs() {
+    for (const player of this.players.values()) player.job = null
+  }
+
   // C0 Harbor Meeting: discussion, then voting, then a short result, then the shift resumes.
   private startMeeting(reply: Reply) {
     const now = this.now()
@@ -750,6 +839,7 @@ export class MarketRoom extends Room {
       return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for a Harbor Meeting.")
     }
     this.auditUsed = true
+    this.stopJobs()
     this.phase = "meeting"
     this.meeting = {
       id: randomUUID(), stage: "discussion", began: now, stageEnd: now + MEETING_DISCUSSION_MS, pier: null,
@@ -862,7 +952,10 @@ export class MarketRoom extends Room {
     const meeting = this.meeting!
     const elapsed = now - meeting.began
     const paused = this.investigation === "M2"
-    if (paused) this.roundEnd += elapsed
+    if (paused) {
+      this.roundEnd += elapsed
+      for (const pier of PIERS_LIST) if (this.prepared[pier] > meeting.began) this.prepared[pier] += elapsed
+    }
     for (const player of this.players.values()) {
       // Carry time is protected in both variants, as in the pier audit.
       if (player.carry !== null) player.carryUntil += elapsed

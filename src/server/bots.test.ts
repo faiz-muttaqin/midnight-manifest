@@ -214,12 +214,12 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", meeting: null, delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0,
-      found: null, voted: false, vote: null, deliveries: 0, sharedFindings: 0,
+      found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
     },
     result: null,
   }

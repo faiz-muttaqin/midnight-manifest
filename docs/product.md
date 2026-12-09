@@ -24,6 +24,18 @@ A room starts with **Canal market**, which has a bigger footprint, two crossings
 
 The host can choose the **Cargo** profile in the lobby. **Standard** (the default) needs three crates. **Scaled** is an experiment that needs one crate per seat, at least three and at most eight. Its extra crates wait in a second row at the Warehouse. Seal shapes repeat, so crates are told apart by number. The HUD, role card and results show the actual count. Changing the profile resets human ready states, and it stays fixed through the shift and rematch.
 
+The host can choose the **Jobs** in the lobby. With **Standard** (the default), crates load at a pier straight away. **Pier prep** is an experiment in one optional dependency:
+
+- Loading at an unprepared pier takes 3 seconds at the pier.
+- Any player with empty hands, in either role, can spend 3 seconds preparing an open pier. That pier then loads instantly for 40 seconds.
+- Leaving the pier, losing the crate, or the pier closing stops a timed job.
+- An audit or meeting cancels running jobs.
+- A paused meeting (M2) also pauses the preparation time.
+- No action requires a second player.
+- Bots with nothing to carry prepare the nearest open pier. When carrying, they pick the pier with the lower expected walk-plus-load time.
+
+The HUD shows prepared piers with a countdown, and the round story records each preparation.
+
 The host can choose the **Investigation** in the lobby. **Pier audit** (M0, the default) is the 25-second vote above. **Harbor Meeting** is an experiment. Once evidence is shared, any seat can call one meeting per round instead of the audit. Everyone stops for a 45-second discussion, then a 15-second East or West vote, then a 2-second result. Voting ends early once every connected seat has voted. Disconnected seats abstain. Only the number of ballots is shown until the result. Ties and no votes keep both piers open. The winning pier's log opens and the pier closes for 20 seconds when work resumes from the same positions. With **clock keeps running** (M1), the departure clock runs and the meeting must fit before departure. With **clock paused** (M2), departure, carry time and pickup holds all pause and resume once. During discussion and voting, players can send **quick claims** picked from menus. The claims are: I was at a place, I saw a player near a place, a crate looked wrong, need a witness at a place, and I suspect a player. They name only seats, static places and this shift's crates. The server sets the author and checks the shape, never the truth. Claims are labelled as unverified and kept apart from shared evidence. Each seat gets a burst of 3, then one every 1.25 seconds, up to 20 per meeting. The meeting shows the last 50 claims and clears them when work resumes. Any player can mute another seat's claims on their own device. Free text is not available. Bots do not send claims. Changing the setting resets human ready states, and it stays fixed through the shift and rematch.
 
 The host can set bot difficulty to Easy, Normal or Hard in the lobby. Difficulty changes how long bots wait before actions and votes. It applies equally to both roles. Changing it resets human ready states and the selected level stays fixed through the shift and rematch.

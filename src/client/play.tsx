@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, ClosedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -19,17 +19,26 @@ type Choice = ContextChoice & { action: Interaction }
 
 function nearbyAction(view: RoomView, position: Point): Choice | null {
   const { weighhouse, stamps, piers } = getLayout(view.layout)
-  if (view.phase !== "shift") return null
+  if (view.phase !== "shift" || view.me.job) return null
   if (view.me.carry === null) {
-    return view.crates.some((crate) => crate.carrier === null && !crate.loaded && within(position, crate.position))
-      ? { action: "take", verb: "Pick up", icon: "hand" } : null
+    if (view.crates.some((crate) => crate.carrier === null && !crate.loaded && within(position, crate.position))) {
+      return { action: "take", verb: "Pick up", icon: "hand" }
+    }
+    // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
+    const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
+    return view.jobs === "prep" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0
+      ? { action: "prep", verb: "Prepare pier", icon: "lantern" } : null
   }
   if (within(position, weighhouse)) return { action: "weigh", verb: "Inspect seal", icon: "scale" }
   if (view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
     PIERS_LIST.some((pier) => within(position, stamps[pier]))) {
     return { action: "stamp", verb: "Swap seal", icon: "stamp" }
   }
-  if (PIERS_LIST.some((pier) => within(position, piers[pier]))) return { action: "load", verb: "Load crate", icon: "boat" }
+  const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
+  if (pier) {
+    const slow = view.jobs === "prep" && view.preparedMs[pier] === 0
+    return { action: "load", verb: slow ? "Load crate (3 s)" : "Load crate", icon: "boat" }
+  }
   return null
 }
 
@@ -37,8 +46,14 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (view.phase === "intro") return "Read your role. Everyone starts moving together"
   if (view.phase === "audit") return "Vote for the pier to check"
   if (view.phase === "meeting") return "Harbor Meeting. Work resumes from the same spot when it ends"
-  const { carry, verified, role, sabotageLeft, found } = view.me
-  if (carry === null) return "Pick up a crate at the Warehouse"
+  const { carry, verified, role, sabotageLeft, found, job } = view.me
+  if (job) {
+    return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier) + ". Stay close until it finishes"
+  }
+  if (carry === null) {
+    return view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
+      ? "No free crate. Help by preparing a pier" : "Pick up a crate at the Warehouse"
+  }
   const stamp = role === "smuggler" && sabotageLeft > 0 ? ", or swap its seal at a stamp table by a pier" : ""
   if (found?.crate === carry && !sharedFinding) {
     return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
@@ -137,6 +152,9 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
             </>}
             banner={<>
               {view.phase === "intro" && <StartingBanner ms={view.introMs} receivedAt={receivedAt} />}
+              {view.jobs === "prep" && PIERS_LIST.filter((pier) => view.preparedMs[pier] > 0).map((pier) => (
+                <PreparedPierBanner key={pier} pier={pier} ms={view.preparedMs[pier]} receivedAt={receivedAt} />
+              ))}
               {view.closedPier && (
                 <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
               )}

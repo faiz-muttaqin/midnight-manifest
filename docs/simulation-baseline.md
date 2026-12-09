@@ -31,6 +31,7 @@ npx tsx experiments/bot-matrix.mts baseline > /tmp/matrix-baseline.json      # 3
 npx tsx experiments/bot-matrix.mts difficulty > /tmp/matrix-difficulty.json  # 180 rounds
 npx tsx experiments/bot-matrix.mts cargo > /tmp/matrix-cargo.json            # 648 rounds, both cargo profiles (B1)
 npx tsx experiments/bot-matrix.mts meeting > /tmp/matrix-meeting.json        # 972 rounds, M0 / M1 / M2 (C0a)
+npx tsx experiments/bot-matrix.mts jobs > /tmp/matrix-jobs.json              # 1,296 rounds, Standard vs Pier prep jobs (B2)
 ```
 
 Each output file records the suite, the commit, the Node version and every round with its story. All three suites together run in well under a minute.
@@ -105,6 +106,21 @@ The `meeting` suite repeats the baseline axes (4, 6 and 8 seats, both layouts, N
 | M2 meeting, clock paused | 48.4 s | 51.0 s | 90 / 90 |
 
 Wall time is the same for M1 and M2, because these rounds end long before departure. Bots do not discuss, so this measures cost and correctness only, not the value of discussion. That needs C0b claims and human groups.
+
+## B2: pier prep
+
+The `jobs` suite runs 4, 6 and 8 seats on both layouts at Normal, with 3 seeds, every Smuggler seat and every proxy. It covers Standard and Pier prep jobs under both cargo profiles: 1,296 rounds, all Crew wins, no refused actions. Crew proxy with a bot Smuggler:
+
+| Cargo | Seats | Median duration, Standard → Pier prep | Seats that loaded or prepared, Standard → Pier prep | Preparations followed by a load there within 40 s |
+| --- | --- | --- | --- | --- |
+| Standard | 4 | 19.0 → 21.0 s | 2.2 → 3.2 of 4 | 78% |
+| Standard | 6 | 14.4 → 17.4 s | 2.6 → 5.2 of 6 | 54% |
+| Standard | 8 | 12.7 → 14.8 s | 2.8 → 7.3 of 8 | 46% |
+| Scaled | 4 | 22.1 → 26.2 s | 2.7 → 3.3 of 4 | 74% |
+| Scaled | 6 | 20.1 → 23.9 s | 4.7 → 5.3 of 6 | 90% |
+| Scaled | 8 | 20.8 → 24.4 s | 6.7 → 7.3 of 8 | 87% |
+
+Pier prep spreads work across almost every seat. With three crates at 8 seats, though, more than half of the preparations go unused. Idle bots keep preparing piers, which the plan warns is busywork. With Scaled cargo most preparations pay off. The hoarding Smuggler proxy still loses every round (median 34.8 s). Pacing and role balance do not change. Compare Pier prep with Scaled cargo in human sessions before deciding anything. If people find it a chore, revert it.
 
 ## What this supports
 
