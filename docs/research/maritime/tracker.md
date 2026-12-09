@@ -5,8 +5,8 @@ Baseline 2026-12-09, PR #28 main. Separate from [implementation tracker](../../t
 | ID | Lead / scope | State | Depends on | Output / gate |
 | --- | --- | --- | --- | --- |
 | R0 | Orchestrator: scope/budget, owner selection | Seeded | This handoff reviewed | Approved packet scope and priority; no runtime approval |
-| R-BENCH | Benchmark + documented development lineage | Queued | R0 | Actual timestamped walkthrough samples and developer sources, transfer/reject |
-| R-LEARN | Difficulty/flow/learning, 4% verification | Queued | R0 | Evidence and measurable alternatives |
+| R-BENCH | Benchmark + documented development lineage | Submitted; merged #30; needs verification | R0 | Actual timestamped walkthrough samples and developer sources, transfer/reject |
+| R-LEARN | Difficulty/flow/learning, 4% verification | Submitted; merged #31; needs verification | R0 | Evidence and measurable alternatives |
 | R-HIST-SEA | Nusantara, Melaka, Singapore | Queued | R0 | Dated case/timeline/visual records |
 | R-HIST-IO | Swahili, Arabia, South Asia | Queued | R0 | Regional case cards, independent evidence |
 | R-HIST-EA | East Asian ports | Queued | R0 | Regional evidence |
@@ -14,7 +14,7 @@ Baseline 2026-12-09, PR #28 main. Separate from [implementation tracker](../../t
 | R-HIST-AM | Americas/Caribbean | Queued | R0 | Regional evidence and sensitive histories |
 | R-HIST-OC | Oceania/Pacific | Queued | R0 | Regional evidence |
 | R-HIST-TECH | Cross-region steam/mechanization/container timeline | Queued | R0 | Adoption/overlap, avoid linear universal claims |
-| R-OPS-01 | CH01–02 local/fishing/coastal | Queued | R0; align date with history | Real workflow and problem cards |
+| R-OPS-01 | CH01–02 local/fishing/coastal | Submitted; merged #32; needs verification | R0; align date with history | Real workflow and problem cards |
 | R-OPS-02 | CH03–04 merchant/quay | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-03 | CH05–06 industrial/general cargo | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-04 | CH07–08 container/automation | Queued | R0 | Real workflow and problem cards |
@@ -66,4 +66,4 @@ OWNER-PLAY-001 / G0d: [owner gameplay feedback](../../review-owner-gameplay-2026
 
 ## Research integration proposal (2026-12-09)
 
-R-SYS partial report: [core-loop and task interactions](reports/R-SYS-task-interactions.md), **Reviewed with revisions (integration author); independent review pending**. Full R-SYS/R-LEVEL/R-ARCH still open. Main a91aa43; PR #30 R-BENCH, #31 R-LEARN, #32 R-OPS-01 submitted/open at review; #33 G0 and #34 E2 implementation PRs open. No claim of assigned agents or accepted full packets. Orchestrator refresh heads and review independently. DEC-010 proposed: TL-X1a reuse manifest orders, isolate staging, then verify, conditional cart; reject arbitrary delays, waves without productive work, compulsory modal minigames. DEC-011 proposed: preserve current seal/role rules in task experiments, compare sabotage and E3 separately. See TL-E01–09 and pending QA/owner gate. No change to S0–S5 or level matrix.
+R-SYS partial report: [core-loop and task interactions](reports/R-SYS-task-interactions.md), **Reviewed with revisions (integration author); independent review pending**. Full R-SYS/R-LEVEL/R-ARCH still open. Initial main a91aa43; refreshed main 5d80fae includes #30 R-BENCH, #31 R-LEARN and #32 R-OPS-01 as submitted reports, not accepted findings. #33 G0 and #34 E2 implementation PRs remain open at refresh. No claim of assigned agents or accepted full packets. Orchestrator refresh heads and review independently. DEC-010 proposed: TL-X1a reuse manifest orders, isolate staging, then verify, conditional cart; reject arbitrary delays, waves without productive work, compulsory modal minigames. DEC-011 proposed: preserve current seal/role rules in task experiments, compare sabotage and E3 separately. See TL-E01–09 and pending QA/owner gate. No change to S0–S5 or level matrix.
