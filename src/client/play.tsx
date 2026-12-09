@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, WavePill, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -21,7 +21,7 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
   const { weighhouse, stamps, piers } = getLayout(view.layout)
   if (view.phase !== "shift" || view.me.job) return null
   if (view.me.carry === null) {
-    if (view.crates.some((crate) => crate.carrier === null && !crate.loaded && within(position, crate.position))) {
+    if (view.crates.some((crate) => crate.arrived && crate.carrier === null && !crate.loaded && within(position, crate.position))) {
       return { action: "take", verb: "Pick up", icon: "hand" }
     }
     // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
@@ -51,6 +51,10 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier) + ". Stay close until it finishes"
   }
   if (carry === null) {
+    if (view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)) {
+      return "No cargo at the Warehouse yet. The next wave is on its way" +
+        (view.jobs === "prep" ? ". Help by preparing a pier" : "")
+    }
     return view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
       ? "No free crate. Help by preparing a pier" : "Pick up a crate at the Warehouse"
   }
@@ -59,6 +63,12 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
   }
   if (!verified) return "Inspect it at the Weighhouse" + stamp
+  const destination = view.crates[carry].destination
+  if (destination) {
+    return destination === view.closedPier
+      ? pierLabel(destination) + " is closed. This crate is ordered there, so wait for it to reopen" + stamp
+      : "Load it at " + pierLabel(destination) + ", where it is ordered" + stamp
+  }
   const open = view.closedPier ? PIERS_LIST.find((pier) => pier !== view.closedPier) : null
   return (open ? "Load it at " + pierLabel(open) + ", the other pier is closed" : "Load it at an open pier") + stamp
 }
@@ -135,13 +145,16 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         active={active}
         advance={(mask, ms) => ({
           players: movement.advance(mask, ms), ownSlot: view.me.slot,
-          crates: view.crates, closedPier: view.closedPier, names,
+          crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, names,
         })}
         onPosition={setPosition} interact={interact}
         overlay={<>
           <TopHud
             left={<>
               <CargoPill delivered={view.delivered} total={view.crates.length} />
+              {view.nextWave && view.phase !== "intro" && (
+                <WavePill ms={view.nextWave.inMs} count={view.nextWave.count} receivedAt={receivedAt} />
+              )}
               <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro" || view.phase === "meeting" && view.investigation === "M2"} />
             </>}
             right={<>
@@ -193,6 +206,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
 
 const trainingCrate: CrateView = {
   id: 0, position: CRATES[0].position, carrier: null, loaded: false, expectedSeal: "Square", kg: 12,
+  arrived: true, destination: null,
 }
 
 export function PracticeScreen({ exit, paused, openSettings }: {

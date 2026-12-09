@@ -1,3 +1,5 @@
+import type { Point } from "../../shared/world"
+import type { Movement } from "../../shared/protocol"
 import type { DeliberationSample } from "./types"
 
 /**
@@ -16,6 +18,8 @@ export class BotMemory {
   /** When the bot may cast its vote. */
   voteAt: number | null = null
   role: DeliberationSample["role"] = null
+  /** Each visible seat's position on the previous decision, to tell who is walking towards a crate. */
+  seen = new Map<number, Point>()
 
   /** A new round or a rematch. The role stays until the next view shows it. */
   reset() {
@@ -25,6 +29,13 @@ export class BotMemory {
     this.shareSeenAt = null
     this.voteSeenAt = null
     this.voteAt = null
+    this.seen.clear()
+  }
+
+  /** Stores this tick's positions for the next decision. Called after the goals have run. */
+  remember(positions: readonly Movement[]) {
+    this.seen.clear()
+    for (const { slot, position } of positions) this.seen.set(slot, position)
   }
 
   postpone(ms: number) {
