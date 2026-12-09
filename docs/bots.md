@@ -2,7 +2,7 @@
 
 **Current build.** The room can seat and label bots, fill a solo lobby to the minimum, and keep its fill preference for rematches. A full integration test runs one human and three bots through a Canal market shift with sabotage, a finding, an audit, delivery, and a rematch. The bots use the same projected seat view, rounded positions, collision, and action validation as humans. They route through cached flow fields on both layouts, use the two roles, share evidence when playing Crew, and vote when a player calls an audit.
 
-The host can choose Easy, Normal or Hard. These settings change reaction time for both roles, including audit votes. They share the same movement speed and game information. The remaining sections record the December 2026 research and proposed improvements. Belief modelling, a headless simulator, bot timing targets, and policy tuning still need implementation or evaluation. [Product rules](product.md) and [engineering](engineering.md) describe the running game.
+The controller is a utility-scored goal selector over small per-goal state machines (D1, `src/server/bots/`), with behaviour identical to the earlier priority list: see [Goal selector and state machines](#goal-selector-and-state-machines-d1). The host can choose Easy, Normal or Hard. These settings change reaction time for both roles, including audit votes. They share the same movement speed and game information. The remaining sections record the December 2026 research and proposed improvements. Belief modelling, a headless simulator, bot timing targets, and policy tuning still need implementation or evaluation. [Product rules](product.md) and [engineering](engineering.md) describe the running game.
 
 ## Goals and non-goals
 
@@ -135,6 +135,38 @@ Fairness rests on one rule: the bot's input is exactly what a human in that seat
 - Short pauses at stations, small path wobble (alternate between two equivalent headings), occasional "look around" stop of 0.5 to 2 seconds. Use the same distributions for both roles so pauses do not reveal the Smuggler.
 - Think at 5 to 10 Hz with a jittered offset per bot, but recompute the movement mask every tick from the flow field.
 - A per-round "persona" (pace, caution, sociability) is sampled from a seeded distribution so three bots do not move alike.
+
+### Goal selector and state machines (D1)
+
+`BotController` (`src/server/bot-controller.ts`) is a thin facade. Its `decide()` senses the observation, scores every goal, runs the winner and returns one intent. The pieces live in `src/server/bots/`:
+
+| File | Responsibility |
+| --- | --- |
+| `types.ts` | `BotObservation`, `BotIntent`, `DeliberationSample`, and the per-tick `Context` (stage `vote`, `shift` or `off`). |
+| `pacer.ts` | The seat's reaction clock: one seeded sampler and one action cooldown. The order of draws is part of the contract. |
+| `station.ts` | `StationFsm`, the travelling, considering, acting machine every spatial goal shares (arrival-based delay, hysteresis, retry after a fresh delay). |
+| `memory.ts` | Per-seat memory built only from observations: target crate, recently dropped crates, last carry, pending share and vote timers, role. D2 adds bounded belief here. |
+| `goals.ts` | The goals, their tiers and `selectGoal`. |
+
+Goals, from highest tier to lowest. A goal scores zero when it does not apply, and the highest score wins:
+
+| Tier | Goal | Applies when | State machine |
+| --- | --- | --- | --- |
+| 100 | `vote` | Pier audit, or the voting stage of a Harbor Meeting | Seen, then vote after one reaction delay |
+| 90 | `share` | Crew with a finding that is not in the shared evidence | Seen, then share after the shared cooldown |
+| 80 | `hold` | A timed pier job is running (B2) | Wait in place |
+| 70 | `dispose` | Smuggler carrying a swapped crate, or the last crate with no swaps left | Station: walk towards the Weighhouse, set the crate down within 3.2 units |
+| 65 | `sabotage` | Smuggler carrying with swaps left | Station: nearer stamp table |
+| 50 | `weigh` | Carrying a crate not yet weighed | Station: Weighhouse |
+| 40 | `load` | Carrying a weighed crate | Station: pier with the lowest expected time (walk plus the 3 s timed load at an unprepared pier) |
+| 30 | `fetch` | Empty-handed and a free crate exists | Station: keep the same crate while it stays free, else the nearest |
+| 20 | `prep` | Empty-handed, no free crate, an open pier is unprepared (B2) | Station: nearest such pier |
+| 5 | `strand` | Carrying a crate the view does not list | Wait |
+| 1 | `idle` | Empty-handed with nothing to do | Wait |
+
+In D1 every score is a constant tier, so selection equals the old priority order and behaviour is unchanged. D2 can replace a constant with a response curve (distance, time left, belief) without touching a goal's state machine, and add goals (call an audit, claim) as new entries. Rules that hold for every goal: the observation has no server-only field, both roles draw delays from the same pacer in the same order (no timing tell), and any action goes through the room's validated handlers. A goal's `release` hook clears state that only makes sense while it is active (for example the vote timer, or a pending share that a live shift cancels but a meeting pause keeps).
+
+Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).
 
 ### Crew belief model
 
@@ -295,7 +327,7 @@ Realistic scope for a small team: a time-boxed spike, after Phases 1 to 3.
   - Fairness: the observation type contains no server-only field, and a property test compares bot views with client views over a simulated round.
 - Integration (extends `market-room.test.ts`): one `@colyseus/sdk` human client joins, enables fill, sees three labelled bot seats auto-ready, starts, and the round completes. Use a test seed to fix the Smuggler role once as Crew and once as Smuggler. Assert bots pick up and load crates, an audit resolves when the human votes, and a rematch keeps bots.
 - Soak: 1,000 or more simulated rounds per CI night with random seat counts and difficulties: no exception, no stuck bot over 5 seconds, no crate lost, bounded memory. A live soak with several rooms on one process measures tick p95, as the load tests in [engineering.md](engineering.md) already plan.
-- Regression: golden replays of a few seeds for decisions, updated only on intentional behaviour change.
+- Regression: golden replays of a few seeds for decisions, updated only on intentional behaviour change. Implemented for D1: `bots.test.ts` replays a scripted crate cycle and audit vote for both roles at every difficulty and compares an FNV-1a digest of each decision with the digests recorded from the pre-refactor controller. The harness (`experiments/bot-matrix.mts parity`) records the same kind of digest per simulated round (`trace`), so any build can be compared against any other on fixed seeds.
 
 ## Phased roadmap
 
@@ -365,7 +397,7 @@ Proposed selector factors (normalized; hard eligibility first):
 
 Start with current cargo parity, then add audit initiation using normal server validation (currently bot intent supports voting but not calling). For Harbor Office use spatial goal and progress cancellation. No API exposing hidden truth. Later add claim consistency and goal variety; avoid deterministic role-specific movement or timing tells. Difficulty changes bounded memory horizon, reaction/hesitation, evidence integration, planning horizon and mistake rate; movement speed and information access stay equal. Keep reaction-only variant as comparison. No intentional bot mistakes that break validation or force a loss.
 
-Suggested module split only when complexity warrants it: server/bot/{observation,memory,utility,goals/...}. Keep existing bot-controller.ts facade, bot-navigation.ts flow fields and current authoritative handlers. Score on meaningful changes or bounded cadence, not an external request per 50ms tick. Record sampled goal transitions in offline simulator only, not secret production telemetry. Gate on deterministic replay (seed + config + controlled inputs/clock), trace parity for refactor, both role win paths reachable, no stalls or secret leakage, budgeted tick cost, active-human comfort. Defer LLM and RL to optional offline research/advisor evaluation, not production runtime.
+Module split: done for D1 as `server/bots/{types,pacer,station,memory,goals}.ts`; observation building stays in the controller's `sense()` until belief needs its own file. Keep existing bot-controller.ts facade, bot-navigation.ts flow fields and current authoritative handlers. Score on meaningful changes or bounded cadence, not an external request per 50ms tick. Record sampled goal transitions in offline simulator only, not secret production telemetry. Gate on deterministic replay (seed + config + controlled inputs/clock), trace parity for refactor, both role win paths reachable, no stalls or secret leakage, budgeted tick cost, active-human comfort. Defer LLM and RL to optional offline research/advisor evaluation, not production runtime.
 
 ## Stage-three meeting claims
 

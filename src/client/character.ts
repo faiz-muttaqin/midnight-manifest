@@ -40,6 +40,14 @@ function paint(color: string) {
 
 const TROUSERS = "#3b3340"
 const EYES = "#1b1512"
+const BUCKLE = "#ffd58b"
+
+/** Scales a #rrggbb colour. Used once per seat when the rig is built, never per frame. */
+function shade(color: string, factor: number) {
+  const channel = (offset: number) => Math.round(Math.min(255, parseInt(color.slice(offset, offset + 2), 16) * factor))
+    .toString(16).padStart(2, "0")
+  return "#" + channel(1) + channel(3) + channel(5)
+}
 
 function add(parent: Group, shape: BufferGeometry, color: string,
              position: [number, number, number], scale: [number, number, number] = [1, 1, 1]) {
@@ -69,19 +77,30 @@ export function buildCharacter(slot: number): CharacterRig {
   const look = playerLook(slot)
   const body = new Group()
 
+  // Flat wedge on the ground ahead of the feet. A shape cue that survives small sizes, where the
+  // face is a few pixels wide. Same for every seat and role; purely cosmetic, no collider or reach.
+  const wedge = add(body, geometry.cone, "#ffe7b0", [0, .045, .38], [.12, .24, .012])
+  wedge.rotation.x = Math.PI / 2
+
   const legs = [-1, 1].map((side) => {
     const hip = limb(body, side * .085, .29)
     add(hip, geometry.leg, TROUSERS, [0, -.14, 0])
-    add(hip, geometry.box, "#2a2430", [0, -.275, .035], [.12, .05, .17])
+    // Long toe, short heel: the foot points the way the character faces.
+    add(hip, geometry.box, "#2a2430", [0, -.275, .06], [.125, .05, .23])
     return hip
   }) as [Group, Group]
 
-  const torso = add(body, geometry.torso, look.body, [0, .46, 0])
-  const belt = add(body, geometry.belt, look.accent, [0, .33, 0])
+  // Wider than deep: the shoulders read from the front and the chest narrows from the side.
+  const torso = add(body, geometry.torso, look.body, [0, .46, 0], [1.14, 1, .8])
+  const belt = add(body, geometry.belt, look.accent, [0, .33, 0], [1.14, 1, .8])
   belt.rotation.x = Math.PI / 2
-  const sash = add(body, geometry.box, look.accent, [0, .48, .178], [.055, .38, .02])
+  add(body, geometry.box, BUCKLE, [0, .33, .172], [.07, .06, .03])
+  const sash = add(body, geometry.box, look.accent, [0, .48, .15], [.055, .38, .02])
   sash.rotation.z = .62
   sash.rotation.x = -.12
+  // Cloth pack on the back, same for every seat and role: it is the clearest rear cue.
+  add(body, geometry.box, look.accent, [0, .47, -.19], [.25, .27, .11])
+  add(body, geometry.box, shade(look.accent, .78), [0, .6, -.2], [.27, .07, .13])
 
   const arms = [-1, 1].map((side) => {
     const shoulder = limb(body, side * .215, .6)
@@ -91,8 +110,13 @@ export function buildCharacter(slot: number): CharacterRig {
   }) as [Group, Group]
 
   add(body, geometry.head, look.skin, [0, .8, 0])
-  add(body, geometry.eye, EYES, [-.06, .82, .152])
-  add(body, geometry.eye, EYES, [.06, .82, .152])
+  add(body, geometry.ball, look.skin, [-.168, .79, 0], [.03, .045, .036])
+  add(body, geometry.ball, look.skin, [.168, .79, 0], [.03, .045, .036])
+  add(body, geometry.ball, shade(look.skin, .9), [0, .788, .176], [.04, .036, .046])
+  add(body, geometry.eye, EYES, [-.062, .822, .148], [1.3, 1.5, 1.3])
+  add(body, geometry.eye, EYES, [.062, .822, .148], [1.3, 1.5, 1.3])
+  // Hair (or scarf) wraps the back and sides of the head, so the face shows only from the front.
+  add(body, geometry.head, look.headwear === "headscarf" ? look.hat : look.hair, [0, .81, -.028], [1.05, 1.01, 1.05])
   buildHeadwear(body, look)
 
   return { body, torso, legs, arms }

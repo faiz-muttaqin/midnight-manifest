@@ -32,6 +32,7 @@ npx tsx experiments/bot-matrix.mts difficulty > /tmp/matrix-difficulty.json  # 1
 npx tsx experiments/bot-matrix.mts cargo > /tmp/matrix-cargo.json            # 648 rounds, both cargo profiles (B1)
 npx tsx experiments/bot-matrix.mts meeting > /tmp/matrix-meeting.json        # 972 rounds, M0 / M1 / M2 (C0a)
 npx tsx experiments/bot-matrix.mts jobs > /tmp/matrix-jobs.json              # 1,296 rounds, Standard vs Pier prep jobs (B2)
+npx tsx experiments/bot-matrix.mts parity --summary                          # 5,184 rounds, every difficulty and variant (D1)
 ```
 
 Each output file records the suite, the commit, the Node version and every round with its story. All three suites together run in well under a minute.
@@ -121,6 +122,40 @@ The `jobs` suite runs 4, 6 and 8 seats on both layouts at Normal, with 3 seeds, 
 | Scaled | 8 | 20.8 → 24.4 s | 6.7 → 7.3 of 8 | 87% |
 
 Pier prep spreads work across almost every seat. With three crates at 8 seats, though, more than half of the preparations go unused. Idle bots keep preparing piers, which the plan warns is busywork. With Scaled cargo most preparations pay off. The hoarding Smuggler proxy still loses every round (median 34.8 s). Pacing and role balance do not change. Compare Pier prep with Scaled cargo in human sessions before deciding anything. If people find it a chore, revert it.
+
+## D1: bot refactor parity
+
+D1 restructured the bots into a utility-scored goal selector over small per-goal state machines ([goal selector](bots.md#goal-selector-and-state-machines-d1)) with no intended behaviour change. The check is the A3 harness on fixed seeds, run on the commit before the refactor (`c1557f76beb2`, Node 22.22.2) and after it. The harness gained trace output for this: every round records `trace` (an FNV-1a digest of every bot intent in order, with its timestamp), `waits` (each decision's wait since arrival or trigger), `stuckSeconds` and the refused-action count, and `--summary` prints the table below.
+
+```sh
+npx tsx experiments/bot-matrix.mts parity --summary   # aggregate table, with a digest over all rounds
+npx tsx experiments/bot-matrix.mts parity > /tmp/parity.json   # every round, including traces and stories
+npx tsx experiments/solo-bot-evaluation.mts > /tmp/solo.json   # the 60 idle-human rounds, with traces
+```
+
+The `parity` suite is 5,184 rounds: 4, 6 and 8 seats, both layouts, Easy, Normal and Hard, both cargo profiles, M0 pier audit and M2 meeting, Standard and Pier prep jobs, every Smuggler seat and proxy policy, 2 seeds. It exercises every goal: take, weigh, stamp, drop, load, prep, share and vote.
+
+**Pass thresholds** (set before the run, for any later change that claims parity). Exact equality is the goal, so a trace digest that differs on any round is investigated. A change that is meant to alter behaviour must instead stay within: role win counts equal; median round duration within 0.5 s; station wait p50 within 100 ms and p95 within 150 ms; mean seats that loaded and mean swaps within 0.05; stuck seconds within 10%; refused actions zero.
+
+**Result.** Before and after are identical: the digest over all rounds is `b8c6de4f` on both builds, and a field-by-field comparison of the 5,184 rounds (winner, durations, swaps, findings, shares, loads, preparations, round story, every wait sample, every intent digest, stuck seconds, refused actions) found no difference. The 60-round solo evaluation (690 deliberation samples) is also identical. Every difference against the thresholds is therefore zero.
+
+| Difficulty | Rounds | Crew wins | Median round | Seats that loaded (mean) | Swaps (mean) | Shares (mean) | Preparations (mean) | Carry timeouts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Easy | 1,728 | 1,728 | 25.95 s | 3.86 | 0.74 | 0.74 | 1.59 | 51 |
+| Normal | 1,728 | 1,728 | 19.95 s | 3.94 | 0.76 | 0.76 | 1.77 | 74 |
+| Hard | 1,728 | 1,728 | 15.90 s | 3.87 | 0.78 | 0.78 | 1.68 | 157 |
+
+Arrival-to-action timings, in milliseconds, identical before and after (compare the [A2 table](solo-bot-evaluation.md#arrival-deliberation-a2), which used 60 rounds):
+
+| Difficulty | Station actions | Station wait p50 / p95 | Share wait p50 | Vote wait p50 | Stuck seconds | Refused actions |
+| --- | --- | --- | --- | --- | --- | --- |
+| Easy | 33,126 | 2,000 / 2,600 | 1,800 | 2,000 | 318 | 0 |
+| Normal | 33,548 | 1,000 / 1,300 | 1,000 | 1,000 | 1,169 | 0 |
+| Hard | 33,435 | 500 / 1,000 | 400 | 500 | 968 | 0 |
+
+A stuck second is a one-second window in which a bot held a movement mask and a shift was running but it moved less than 0.1 units. It is a pre-existing baseline, not a measure introduced by D1: a bot that waits for another seat to clear a station counts. D1 neither adds nor removes any. Bot CPU per decision is about 0.9 to 1.0 microseconds before and after (300,000 decisions, one bot walking), which is negligible next to the 50 ms tick.
+
+Limits: parity on simulated policies shows the refactor kept the same decisions on these seeds and configurations. It does not show the bots are good, and every simulated round is still a Crew win. The hidden-information boundary is unchanged: the controller still receives only `BotObservation`, and no new field was added to it.
 
 ## What this supports
 
