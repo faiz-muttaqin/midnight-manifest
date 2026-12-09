@@ -332,7 +332,11 @@ button.pill { min-width: 48px; min-height: 48px; pointer-events: auto; }
 }
 .objective .icon { color: var(--gold); }
 .keys-hint { color: var(--muted); }
-@media (pointer: coarse) { .kbd-hint { display: none; } }
+/* Key hints hide on touch-first devices until a keyboard is used (data-keyboard set in settings.ts). */
+@media (pointer: coarse) { :root:not([data-keyboard]) .kbd-hint { display: none; } }
+/* Android: no grey tap flash, no long-press callout or selection on the play surface. */
+.shift, .shift button { -webkit-tap-highlight-color: transparent; }
+.shift-world, .shift-tray { -webkit-touch-callout: none; }
 .held-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
 .held-chip {
   flex: 1 1 180px;
