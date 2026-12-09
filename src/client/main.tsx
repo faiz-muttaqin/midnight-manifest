@@ -17,6 +17,7 @@ import { autoEnterPlayMode, exitPlayMode } from "./fullscreen"
 import { PlayerAvatar } from "./ui/avatar"
 import { seatColor } from "./ui/player-color"
 import { RoundStory } from "./ui/round-story"
+import { SurveyCard, TelemetryNotice } from "./ui/survey"
 import { type Notice } from "./ui/types"
 import "./styles.css"
 
@@ -318,6 +319,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && view.sabotage === "jam" && <p>Sabotage · Swaps and station jam: anyone can repair a jammed station in 3 s</p>}
         {!isHost && view.investigation !== "M0" &&
           <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
+        {view.telemetry && <TelemetryNotice />}
         {isHost ? (
           <button type="button" className="primary" disabled={!othersReady || reconnecting} onClick={start}>
             <Icon name="boat" />Start shift
@@ -338,7 +340,7 @@ function Lobby({ view, notice, reconnecting, send }: {
 
 function Results({ view, send, leave, reconnecting }: {
   view: RoomView
-  send: (action: string) => void
+  send: (action: string, payload?: unknown) => void
   leave: () => void
   reconnecting: boolean
 }) {
@@ -363,6 +365,7 @@ function Results({ view, send, leave, reconnecting }: {
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
       </dl>
       <RoundStory story={view.result.story} players={view.players} smugglerSlot={smugglerSeat?.slot ?? null} />
+      {view.telemetry && <><TelemetryNotice /><SurveyCard send={send} /></>}
       {view.me.slot === view.host ? <button className="primary" type="button"
         disabled={reconnecting} onClick={() => send("again")}>Play again</button> :
         <p>{reconnecting ? "Reconnecting…" : "Waiting for the host to start a rematch."}</p>}

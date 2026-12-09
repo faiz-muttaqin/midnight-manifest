@@ -2,7 +2,7 @@ import {
   MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type FlowId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 16
+export const VERSION = 17
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -97,6 +97,8 @@ export type RoomView = {
   orders: OrdersId
   /** Fixed for the shift: the ship leaves when the last crate is loaded, or the shift runs to departure with a quota (experiment G0 1g). */
   flow: FlowId
+  /** True when the server records anonymous gameplay events (A3). The client shows the notice and the survey only then. */
+  telemetry: boolean
   /** Port shift only: verified orders needed by departure, and how many quick-checked orders are aboard (public, from the check log). */
   quota: number | null
   quickAboard: number
