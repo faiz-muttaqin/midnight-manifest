@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with the B2 pull request. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #23 (B2). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -23,7 +23,7 @@ Status values:
 | B1 | Seat-scaled cargo ("Scaled" profile) | Done (experiment) | #18 | Participation up (8 seats: 2.9 → 6.7 seats load). Pacing unchanged, Crew wins every simulated round. |
 | C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
 | C0b | Quick claims in meetings: was at, saw, crate looked wrong, need witness, suspect. Server-set author, reference validation, burst 3 then 1 per 1.25 s, 20 per seat, history of 50, dedupe by message ID, local mute, telemetry counts kinds only. | Done (experiment) | #22 | Simulated-clock tests cover validation, spoofed fields, rate limit, dedupe, stage gating and caps. Checked visually on desktop and phone. Bots do not claim yet (D2). |
-| B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | B2 PR | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
+| B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | #23 | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
 
 ## Queue
 
