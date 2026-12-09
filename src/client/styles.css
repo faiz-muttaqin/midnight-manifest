@@ -736,3 +736,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .claim-composer button { flex: 0 0 auto; min-height: 44px; }
 /* B2 pier prep: a prepared pier loads instantly. Text and icon carry the meaning, not colour. */
 .banner.prepared { border-style: solid; border-color: #7fc9a2; background: #173f35f2; color: #e9fff2; }
+
+/* G0: manifest order tag on the held crate, and the cargo wave countdown. */
+.dest-tag { display: block; margin-top: 2px; font-weight: 700; color: #fff3d8; }
+.pill.wave-pill[data-soon="true"] { border-color: var(--gold); animation: wave-pulse 1.2s ease-in-out infinite; }
+@keyframes wave-pulse { 50% { background: #3a3318f2; } }

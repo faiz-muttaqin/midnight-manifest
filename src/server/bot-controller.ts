@@ -24,12 +24,16 @@ export class BotController {
   /** Optional measurement hook for the simulator. Unset in production. */
   onDeliberation?: (sample: DeliberationSample) => void
 
-  constructor(seed: number, difficulty: BotDifficulty = "normal") {
+  /**
+   * `etiquette` (default on) lets a bot leave a free crate to a human seat that is nearer and walking
+   * towards it. The simulator turns it off to measure the rule on its own.
+   */
+  constructor(seed: number, difficulty: BotDifficulty = "normal", etiquette = true) {
     this.pacer = new Pacer(seed, difficulty)
     const sample = (kind: DeliberationSample["kind"], since: number, now: number) =>
       this.onDeliberation?.({ kind, role: this.memory.role, difficulty: this.pacer.difficulty, waitedMs: now - since })
     this.station = new StationFsm(this.pacer, sample)
-    this.seat = { memory: this.memory, pacer: this.pacer, station: this.station, sample }
+    this.seat = { memory: this.memory, pacer: this.pacer, station: this.station, sample, etiquette }
   }
 
   reset(now: number, difficulty: BotDifficulty = "normal") {
@@ -62,7 +66,7 @@ export class BotController {
       memory.avoidCrates.set(memory.lastCarry, now + 12_000)
     }
     memory.lastCarry = view.me.carry
-    return { stage: "shift", view, now, position, layout: getLayout(view.layout) }
+    return { stage: "shift", view, now, position, layout: getLayout(view.layout), positions, previous: memory.seen }
   }
 
   decide(observation: BotObservation): BotIntent {
@@ -70,6 +74,8 @@ export class BotController {
     const goal = selectGoal(GOALS, context, this.seat)
     for (const other of GOALS) if (other !== goal) other.release?.(context, this.seat)
     this.lastGoal = goal?.id ?? null
-    return goal?.run(context, this.seat) ?? WAIT
+    const intent = goal?.run(context, this.seat) ?? WAIT
+    if (context.stage === "shift") this.memory.remember(context.positions)
+    return intent
   }
 }
