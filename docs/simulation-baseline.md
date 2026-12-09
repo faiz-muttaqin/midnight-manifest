@@ -171,6 +171,10 @@ The `g0` suite (3,456 rounds) measures cargo waves (O1), manifest orders (O2) an
 
 Waves set the round length (the last wave lands at 2:40) but seat time stays 93 to 95% idle. Etiquette gives the human work. Orders add little time. The Crew still won every round. The `parity` suite still gives digest `b8c6de4f` with etiquette off, so the default bot behaviour is unchanged.
 
+## Step 1g: the Port shift profile
+
+The `port-control` and `port-arms` suites run rounds to the six-minute departure and add orders-stream, quota and Smuggler-opportunity metrics. The default still ends in 17 to 29 s with a 0% Smuggler win share. The Port shift preset runs the full six minutes with 1.1 open orders per seat, 1.1 s per seat with no job, and a simulated Smuggler win share of 47% (human Crew, cooperative proxy), tuned by the quota margin and not evidence about people. Method, contract, component evidence and limits are in the [G0 pacing report](g0-pacing-report.md#step-1g-the-port-shift-profile-experiment-owner-decision-required).
+
 ## What this supports
 
 - Under the current rules no tested Smuggler policy comes close to winning. Rounds last seconds, not minutes, at every seat count. This supports moving to **B1 (seat-scaled cargo count)** as the next comparison, run against this baseline with the same suites.

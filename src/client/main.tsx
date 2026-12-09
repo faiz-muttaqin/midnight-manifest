@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SABOTAGES, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type SabotageId, type ScaleId, type HarbourId,
+  ARRIVALS, CARGO_PROFILES, FLOWS, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SABOTAGES, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type SabotageId, type ScaleId, type HarbourId, type FlowId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId | FlowId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -154,6 +154,19 @@ function Lobby({ view, notice, reconnecting, send }: {
         </ul>
         {isHost && (
           <div className="lobby-options">
+            <label htmlFor="shift-flow">Shift</label>
+            <select id="shift-flow" value={view.flow} disabled={reconnecting} aria-describedby="flow-description"
+              onChange={(event) => {
+                const variant = FLOWS.find((id) => id === event.currentTarget.value)
+                if (variant) send("flow", variant)
+              }}>
+              <option value="classic">Standard · the ship leaves when the last crate is loaded</option>
+              <option value="port">Port shift (experiment)</option>
+            </select>
+            <p id="flow-description" className="field-hint">
+              {view.flow === "classic" ? "Choosing Port shift sets the options below to its preset. You can still change any of them."
+                : "The shift runs to departure. Orders keep arriving, the Crew needs a quota of verified orders, and smuggled crates count against it. Sets manifest orders, the shared scale with quick or full checks and a Harbor Meeting with the clock paused."}
+            </p>
             <label htmlFor="market-layout">Map layout</label>
             <select id="market-layout" value={view.layout} disabled={reconnecting}
               onChange={(event) => {
@@ -172,7 +185,8 @@ function Lobby({ view, notice, reconnecting, send }: {
               <option value="scaled">Scaled · one crate per seat (experiment)</option>
             </select>
             <p id="cargo-description" className="field-hint">
-              This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.
+              {view.flow === "port" ? "Not used in a Port shift: orders keep arriving and the quota replaces the crate count."
+                : <>This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.</>}
             </p>
             <label htmlFor="jobs">Jobs</label>
             <select id="jobs" value={view.jobs} disabled={reconnecting} aria-describedby="jobs-description"
@@ -333,7 +347,7 @@ function Results({ view, send, leave, reconnecting }: {
       <div className="result-mark" aria-hidden="true"><Icon name={winner === "crew" ? "boat" : "smuggler"} size={44} /></div>
       <p className="eyebrow">Shift complete</p>
       <h1 className="section-title">{winner === "crew" ? "Crew wins" : "Smuggler wins"}</h1>
-      <strong>{view.delivered} of {view.crates.length} crates delivered</strong>
+      <strong>{view.quota ? view.delivered + " orders served, " + view.quota + " needed" : view.delivered + " of " + view.crates.length + " crates delivered"}</strong>
       <p>{reason}</p>
       <dl>
         <div><dt>Smuggler</dt><dd className="result-smuggler">

@@ -1,6 +1,6 @@
 import type { BotDifficulty } from "../shared/protocol"
 import { getLayout } from "../shared/world"
-import { GOALS, selectGoal, type Seat } from "./bots/goals"
+import { GOALS, PORT_STRIKE, selectGoal, type Seat } from "./bots/goals"
 import { BotMemory } from "./bots/memory"
 import { Pacer } from "./bots/pacer"
 import { StationFsm } from "./bots/station"
@@ -32,7 +32,7 @@ export class BotController {
    * `share` (default on) bounds how much of the team's work a bot takes while a human is working
    * (see bots/share.ts). The simulator turns it off to measure it on its own.
    */
-  constructor(seed: number, difficulty: BotDifficulty = "normal", etiquette = true, share = true) {
+  constructor(private readonly seed: number, difficulty: BotDifficulty = "normal", etiquette = true, share = true) {
     this.pacer = new Pacer(seed, difficulty)
     const sample = (kind: DeliberationSample["kind"], since: number, now: number) =>
       this.onDeliberation?.({ kind, role: this.memory.role, difficulty: this.pacer.difficulty, waitedMs: now - since })
@@ -42,6 +42,9 @@ export class BotController {
 
   reset(now: number, difficulty: BotDifficulty = "normal") {
     this.pacer.reset(now, difficulty)
+    // A separate hash of the seed, so drawing the strike time never changes the reaction-time sequence.
+    const hashed = Math.imul(this.seed ^ 0x9e3779b9, 2246822519) >>> 0
+    this.memory.strikeRemainingMs = PORT_STRIKE.minMs + (hashed % (PORT_STRIKE.maxMs - PORT_STRIKE.minMs + 1))
     this.station.reset()
     this.memory.reset()
     this.lastGoal = null

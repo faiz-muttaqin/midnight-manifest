@@ -215,7 +215,7 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", harbour: "none", tide: null, scale: "single", scaleState: { busyMs: 0, by: null, queue: 0 }, scaleLog: [], nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", flow: "classic", quota: null, quickAboard: 0, harbour: "none", tide: null, scale: "single", scaleState: { busyMs: 0, by: null, queue: 0 }, scaleLog: [], nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
     sabotage: "seals", jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 },
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null, check: "none" })),
@@ -692,4 +692,55 @@ test("the Smuggler bot checks and loads a swapped crate at the quick-check scale
     positions: [{ slot: 1, position: quantizedPosition(layout.weighhouse) }], now: 100,
   })
   assert.equal(other.lastGoal, "dispose", "the default Weighhouse keeps the old behaviour")
+})
+
+// G0 step 1g: the Port shift. A Crew bot calls the one audit as a late sweep; the Smuggler bot lies low until its strike time.
+function portView(role: "crew" | "smuggler", edit: (view: RoomView) => void = () => {}) {
+  return seatedView(role, (view) => {
+    view.flow = "port"
+    view.quota = 60
+    view.quickAboard = 1
+    view.clockMs = 80_000
+    edit(view)
+  })
+}
+
+function portGoal(view: RoomView, seed = 1) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(seed)
+  bot.reset(0, "hard")
+  bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(layout.spawns[1]) }], now: 100 })
+  return bot.lastGoal
+}
+
+test("a Crew bot calls the one audit for a late sweep, but only with a quick-checked order aboard, in the last 90 s, and never as the Smuggler", () => {
+  assert.equal(portGoal(portView("crew")), "audit")
+  assert.notEqual(portGoal(portView("smuggler")), "audit", "the Smuggler bot never calls it")
+  assert.notEqual(portGoal(portView("crew", (v) => { v.quickAboard = 0 })), "audit", "nothing quick-checked aboard")
+  assert.notEqual(portGoal(portView("crew", (v) => { v.clockMs = 120_000 })), "audit", "too early")
+  assert.notEqual(portGoal(portView("crew", (v) => { v.clockMs = 20_000 })), "audit", "too late for a meeting")
+  assert.notEqual(portGoal(portView("crew", (v) => { v.auditUsed = true })), "audit", "already used")
+  assert.notEqual(portGoal(portView("crew", (v) => { v.flow = "classic" })), "audit", "only in the port flow")
+})
+
+test("the Smuggler bot works like Crew until its strike time, then swaps seals; the strike time is fixed per seed", () => {
+  const holding = (clockMs: number, seed: number) => portGoal(portView("smuggler", (v) => {
+    v.quickAboard = 0
+    v.scale = "checks"
+    v.clockMs = clockMs
+    v.me.carry = 0; v.me.carrySeal = v.crates[0].expectedSeal; v.me.sabotageLeft = 2
+    v.crates[0].carrier = 1
+  }), seed)
+  const seed = 7
+  assert.notEqual(holding(350_000, seed), "sabotage", "early in the shift it does not swap")
+  assert.equal(holding(30_000, seed), "sabotage", "late enough that every strike time has passed")
+  const times = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((candidate) => {
+    for (let clock = 150_000; clock >= 30_000; clock -= 1_000) if (holding(clock, candidate) === "sabotage") return clock
+    return null
+  })
+  assert.ok(new Set(times).size > 3, "different seeds strike at different times")
+  assert.deepEqual(times, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((candidate) => {
+    for (let clock = 150_000; clock >= 30_000; clock -= 1_000) if (holding(clock, candidate) === "sabotage") return clock
+    return null
+  }), "the same seed gives the same time")
 })

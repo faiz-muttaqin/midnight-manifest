@@ -8,8 +8,8 @@ import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, HARBOURS, ORDERS, SCALES, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
-  placesFor, waveOf, type ArrivalId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
+  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, PORT_RECYCLE_MS, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  placesFor, waveOf, type ArrivalId, type FlowId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
   JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
   pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
@@ -68,6 +68,8 @@ type Cargo = {
   /** `checks` (B2): the last check this crate passed, and whether it went aboard with a swapped seal. */
   check: "none" | "quick" | "full"
   smuggled: boolean
+  /** Port shift: when this order went aboard, so its slot can take the next order. */
+  loadedAt: number
 }
 
 const codeCharacters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -120,7 +122,7 @@ function prepareCargo(layout: MarketLayout, count = 3, arrival: ArrivalId = "sta
     const wave = arrival === "waves" ? waveOf(id, count) : 0
     return {
       id, position, expectedSeal: seal, seal, kg, loaded: false, carrier: null,
-      alteredAt: null, checked: false, wave, arrived: wave === 0, arriveAt: 0, destination: destinations[id] ?? null, check: "none", smuggled: false,
+      alteredAt: null, checked: false, wave, arrived: wave === 0, arriveAt: 0, destination: destinations[id] ?? null, check: "none", smuggled: false, loadedAt: 0,
     }
   })
 }
@@ -162,6 +164,16 @@ export class MarketRoom extends Room {
   private stationLog: { station: StationId; from: number; to: number | null }[] = []
   private arrival: ArrivalId = "start"
   private orders: OrdersId = "any"
+  private flow: FlowId = "classic"
+  /**
+   * Port shift state. `aboard` is the server's record of every order aboard (truth: which were smuggled).
+   * `quickAboard` is public, taken from the check log. `returns` are recalled crates waiting for a slot.
+   */
+  private port: {
+    served: number; smuggledAboard: number; quickAboard: number; nextArrivalAt: number
+    aboard: { crate: number; smuggled: boolean; swappedAt: Pier | null; seal: Seal }[]
+    returns: { pier: Pier; seal: Seal }[]
+  } | null = null
   private scale: ScaleId = "single"
   private harbour: HarbourId = "none"
   /**
@@ -249,6 +261,7 @@ export class MarketRoom extends Room {
     this.onMessage("orders", (client, id: unknown) => this.configureOrders(client, id))
     this.onMessage("harbour", (client, id: unknown) => this.configureHarbour(client, id))
     this.onMessage("scale", (client, id: unknown) => this.configureScale(client, id))
+    this.onMessage("flow", (client, id: unknown) => this.configureFlow(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -399,6 +412,25 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  /**
+   * The Port shift preset. Choosing it sets every component option to the profile's values, and choosing Standard
+   * puts every option back to its default. Each option can still be changed afterwards, so any one can be compared alone.
+   */
+  private configureFlow(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !FLOWS.some((variant) => variant === id) || id === this.flow) return
+    this.flow = id as FlowId
+    if (this.flow === "port") {
+      this.arrival = "start"; this.orders = "manifest"; this.scale = "checks"; this.sabotage = "seals"; this.harbour = "none"
+      this.jobs = "standard"; this.investigation = "M2"
+    } else {
+      this.arrival = "start"; this.orders = "any"; this.scale = "single"; this.sabotage = "seals"; this.harbour = "none"
+      this.investigation = "M0"
+    }
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureHarbour(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !HARBOURS.some((variant) => variant === id) || id === this.harbour) return
@@ -517,6 +549,9 @@ export class MarketRoom extends Room {
       jobs: this.jobs,
       arrival: this.arrival,
       orders: this.orders,
+      flow: this.flow,
+      quota: this.flow === "port" ? portQuota(this.players.size, this.layout.id) : null,
+      quickAboard: this.flow === "port" ? this.port?.quickAboard ?? 0 : 0,
       harbour: this.harbour,
       tide: this.tideView(now),
       scale: this.scale,
@@ -539,7 +574,7 @@ export class MarketRoom extends Room {
           this.meeting?.eligible.has(player.slot) && player.vote !== null).length,
         claims: this.meeting.claims,
       },
-      delivered: this.cargo.filter((crate) => crate.loaded).length,
+      delivered: this.flow === "port" ? this.port?.served ?? 0 : this.cargo.filter((crate) => crate.loaded).length,
       evidence: this.evidence,
       players: [...this.players.values()].map(({ slot, name, ready, online, bot }) =>
         ({ slot, name, ready, online, bot: bot !== null })),
@@ -578,6 +613,7 @@ export class MarketRoom extends Room {
 
   /** The next wave still to reach the Warehouse, with the time left on the departure clock's frame of reference. */
   private nextWave(now: number): RoomView["nextWave"] {
+    if (this.flow === "port") return null
     if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return null
     const waiting = this.cargo.filter((crate) => !crate.arrived)
     if (!waiting.length) return null
@@ -627,9 +663,12 @@ export class MarketRoom extends Room {
     }
     this.lock()
     const smuggler = roster[this.chooseSmuggler(roster.length)]
-    const crateCount = cargoCount(this.cargoProfile, roster.length)
-    this.cargo = prepareCargo(this.layout, crateCount, this.arrival,
+    const portShift = this.flow === "port"
+    const crateCount = portShift ? portSlots(roster.length) : cargoCount(this.cargoProfile, roster.length)
+    this.cargo = prepareCargo(this.layout, crateCount, portShift ? "start" : this.arrival,
       this.orders === "manifest" ? this.chooseDestinations(crateCount) : [])
+    this.port = portShift ? { served: 0, smuggledAboard: 0, quickAboard: 0, nextArrivalAt: 0, aboard: [], returns: [] } : null
+    if (portShift) for (const crate of this.cargo.slice(portStartOpen(roster.length))) crate.arrived = false
     this.result = null
     this.evidence = []
     this.story = []
@@ -677,7 +716,13 @@ export class MarketRoom extends Room {
     this.roundEnd = now + ROUND_MS
     this.roundId = randomUUID()
     this.roundStartedAt = now
-    for (const crate of this.cargo) crate.arriveAt = now + WAVE_AT_MS[crate.wave]
+    if (this.port) {
+      // Orders not at the Warehouse yet arrive one gap apart, and the next order after them one gap later.
+      const gap = portGapMs(roster.length)
+      let late = 0
+      for (const crate of this.cargo) if (!crate.arrived) crate.arriveAt = now + ++late * gap
+      this.port.nextArrivalAt = now + (late + 1) * gap
+    } else for (const crate of this.cargo) crate.arriveAt = now + WAVE_AT_MS[crate.wave]
     if (this.harbour === "tide") {
       const { pier, startMs } = this.chooseTide()
       this.tide = { pier, stage: "pending", warnAt: now + startMs - TIDE_WARN_MS, startAt: now + startMs, until: 0, lastAt: 0 }
@@ -691,7 +736,7 @@ export class MarketRoom extends Room {
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
       cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs, sabotage: this.sabotage,
-      arrival: this.arrival, orders: this.orders, harbour: this.harbour,
+      arrival: this.arrival, orders: this.orders, harbour: this.harbour, flow: this.flow,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -706,7 +751,8 @@ export class MarketRoom extends Room {
     if (this.phase === "meeting") this.advanceMeeting(now)
     // A paused meeting (M2) stops the departure clock; it is moved on when the shift resumes.
     if (now >= this.roundEnd && !(this.phase === "meeting" && this.investigation === "M2")) {
-      this.finishRound("smuggler")
+      if (this.port) this.departPort()
+      else this.finishRound("smuggler")
       return
     }
     if (this.closure && now >= this.closure.until) {
@@ -717,6 +763,7 @@ export class MarketRoom extends Room {
     if (this.phase === "audit" && now >= this.auditEnd) this.resolveAudit()
     if (this.phase === "shift") this.expireJams(now)
     this.advanceWaves(now)
+    this.advancePort(now)
 
     for (const player of this.players.values()) {
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
@@ -802,11 +849,13 @@ export class MarketRoom extends Room {
 
   /** Brings in every wave that is due. Everyone is told, so the arrival is a shared, visible event. */
   private advanceWaves(now: number) {
-    if (this.arrival !== "waves" || (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting")) return
+    if ((this.arrival !== "waves" && !this.port) || (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting")) return
     if (this.meeting && this.investigation === "M2") return
     const due = this.cargo.filter((crate) => !crate.arrived && now >= crate.arriveAt)
     if (!due.length) return
     for (const crate of due) crate.arrived = true
+    // A Port shift stream is constant, so arrivals are silent: the orders on the dock are the cue.
+    if (this.port) return this.publish()
     const text = due.length === 1 ? "Cargo arrived: 1 crate at the Warehouse." : "Cargo arrived: " + due.length + " crates at the Warehouse."
     for (const client of this.clients) this.notice(client, text)
     this.publish()
@@ -821,6 +870,7 @@ export class MarketRoom extends Room {
       case "interact": this.interact(player, intent.action.interaction, ignoreNotice); break
       case "share": this.shareEvidence(player); break
       case "vote": this.vote(player, intent.action.pier); break
+      case "audit": this.startAudit(ignoreNotice); break
     }
   }
 
@@ -1025,6 +1075,15 @@ export class MarketRoom extends Room {
     player.deliveries++
     this.track("crate_load", { crate: crate.id, pier }, player)
     this.tell("loaded", player, crate.id, pier)
+    if (this.port) {
+      crate.loadedAt = this.now()
+      this.port.served++
+      this.port.aboard.push({ crate: crate.id, smuggled: crate.smuggled, swappedAt: crate.alteredAt, seal: crate.seal })
+      if (crate.smuggled) this.port.smuggledAboard++
+      if (crate.check === "quick") this.port.quickAboard++
+      reply("Order loaded.")
+      return this.publish()
+    }
     if (this.cargo.every((item) => item.loaded)) return this.finishRound(this.cargo.some((item) => item.smuggled) ? "smuggler" : "crew")
     reply("Crate loaded.")
     this.publish()
@@ -1355,6 +1414,7 @@ export class MarketRoom extends Room {
       const ballots = [...this.players.values()].filter((player) => meeting.eligible.has(player.slot)).map((player) => player.vote)
       const { pier, outcome, logHit, report } = this.tally(ballots)
       if (pier && logHit) this.recallSmuggled(pier)
+      if (this.port) this.portRecall()
       meeting.pier = pier
       this.auditReport = report
       this.track("audit_resolved", { outcome, logHit, variant: this.investigation })
@@ -1374,6 +1434,7 @@ export class MarketRoom extends Room {
     if (paused) {
       this.roundEnd += elapsed
       for (const crate of this.cargo) if (!crate.arrived) crate.arriveAt += elapsed
+      if (this.port) this.port.nextArrivalAt += elapsed
       for (const pier of PIERS_LIST) if (this.prepared[pier] > meeting.began) this.prepared[pier] += elapsed
       if (this.tide && (this.tide.stage === "pending" || this.tide.stage === "warned")) {
         this.tide.warnAt += elapsed
@@ -1444,6 +1505,7 @@ export class MarketRoom extends Room {
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
         : pierLabel(pier) + " log shows no seal changes.") + this.stationReport(pier)
     }
+    if (this.port) this.portRecall()
     this.track("audit_resolved", { outcome, logHit, variant: "M0" })
     this.tell("audit", null, null, this.closure && outcome === "closed" ? this.closure.pier : null)
     this.auditEnd = 0
@@ -1452,6 +1514,7 @@ export class MarketRoom extends Room {
   }
 
   private quickAboard() {
+    if (this.port) return this.port.quickAboard > 0
     return this.scale === "checks" && this.cargo.some((crate) => crate.loaded && crate.check === "quick")
   }
 
@@ -1474,7 +1537,77 @@ export class MarketRoom extends Room {
     }
   }
 
-  private finishRound(winner: Role) {
+  /** Port shift: the ship leaves. The Crew needs the quota of verified orders after the smuggled crates are counted against it. */
+  private departPort() {
+    const port = this.port!
+    const honest = port.served - port.smuggledAboard
+    const net = honest - PORT_SMUGGLED_PENALTY * port.smuggledAboard
+    const quota = portQuota(this.players.size, this.layout.id)
+    const winner: Role = net >= quota ? "crew" : "smuggler"
+    const smuggled = port.smuggledAboard > 0
+      ? " " + port.smuggledAboard + " smuggled " + (port.smuggledAboard === 1 ? "crate" : "crates") + " aboard counted for nothing and cost " + PORT_SMUGGLED_PENALTY * port.smuggledAboard + " more."
+      : ""
+    const reason = (winner === "crew"
+      ? "The ship left with " + net + " verified orders, " + (net === quota ? "exactly the " : "above the ") + quota + " needed."
+      : "The ship left with " + net + " verified orders, short of the " + quota + " needed.") + smuggled
+    this.finishRound(winner, reason)
+  }
+
+  /**
+   * Port shift: the audit reads the harbour log of both piers. Every smuggled crate aboard is recalled, whatever the
+   * vote decided (the vote only chooses which pier is closed). It leaves the ship, stops counting as served, and returns
+   * to the Warehouse as an order with its swapped seal, so the Crew must fully check it and load it again.
+   */
+  private portRecall() {
+    const port = this.port!
+    const now = this.now()
+    for (const entry of port.aboard.filter((item) => item.smuggled)) {
+      port.aboard.splice(port.aboard.indexOf(entry), 1)
+      port.served--
+      port.smuggledAboard--
+      port.quickAboard--
+      if (entry.swappedAt) port.returns.push({ pier: entry.swappedAt, seal: entry.seal })
+      this.tell("recalled", null, entry.crate, entry.swappedAt)
+    }
+    void now
+  }
+
+  /** Gives every order that has been aboard long enough its slot back, with the next order. */
+  private advancePort(now: number) {
+    const port = this.port
+    if (!port || this.phase !== "shift") return
+    const gap = portGapMs(this.players.size)
+    for (const crate of this.cargo) {
+      if (!crate.loaded || now < crate.loadedAt + PORT_RECYCLE_MS) continue
+      crate.loaded = false
+      crate.carrier = null
+      crate.position = this.layout.cargoSlots[crate.id]
+      crate.checked = false
+      crate.check = "none"
+      crate.smuggled = false
+      crate.alteredAt = null
+      crate.seal = crate.expectedSeal
+      crate.destination = this.orders === "manifest" ? this.chooseDestinations(1)[0] : null
+      this.sealLog.west.delete(crate.id)
+      this.sealLog.east.delete(crate.id)
+      for (const player of this.players.values()) if (player.pickupHold?.crate === crate.id) player.pickupHold = null
+      const returned = port.returns.shift()
+      if (returned) {
+        // A recalled crate comes back at once, with the seal that was swapped, and must be fully checked.
+        crate.seal = returned.seal
+        crate.alteredAt = returned.pier
+        crate.arrived = true
+        crate.arriveAt = now
+      } else {
+        crate.arrived = false
+        crate.arriveAt = Math.max(now, port.nextArrivalAt)
+        port.nextArrivalAt = crate.arriveAt + gap
+      }
+      this.publish()
+    }
+  }
+
+  private finishRound(winner: Role, reasonOverride?: string) {
     const smuggled = this.cargo.some((crate) => crate.smuggled)
     const smuggler = [...this.players.values()].find((player) => player.role === "smuggler")
     const wasActive = this.phase === "shift" || this.phase === "audit" || this.phase === "meeting"
@@ -1482,17 +1615,17 @@ export class MarketRoom extends Room {
     this.result = {
       winner,
       smuggler: smuggler?.name ?? "Unknown",
-      reason: winner === "crew"
+      reason: reasonOverride ?? (winner === "crew"
         ? "The crew loaded all " + this.cargo.length + " verified crates before the ship left."
         : smuggled
           ? "The ship left with a swapped crate aboard. It only had a quick check, so nobody verified its seal."
-          : "The ship left before the crew could load all " + this.cargo.length + " verified crates.",
+          : "The ship left before the crew could load all " + this.cargo.length + " verified crates."),
       story: this.story,
     }
     if (wasActive) {
       this.track("round_end", {
         winner,
-        delivered: this.cargo.filter((crate) => crate.loaded).length,
+        delivered: this.port ? this.port.served : this.cargo.filter((crate) => crate.loaded).length,
         durationMs: Math.round(this.now() - this.roundStartedAt),
       })
     }
@@ -1513,6 +1646,7 @@ export class MarketRoom extends Room {
     }
     this.phase = "lobby"
     this.cargo = prepareCargo(this.layout)
+    this.port = null
     this.evidence = []
     this.story = []
     this.auditUsed = false

@@ -40,6 +40,8 @@ type Config = {
   etiquette: boolean
   /** Bounded bot share (G0 PR A). The earlier behaviour is `false`. */
   share: boolean
+  /** Shift flow (G0 step 1g). `port` runs to departure with a stream of orders and a quota. Component options are set after the preset. */
+  flow: "classic" | "port"
   smugglerSeat: number
   policy: Policy
   seed: number
@@ -49,7 +51,7 @@ type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; sabotage?: Config["sabotage"][]; seeds: number
   arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; shares?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
-  harbours?: Config["harbour"][]
+  harbours?: Config["harbour"][]; flows?: Config["flow"][]
   /** P6 probe only: when the closure starts, in seconds after the shift begins. The rule is 30 to 120. Probes label themselves in the output. */
   tideWindowS?: [number, number]
 }
@@ -104,6 +106,28 @@ const SUITES: Record<string, Suite> = {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
     arrivals: ["start", "waves"], orders: ["any", "manifest"], scales: ["single", "shared"], jobs: ["standard", "prep"], etiquette: [true],
     policies: ["idle", "cooperative"], seeds: 3,
+  },
+  // G0 step 1g: the Port shift profile against the default, with component ablations. Rounds run to departure (6 minutes).
+  "port-smoke": {
+    seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["classic", "port"],
+    orders: ["manifest"], scales: ["checks"], sabotage: ["jam"], harbours: ["tide"], etiquette: [true], shares: [true],
+    policies: ["cooperative"], seeds: 1,
+  },
+  // Calibration of the quota: served orders by seat count with the full preset and policies, to set the quota below Crew capacity.
+  "port-calib": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"],
+    investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
+    policies: ["idle", "cooperative"], seeds: 3,
+  },
+  "port-control": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["classic"],
+    etiquette: [true], shares: [true], policies: ["idle", "cooperative"], seeds: 2,
+  },
+  // Ablation: every combination of the component options inside the Port shift flow, against the control. 16 arms.
+  "port-arms": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"], investigations: ["M2"],
+    orders: ["any", "manifest"], scales: ["single", "checks"], sabotage: ["seals", "jam"], harbours: ["none", "tide"],
+    etiquette: [true], shares: [true], policies: ["idle", "cooperative"], seeds: 2,
   },
   "g0-smoke": {
     seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"], scales: ["single", "shared"],
@@ -165,7 +189,8 @@ if (!process.argv.includes("--worker")) {
   }
   if (process.argv.includes("--jam-table")) console.log(jamTables(rounds as any[]))
   else if (process.argv.includes("--summary")) {
-    const summary = suiteName.startsWith("g0") ? summariseG0(rounds as any[])
+    const summary = suiteName.startsWith("port") ? summarisePort(rounds as any[])
+      : suiteName.startsWith("g0") ? summariseG0(rounds as any[])
       : suiteName.startsWith("p6") ? summariseP6(rounds as any[]) : summarise(rounds as any[])
     const window = suiteName.startsWith("p6") ? { tideWindowS: suite.tideWindowS ?? "rule: 30 to 120" } : {}
     console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, ...window, ...summary }, null, 1))
@@ -298,6 +323,56 @@ function jamTablesFor(rounds: any[]) {
   }
   out.push("", `Rounds: ${rounds.length}. Refused actions (all reasons): ${rounds.reduce((sum, round) => sum + round.rejected, 0)}.`)
   return out.join("\n")
+}
+
+/**
+ * Port shift rows (G0 step 1g): one per arm (flow and component options), human role and proxy policy, over all seat counts and
+ * layouts. T2 is the proxy's share of the team's accepted work; T13 counts rounds where the Smuggler seat took at least 2 crates while it
+ * still had sabotage points (disruptive opportunities); the win share is the Smuggler's.
+ */
+function summarisePort(rounds: any[]) {
+  const round1 = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
+  const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null
+  const t2 = (round: any) => {
+    const work = (round.events as [number, string, number][]).filter(([, kind]) => ["take", "weigh", "quick", "load", "prepared"].includes(kind))
+    return work.length ? work.filter(([slot]) => slot === 0).length / work.length : 0
+  }
+  const groups = new Map<string, any[]>()
+  for (const round of rounds) {
+    const arm = round.flow === "classic" ? "classic default"
+      : ["port", "orders-" + round.orders, "scale-" + round.scale, round.sabotage, "harbour-" + round.harbour].join(" ")
+    const key = [arm, round.smugglerSeat === 0 ? "human-smuggler" : "human-crew", round.policy].join("|")
+    groups.set(key, [...(groups.get(key) ?? []), round])
+  }
+  const rows = [...groups.entries()].map(([key, group]) => {
+    const [arm, humanRole, policy] = key.split("|")
+    const waits = group.flatMap((round) => round.blockedWaits as number[])
+    const nets = group.filter((round) => round.served !== null).map((round) => round.served - 4 * round.smuggledAboardAtDeparture)
+    return {
+      arm, humanRole, policy, rounds: group.length,
+      smugglerWinShare: round1(group.filter((round) => round.winner === "smuggler").length / group.length * 100),
+      roundSecondsMedian: round1(percentile(group.map((round) => round.seconds), .5)),
+      netMedian: nets.length ? percentile(nets, .5) : null, quota: nets.length ? round1(mean(group.map((round) => round.quota))) : null,
+      served: mean(group.filter((round) => round.served !== null).map((round) => round.served)),
+      openPerSeat: mean(group.filter((round) => round.openPerSeat !== null).map((round) => round.openPerSeat)),
+      emptySecondsPerRound: mean(group.map((round) => round.emptySeconds)),
+      botIdleShare: mean(group.map((round) => round.botIdleShare)), proxyIdleShare: mean(group.filter((round) => round.proxyIdleShare !== null).map((round) => round.proxyIdleShare)),
+      noJobSecondsPerSeat: mean(group.map((round) => round.noJobSecondsPerSeat)),
+      actionsPerSeatMinute: mean(group.map((round) => (round.events as unknown[]).length / round.seats / ((round.seconds || 1) / 60))),
+      t2Median: round1((percentile(group.map(t2), .5) ?? 0) * 100),
+      t2Ok: round1(group.filter((round) => t2(round) >= .5 / round.seats).length / group.length * 100),
+      t4PreemptionShare: group.reduce((sum, round) => sum + round.approachEvents, 0)
+        ? round1(group.reduce((sum, round) => sum + round.preempted, 0) / group.reduce((sum, round) => sum + round.approachEvents, 0) * 100) : null,
+      t13RoundsWith2Takes: round1(group.filter((round) => round.smugglerTakes >= 2).length / group.length * 100),
+      smuggledAboardMean: mean(group.filter((round) => round.smuggledAboardAtDeparture !== null).map((round) => round.smuggledAboardAtDeparture)),
+      swapsMean: mean(group.map((round) => round.swaps)), auditsShare: round1(group.filter((round) => round.audit === "called").length / group.length * 100),
+      recalledMean: mean(group.map((round) => round.recalled)),
+      queueWaitP90Seconds: waits.length ? round1((percentile(waits, .9) as number) / 1000) : null,
+      jammedMean: mean(group.map((round) => (round.story as { kind: string }[]).filter((line) => line.kind === "jammed").length)),
+      rejected: group.reduce((sum, round) => sum + round.rejected, 0),
+    }
+  })
+  return { rounds: rounds.length, rows }
 }
 
 /** G0 pacing rows: one per arrival, orders, etiquette, cargo, seats, layout, human role and proxy policy. */
@@ -468,7 +543,7 @@ async function runWorker(suite: Suite) {
   const { MarketRoom } = await import("../src/server/market-room")
   const { BotController } = await import("../src/server/bot-controller")
   const { headingTo, BOT_REACH } = await import("../src/server/bot-navigation")
-  const { INTRO_MS, SABOTAGE_PLANS, TICK_MS, getLayout, stationAt, stationPier, stationPoint, within } = await import("../src/shared/world")
+  const { INTRO_MS, SABOTAGE_PLANS, TICK_MS, getLayout, stationAt, stationPier, stationPoint, within, portQuota } = await import("../src/shared/world")
   const { VERSION } = await import("../src/shared/protocol")
   // E2 ordering ablation: --jam-tier=28 puts the Smuggler bot's jam below fetching (35 is the default, above it).
   if (process.env.E2_JAM_TIER) (await import("../src/server/bots/sabotage")).TUNING.jamTier = Number(process.env.E2_JAM_TIER)
@@ -570,11 +645,11 @@ async function runWorker(suite: Suite) {
       for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
       for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
       for (const etiquette of suite.etiquette ?? [false]) for (const share of suite.shares ?? [false]) for (const scale of suite.scales ?? ["single"]) for (const sabotage of suite.sabotage ?? ["seals"])
-      for (const harbour of suite.harbours ?? ["none"] as Config["harbour"][]) {
+      for (const harbour of suite.harbours ?? ["none"] as Config["harbour"][]) for (const flow of suite.flows ?? ["classic"] as Config["flow"][]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, harbour, etiquette, share, sabotage, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, harbour, etiquette, share, sabotage, flow, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -586,6 +661,7 @@ async function runWorker(suite: Suite) {
   process.stdout.write(JSON.stringify(results))
 
   function runRound(config: Config) {
+    room.configureFlow(host, config.flow)
     room.configureLayout(host, config.layout)
     room.configureBotDifficulty(host, config.difficulty)
     room.configureCargo(host, config.cargo)
@@ -678,6 +754,11 @@ async function runWorker(suite: Suite) {
     const open = new Map<number, number>()
     let approachEvents = 0
     let preempted = 0
+    // Port shift: open orders (at the Warehouse or carried) per seat, windows with none, and seat seconds with no job at all.
+    let openSum = 0
+    let openSamples = 0
+    let emptySeconds = 0
+    let noJobSeatSeconds = 0
     for (let index = 0; index < 9_000 && room.phase !== "results"; index++) {
       if (room.phase === "meeting" || room.phase === "audit") meetingMs += TICK_MS
       room.time += TICK_MS
@@ -734,6 +815,14 @@ async function runWorker(suite: Suite) {
         if (canSwap && !swapNow) swapOpportunities++
         swapNow = canSwap
         for (const player of room.players.values()) if ((player as any).job?.action === "repair") repairSeatMs += TICK_MS
+      }
+      if (index % 20 === 19 && room.phase === "shift") {
+        const free = room.cargo.filter((crate: any) => crate.arrived && !crate.loaded && crate.carrier === null).length
+        const carried = room.cargo.filter((crate: any) => crate.carrier !== null).length
+        openSum += (free + carried) / config.seats
+        openSamples++
+        if (free + carried === 0) emptySeconds++
+        for (const player of room.players.values()) if (player.carry === null && free === 0 && !player.job) noJobSeatSeconds++
       }
       if (index % 20 === 19 && room.phase === "shift" && config.policy !== "idle") {
         for (const crate of room.cargo) {
@@ -874,6 +963,13 @@ async function runWorker(suite: Suite) {
       seatsThatWorked: workBySeat.size,
       proxyWorkShare: totalWork ? (workBySeat.get(human.slot) ?? 0) / totalWork : 0,
       approachEvents,
+      flow: config.flow,
+      quota: room.port ? portQuota(config.seats, config.layout) : null,
+      served: room.port?.served ?? null,
+      smuggledAboardAtDeparture: room.port?.smuggledAboard ?? null,
+      openPerSeat: openSamples ? openSum / openSamples : null,
+      emptySeconds,
+      noJobSecondsPerSeat: noJobSeatSeconds / config.seats,
       preempted,
       smugglerTakes,
       smugglerAttempts,

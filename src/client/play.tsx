@@ -67,6 +67,7 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (view.phase === "audit") return "Vote for the pier to check"
   if (view.phase === "meeting") return "Harbor Meeting. Work resumes from the same spot when it ends"
   const { carry, verified, role, sabotageLeft, found, job } = view.me
+  const quotaLeft = view.quota === null ? null : Math.max(0, view.quota - view.delivered)
   if (job) {
     if (job.action === "check") return "Inspecting at the scale. Stay close until it finishes"
     if (job.action === "quick" || job.action === "full") {
@@ -91,7 +92,8 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     const text = wait
       ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs === "prep" ? ". Help by preparing a pier" : "")
       : view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
-        ? "No free crate. Help by preparing a pier" : "Pick up a crate at the Warehouse"
+        ? "No free crate. Help by preparing a pier"
+        : quotaLeft !== null ? "Pick up an order at the Warehouse" + (quotaLeft > 0 ? ". " + quotaLeft + " more verified orders needed by departure" : ". The quota is met: keep it safe") : "Pick up a crate at the Warehouse"
     return text +
       (jammed.length && role !== "smuggler" ? ". " + STATION_LABELS[jammed[0]][0].toUpperCase() + STATION_LABELS[jammed[0]].slice(1) + " is jammed: repair it to help" : "") + jamHint
   }
@@ -210,7 +212,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         overlay={<>
           <TopHud
             left={<>
-              <CargoPill delivered={view.delivered} total={view.crates.length} />
+              <CargoPill delivered={view.delivered} total={view.crates.length} quota={view.quota} />
               {view.scale !== "single" && view.phase === "shift" && (
                 <ScalePill state={view.scaleState} receivedAt={receivedAt} names={names} />
               )}

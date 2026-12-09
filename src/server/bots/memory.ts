@@ -32,6 +32,9 @@ export class BotMemory {
   /** The check this bot chose for the crate it carries, so the choice holds while it walks and waits. */
   checkChoice: { crate: number; action: "weigh" | "quick" } | null = null
 
+  /** Port shift: the time left on the departure clock at or below which the Smuggler bot starts to swap seals. */
+  strikeRemainingMs = 0
+
   /** A new round or a rematch. The role stays until the next view shows it. */
   reset() {
     this.targetCrate = null

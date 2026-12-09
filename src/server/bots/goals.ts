@@ -48,7 +48,7 @@ export type Goal = {
  * time left, belief) without touching the goals' state machines.
  */
 export const TIER = {
-  vote: 100, share: 90, hold: 80, dispose: 70, sabotage: 65, weigh: 50, load: 40, fetch: 30, prep: 20, strand: 5, idle: 1,
+  vote: 100, share: 90, audit: 85, hold: 80, dispose: 70, sabotage: 65, weigh: 50, load: 40, fetch: 30, prep: 20, strand: 5, idle: 1,
 } as const
 
 function distanceSquared(a: Point, b: Point) {
@@ -146,6 +146,19 @@ const share: Goal = {
   },
 }
 
+/**
+ * Port shift: a Crew bot calls the one audit (a Harbor Meeting with the clock paused) for a late sweep, once a quick-checked
+ * order is aboard and the shift is in its last 90 seconds. The sweep recalls every smuggled crate aboard. The Smuggler bot never
+ * calls it. It uses only the public count of quick-checked orders aboard and the clock, and any Crew bot may be the one that acts.
+ */
+export const AUDIT_SWEEP_MS = 90_000
+const audit: Goal = {
+  id: "audit",
+  score: ({ stage, view }) => stage === "shift" && view.flow === "port" && view.me.role === "crew" && view.quickAboard > 0 &&
+    !view.auditUsed && view.clockMs <= AUDIT_SWEEP_MS && view.clockMs > 30_000 ? TIER.audit : 0,
+  run: ({ now }, seat) => act({ type: "audit" }, seat, now, now),
+}
+
 /** A timed pier job (B2) needs the bot to stay put until it finishes. */
 const hold: Goal = {
   id: "hold",
@@ -154,14 +167,14 @@ const hold: Goal = {
 }
 
 /** Shared shape of a goal that walks to a station and acts there, with the held crate in hand. */
-function carryGoal(id: GoalId, tier: number, applies: (context: ShiftContext, crate: Crate) => boolean,
+function carryGoal(id: GoalId, tier: number, applies: (context: ShiftContext, crate: Crate, seat: Seat) => boolean,
   plan: (context: ShiftContext, crate: Crate) => { target: Point; action: Interaction; reach?: number }): Goal {
   return {
     id,
-    score(context) {
+    score(context, seat) {
       if (!inShift(context)) return 0
       const crate = held(context.view)
-      return crate && applies(context, crate) ? tier : 0
+      return crate && applies(context, crate, seat) ? tier : 0
     },
     run(context, seat) {
       if (!inShift(context)) return WAIT
@@ -184,11 +197,19 @@ const dispose = carryGoal("dispose", TIER.dispose,
       (view.delivered === view.crates.length - 1 && plannedSwaps(view) === 0)),
   ({ layout }) => ({ target: layout.weighhouse, action: "drop", reach: ABANDON_DISTANCE }))
 
+/**
+ * Port shift: the Smuggler bot works like a Crew seat until its strike time, which each bot draws once per shift from its
+ * seed, uniformly between these bounds as time left on the departure clock. A swap before the late sweep (see the audit goal)
+ * is recalled, so when to strike is the Smuggler's real decision. Only the port flow uses it. A tuning knob, not a rule.
+ */
+export const PORT_STRIKE = { minMs: 30_000, maxMs: 150_000 }
+
 /** The Smuggler swaps a seal at the nearer stamp table while it has swaps left. */
 const sabotage = carryGoal("sabotage", TIER.sabotage,
   // With quick checks a swapped crate is not set down (see dispose), so a seal already swapped is not swapped again.
-  ({ view }, crate) => view.me.role === "smuggler" && plannedSwaps(view) > 0 &&
-    (view.scale !== "checks" || view.me.carrySeal === crate.expectedSeal),
+  ({ view }, crate, { memory }) => view.me.role === "smuggler" && plannedSwaps(view) > 0 &&
+    (view.scale !== "checks" || view.me.carrySeal === crate.expectedSeal) &&
+    (view.flow !== "port" || view.clockMs <= memory.strikeRemainingMs),
   ({ layout, position }) => ({
     target: distanceSquared(position, layout.stamps.west) <= distanceSquared(position, layout.stamps.east)
       ? layout.stamps.west : layout.stamps.east,
@@ -323,7 +344,7 @@ const idle: Goal = {
 }
 
 /** Declared in tier order. Ties go to the earlier goal. `repair` (55 or 25) and `jam` (35) are the E2 goals in sabotage.ts. */
-export const GOALS: readonly Goal[] = [vote, share, hold, dispose, sabotage, repair, weigh, load, jam, fetch, prep, strand, idle]
+export const GOALS: readonly Goal[] = [vote, share, audit, hold, dispose, sabotage, repair, weigh, load, jam, fetch, prep, strand, idle]
 
 /** The applicable goal with the highest score, or null when every goal scores zero. */
 export function selectGoal(goals: readonly Goal[], context: Context, seat: Seat): Goal | null {
