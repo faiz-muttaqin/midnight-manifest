@@ -18,7 +18,7 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | R-OPS-02 | CH03–04 merchant/quay | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-03 | CH05–06 industrial/general cargo | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-04 | CH07–08 container/automation | Queued | R0 | Real workflow and problem cards |
-| R-SYS | Shared verbs and two mode rulesets | Queued | Initial R-BENCH, R-LEARN and relevant ops findings | Alternatives, prototype mechanics and costs |
+| R-SYS | Shared verbs and two mode rulesets | Partial: [task library and interaction contract](reports/R-SYS-task-interactions.md) merged (PR #36), review R-QA-01 pending; full packet still queued | Initial R-BENCH, R-LEARN and relevant ops findings | Alternatives, prototype mechanics and costs |
 | R-LEVEL | Curriculum, map, matrix, prototype 3 levels | Queued | R-SYS, R-LEARN, CH01 case cards | 3-level spec and chapter candidate matrix |
 | R-ART | Visual bible, moodboards, original designs | Queued | Initial historical/ops cases | Per-era asset brief, references and rights |
 | R-TECHART | Asset production and budgets | Queued | R-ART; current stack audit | Modular pipeline and measured prototype plan |
@@ -26,7 +26,7 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | R-UX | Mode, progression, touch and teaching UX | Queued | R-SYS/R-LEVEL initial | Wireframes and user tests |
 | R-NARR | Educational notes, terminology, context | Queued | R-HIST/R-OPS, R-LEVEL | Fact/fiction-tagged content |
 | R-AUDIO | Ambience and feedback | Queued | R-ART/R-HIST | Source/rights and accessible sound plan |
-| R-QA | Independent research + test gates | Queued: R-QA-01 (review of R-BENCH, R-LEARN, R-OPS-01) briefed, waiting to start | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
+| R-QA | Independent research + test gates | Assigned: R-QA-01 (review of R-BENCH, R-LEARN, R-OPS-01, R-SYS task library), started 2026-12-09 | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
 | R-RIGHTS | IP, source rights, naming/culture review | Queued | R0; review reports/art | No blocked source reuse; name options not clearance |
 | R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
 

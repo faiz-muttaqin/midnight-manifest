@@ -38,3 +38,7 @@ Do not predict successful cargo delivery, evidence, secret information, votes or
 ## Verification
 
 Compare time to move, accidental input, interaction rejects, player-reported comfort, correction magnitude, dropped frames and latency under real touch + keyboard, background transitions, jitter/loss and reconnect. Latency literature supports responsiveness in general, not these numerical settings for this game ([sources](research-sources.md)). Implement UI-only polish before changing simulation; add deterministic movement parity tests if shared step changes.
+
+## Task interaction feedback
+
+[Task design review](research/maritime/reports/R-SYS-task-interactions.md) applies local anticipation/reach feedback, server confirmation and non-punitive rejection to new work. Prefer world-first tasks; a compact verification panel must leave world cues visible, be cancellable and offer untimed keyboard/touch alternatives. Never equate more buttons, longer hold or mandatory waiting with more depth. Preserve 44 CSS px, text/shape cues, reduced motion and no client-predicted secret outcome.
