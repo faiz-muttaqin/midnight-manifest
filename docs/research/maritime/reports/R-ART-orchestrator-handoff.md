@@ -2,6 +2,8 @@
 
 Date: 2026-12-10. Status: **review requested; proposed delegation**, not agent assignment, acceptance, merge or implementation. Owner requests cross-PR orchestration after completed R-ART Deep Research. Avoid duplicate broad research; use targeted verification and matched prototypes to resolve outstanding questions. This handoff belongs to PR #63 and can be copied to the integration queue after independent review.
 
+**Orchestrator status (2026-12-10, after review).** This handoff is kept as written below; read this note first. Done: #53 merged as Partial after the orchestrator confirmed all eight R-QA-02 fixes; [R-QA-03](R-QA-03.md) (PR #65) reviewed #60 and #63 sources and both were corrected and merged as Partial; [E1A-0 route audit](../../../e1a-route-audit.md) (PR #66) measured the current maps. Packet states: INT-REVIEW done; QA-HIST eight fixes done, object identity for ART-S01 to S03 and rights for any image used remain; QA-LEVEL done for sources and route arithmetic (R-QA-03, E1A-0); QA-ART done for ART-R01 to R12 and ART-S01 to S14, ART-A01 to A09 not reviewed; ART-SHEET, TECH-PROBE and INT-PROTO not started (owner scope decision); UX-REPRO assigned separately by the owner; A3 ongoing with production telemetry on. Current queue and acceptance criteria: [integrated plan](../integrated-plan.md).
+
 ## Required reading (in order)
 
 Refresh main and each PR head before making decisions. Do not assume an old summary or closed PR implies merge/acceptance.
@@ -15,7 +17,7 @@ Refresh main and each PR head before making decisions. Do not assume an old summ
 | 5 | [#63](https://github.com/faiz-muttaqin/midnight-manifest/pull/63), [visual baseline](R-ART-visual-audit.md), [reviewed R-ART](R-ART-reviewed-direction.md), this handoff, [art direction](../../../art-direction.md), [asset pipeline](../../../asset-pipeline.md), [meeting/camera research](../../../meeting-camera-research.md) | Twelve corrected claims, candidate asset matrix, source ledger, private concept reference limits, independent UI/technical art work. Do not copy report claims from unreviewed text. |
 | 6 | `src/shared/world.ts`, `src/shared/protocol.ts`, `src/client/scene.ts`, `src/client/character.ts`, `src/client/world-board.tsx`, `src/client/ui/`, `src/server/market-room.ts`, bot navigation and relevant tests | Confirm actual world units, legal footprints/reach, rendering and information authorization before specifying any implementation. |
 
-At handoff check: #53 and #60 open, #63 draft open; #55/#58/#61/#62/#64 merged. Head snapshots #53 `11ea7ba9f801af88904a6a7e2904c2f7c9d03961`, #60 `129f1fad35d261426da2a974c74adf7c7886c049`; #63 baseline `d7b95aad16bd11957678af65ce7bfdac3e3215cd` plus review additions. Recheck heads, merge status, CI, comments, dependencies and conflicts; do not force push/rebase without owner workflow approval.
+At handoff check (historical): #53 and #60 open, #63 draft open; #55/#58/#61/#62/#64 merged. Head snapshots #53 `11ea7ba9f801af88904a6a7e2904c2f7c9d03961`, #60 `129f1fad35d261426da2a974c74adf7c7886c049`; #63 baseline `d7b95aad16bd11957678af65ce7bfdac3e3215cd` plus review additions. Recheck heads, merge status, CI, comments, dependencies and conflicts; do not force push/rebase without owner workflow approval.
 
 ## Proposed work packages for orchestrator to dispatch
 
@@ -35,7 +37,7 @@ No reviewer account or running agent is claimed here. Orchestrator should explic
 
 ## Integration rules
 
-- Independently review open PRs in dependency order #53 -> #60 -> #63, while diagnostic tasks may run in parallel. Merge sequence only after review, owner/workflow gates and conflict resolution. #53 touches AGENTS/art-direction/asset pipeline/source catalog; #60 and #63 reports are separate. Reconcile entry points in one integration PR, not conflicting concurrent edits.
+- Independently review open PRs in dependency order #53 -> #60 -> #63 (done 2026-12-10), while diagnostic tasks may run in parallel. Merge sequence only after review, owner/workflow gates and conflict resolution. #53 touches AGENTS/art-direction/asset pipeline/source catalog; #60 and #63 reports are separate. Reconcile entry points in one integration PR, not conflicting concurrent edits.
 - Preserve exact baseline and distinguish current implementation, historical observation, inference, fiction and experiment. No undocumented changes to rules, server-authoritative geometry, slots, interaction radius, protocol, role information, shift preset, quota, timings or carry rules. Geometry proposals need R-LEVEL; receiving/sorting mechanics need R-SYS and explicit approval; E1C owns authorization, E1B camera/occlusion; visual rendering is not secrecy.
 - Record research statuses as Submitted/Needs verification/Partial where appropriate; separate implementation tracker. Orchestrator owns canonical tracker/catalog/DEC updates and may propose an AGENTS/readme link to these reports after review. Do not claim human playtests or asset rights are complete.
 - Use existing historical registry instead of starting another global search. Targeted work only: dated warehouse/scale/boat/clothing records and item rights for first art sheet; actual same-camera prototypes; WebGL2 performance and touch UX. Later campaign/Smuggler research stays deferred until core-loop human evidence and owner approval.

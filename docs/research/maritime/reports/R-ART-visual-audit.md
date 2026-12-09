@@ -6,7 +6,7 @@ Date: 2026-12-10. Status: **pre-research draft, not accepted art direction**. Au
 
 ## 1. Baseline and provenance
 
-F (documented owner evidence): capture README identifies main `50694f3` ([A3 instrumentation #61](https://github.com/faiz-muttaqin/midnight-manifest/pull/61)), local dev, Canal Market, four seats (one human Crew and three bots), Port shift. Desktop 1280×800, mobile 740×360 landscape touch emulation; exported image sizes differ. The earlier Warehouse screenshot 156803.jpg shows a different quota (91 vs 68); exact configuration is not independently verified. Repo refreshed for this handoff: #61 and [#62 retention script](https://github.com/faiz-muttaqin/midnight-manifest/pull/62) merged; #53 corrected and open; #60 open. A3 instrumentation is not evidence of a completed human playtest.
+F (documented owner evidence): capture README identifies main `50694f3` ([A3 instrumentation #61](https://github.com/faiz-muttaqin/midnight-manifest/pull/61)), local dev, Canal Market, four seats (one human Crew and three bots), Port shift. Desktop 1280×800, mobile 740×360 landscape touch emulation; exported image sizes differ. The earlier Warehouse screenshot 156803.jpg shows a different quota (91 vs 68); exact configuration is not independently verified. Repo refreshed for this handoff: #61 and [#62 retention script](https://github.com/faiz-muttaqin/midnight-manifest/pull/62) merged; #53 corrected and open at the time (now merged as Partial, 9bbfb44); telemetry switched on 2026-12-09 at build 3577c50 per #64, no human round recorded at that point; #60 open. A3 instrumentation is not evidence of a completed human playtest.
 
 Input: 30 screenshot uploads, 20 unique SHA-256 byte contents and 10 exact duplicates. Original screenshot files, capture README, contact sheet and detailed audit are retained in the owner's private ChatGPT Library, folder Midnight Manifest / R-ART / Visual baseline 2026-12-10. No raw screenshot or private share URL is committed here (display names/invite code visible). Upload filenames rather than original descriptive filenames are the visual crosswalk.
 
@@ -32,7 +32,7 @@ High confidence in the visible evidence below; proposed priority and gameplay ef
 
 ## 3. Candidate art direction (not final)
 
-Retain the existing proposed Lantern Market style: warm amber lanterns, dark jade water, timber, cloth awnings, inviting atmosphere, strong readable shapes. Fictional North Java canal/coastal market c.1860–1890 is a working research reference, not a canonical historical setting. [Historical registry #53](https://github.com/faiz-muttaqin/midnight-manifest/pull/53) is corrected but still open/Partial; [R-QA-02](R-QA-02.md) and [#58](https://github.com/faiz-muttaqin/midnight-manifest/pull/58) constrain unverified props and claims. No media clearance.
+Retain the existing proposed Lantern Market style: warm amber lanterns, dark jade water, timber, cloth awnings, inviting atmosphere, strong readable shapes. Fictional North Java canal/coastal market c.1860–1890 is a working research reference, not a canonical historical setting. [Historical registry #53](https://github.com/faiz-muttaqin/midnight-manifest/pull/53) is merged as Partial after R-QA-02 fixes; [R-QA-02](R-QA-02.md) and [#58](https://github.com/faiz-muttaqin/midnight-manifest/pull/58) constrain unverified props and claims. No media clearance.
 
 | Candidate | Benefit / risk | How to compare |
 | --- | --- | --- |
