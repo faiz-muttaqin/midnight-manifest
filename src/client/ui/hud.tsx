@@ -1,0 +1,177 @@
+import { useEffect, useState, type ReactNode } from "react"
+import { type CrateView } from "../../shared/protocol"
+import { pierLabel, type Pier, type Seal } from "../../shared/world"
+import { Icon, SealShape, type IconName } from "../icons"
+import { Countdown } from "./countdown"
+import { Modal } from "./modal"
+import { type Notice } from "./types"
+
+export type ContextChoice = { verb: string; icon: IconName }
+
+/** Top of the map: left and right groups, with an optional banner underneath. */
+export function TopHud({ left, right, banner }: { left: ReactNode; right: ReactNode; banner?: ReactNode }) {
+  return (
+    <header className="hud-top">
+      <div className="hud-row">
+        <div className="hud-group">{left}</div>
+        <div className="hud-group">{right}</div>
+      </div>
+      {banner}
+    </header>
+  )
+}
+
+export function CargoPill({ delivered }: { delivered: number }) {
+  return (
+    <div className="pill">
+      <span className="pips" aria-hidden="true">
+        {[0, 1, 2].map((index) => <span key={index} className="pip" data-filled={index < delivered} />)}
+      </span>
+      <span><span className="narrow-hide">Cargo </span>{delivered}/3</span>
+    </div>
+  )
+}
+
+export function ClockPill({ ms, receivedAt }: { ms: number; receivedAt: number }) {
+  return (
+    <div className="pill clock">
+      <Icon name="clock" />
+      <span className="sr-only">Departure in </span>
+      <Countdown ms={ms} receivedAt={receivedAt} />
+    </div>
+  )
+}
+
+export function RoleChip({ role, onPress }: { role: "crew" | "smuggler"; onPress: () => void }) {
+  const label = role === "smuggler" ? "Smuggler" : "Crew"
+  return (
+    <button type="button" className="pill role-chip" data-role={role} onClick={onPress}
+      aria-haspopup="dialog" aria-label={"Your role: " + label + ". Show role card"}>
+      <Icon name={role} />
+      <span className="narrow-hide" aria-hidden="true">{label}</span>
+    </button>
+  )
+}
+
+export function ConnectionPill() {
+  return (
+    <div className="pill warn">
+      <Icon name="offline" />
+      <span>Reconnecting</span>
+    </div>
+  )
+}
+
+export function SettingsButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button type="button" className="pill icon-button" onClick={onPress} aria-haspopup="dialog" aria-label="Settings">
+      <Icon name="settings" />
+    </button>
+  )
+}
+
+export function Objective({ text }: { text: string }) {
+  return (
+    <p className="objective" aria-live="polite">
+      <Icon name="lantern" />
+      <span>{text}</span>
+    </p>
+  )
+}
+
+export function HeldCrate({ crate, seal, verified, onDrop }: {
+  crate: CrateView
+  seal: Seal
+  verified: boolean
+  onDrop?: () => void
+}) {
+  return (
+    <div className="held-row">
+      <div className="held-chip" data-verified={verified}>
+        <SealShape seal={seal} size={30} />
+        <div>
+          <strong>Crate {crate.id + 1} · {seal} seal</strong>
+          <span>
+            {crate.kg} kg · <Icon name={verified ? "check" : "info"} size={14} />
+            {" "}{verified ? "Verified" : "Needs inspection"}
+          </span>
+        </div>
+      </div>
+      {onDrop && (
+        <button type="button" className="secondary drop-button" onClick={onDrop}>
+          <Icon name="drop" />
+          <span>Drop crate</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function EvidenceButton({ count, attention, onPress }: { count: number; attention: boolean; onPress: () => void }) {
+  return (
+    <button type="button" className="secondary evidence-button" onClick={onPress} aria-haspopup="dialog"
+      aria-label={"Evidence, " + count + (count === 1 ? " item" : " items")}>
+      <Icon name="evidence" />
+      <span>Evidence</span>
+      <span className="badge" data-attention={attention} aria-hidden="true">{count}</span>
+    </button>
+  )
+}
+
+/** The one prominent action. Shows what E or a tap will do, or why it is unavailable. */
+export function ContextAction({ choice, pending, blocked, onPress }: {
+  choice: ContextChoice | null
+  pending: boolean
+  blocked: boolean
+  onPress: () => void
+}) {
+  return (
+    <button type="button" className="primary context-action" onClick={onPress}
+      data-pending={pending} aria-busy={pending} aria-keyshortcuts="E"
+      disabled={!choice || blocked}>
+      <Icon name={choice?.icon ?? "lantern"} size={26} />
+      <span className="verb">{choice?.verb ?? "Move to a station"}</span>
+      {choice && <kbd className="kbd-hint" aria-hidden="true">E</kbd>}
+    </button>
+  )
+}
+
+export function ClosedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: number; receivedAt: number }) {
+  return (
+    <p className="banner" role="status">
+      <Icon name="closedPier" />
+      <span>{pierLabel(pier)} closed</span>
+      <span aria-hidden="true" className="banner-time"><Countdown ms={ms} receivedAt={receivedAt} /></span>
+    </p>
+  )
+}
+
+/** Server notices. The live region stays mounted so screen readers pick up each message. */
+export function Toast({ notice }: { notice: Notice | null }) {
+  const [shown, setShown] = useState<Notice | null>(notice)
+  useEffect(() => {
+    setShown(notice)
+    if (!notice) return
+    const timer = window.setTimeout(() => setShown(null), 4_000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+  return (
+    <div className="toast-slot" role="status">
+      {shown && <p className="toast" key={shown.id}>{shown.text}</p>}
+    </div>
+  )
+}
+
+export function ReconnectOverlay({ onLeave }: { onLeave?: () => void }) {
+  return (
+    <Modal className="reconnect" labelledBy="reconnect-text" dismissible={false} onClose={() => undefined}>
+      <div className="reconnect-body">
+        <p id="reconnect-text" role="status">
+          <Icon name="offline" size={28} />
+          <span>Reconnecting to the shift…</span>
+        </p>
+        {onLeave && <button type="button" className="quiet" onClick={onLeave}>Leave room</button>}
+      </div>
+    </Modal>
+  )
+}

@@ -4,8 +4,15 @@ import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import { MAX_PLAYERS } from "../shared/world"
 import { NAMES, ROOM_CODE, type RoomView } from "../shared/protocol"
+import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
+import { initSettings } from "./settings"
+import { SettingsDialog } from "./ui/settings-dialog"
+import { seatColor } from "./ui/player-color"
+import { type Notice } from "./ui/types"
 import "./styles.css"
+
+initSettings()
 
 const GameScreen = lazy(() => import("./play").then((module) => ({ default: module.GameScreen })))
 const PracticeScreen = lazy(() => import("./play").then((module) => ({ default: module.PracticeScreen })))
@@ -48,16 +55,20 @@ function Landing({ busy, error, open, practice }: {
         <select id="name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy}>
           {NAMES.map((option) => <option key={option}>{option}</option>)}
         </select>
-        <button className="primary" type="button" onClick={() => open(name)} disabled={busy}>Create a room</button>
+        <button className="primary" type="button" onClick={() => open(name)} disabled={busy}>
+          <Icon name="lantern" />Create a room
+        </button>
         <form onSubmit={submit}>
           <label htmlFor="code">Room code</label>
           <div className="join-row">
             <input id="code" value={code} maxLength={6} placeholder="ABC234" autoComplete="off"
               disabled={busy} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))} />
-            <button className="secondary" disabled={!ROOM_CODE.test(code) || busy}>Join</button>
+            <button className="secondary" disabled={!ROOM_CODE.test(code) || busy}><Icon name="players" />Join</button>
           </div>
         </form>
-        <button className="quiet" type="button" onClick={practice} disabled={busy}>Try solo practice</button>
+        <button className="quiet" type="button" onClick={practice} disabled={busy}>
+          <Icon name="practice" />Try solo practice
+        </button>
         {busy && <p className="notice" role="status">Connecting to the room…</p>}
         {error && <p className="notice warning" role="alert">{error}</p>}
       </section>
@@ -67,7 +78,7 @@ function Landing({ busy, error, open, practice }: {
 
 function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
-  notice: string
+  notice: Notice | null
   reconnecting: boolean
   send: (action: string) => void
 }) {
@@ -97,7 +108,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         <label htmlFor="invite-link">Invite link</label>
         <div className="join-row">
           <input id="invite-link" readOnly value={invited.href} onFocus={(event) => event.currentTarget.select()} />
-          <button className="secondary" type="button" onClick={share}>Copy</button>
+          <button className="secondary" type="button" onClick={share}><Icon name="share" />Copy link</button>
         </div>
         {copy && <p role="status">{copy}</p>}
       </div>
@@ -106,20 +117,23 @@ function Lobby({ view, notice, reconnecting, send }: {
         <ul>
           {view.players.map((player) => (
             <li key={player.slot}>
-              <span>{player.name}{player.slot === view.me.slot ? " (you)" : ""}</span>
+              <span className="seat-name">
+                <span className="seat-dot" style={{ background: seatColor(player.slot) }} aria-hidden="true">{player.slot + 1}</span>
+                {player.name}{player.slot === view.me.slot ? " (you)" : ""}
+              </span>
               <small>{player.slot === view.host ? "Host · " : ""}
                 {!player.online ? "Reconnecting" : player.ready ? "Ready" : "Getting ready"}</small>
             </li>
           ))}
         </ul>
         <button className="primary" type="button" disabled={reconnecting}
-          onClick={() => send("ready")}>{ready ? "Unready" : "Ready"}</button>
+          onClick={() => send("ready")}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
         {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}
-          onClick={() => send("start")}>Start shift</button>}
+          onClick={() => send("start")}><Icon name="boat" />Start shift</button>}
         <p>{view.players.length < view.minimumPlayers ? "Waiting for at least " + view.minimumPlayers + " players."
           : canStart ? "Everyone is ready." : "Waiting for everyone to be ready."}</p>
         {reconnecting && <p className="notice warning" role="status">Reconnecting…</p>}
-        {notice && <p className="notice" role="status">{notice}</p>}
+        {notice && <p className="notice" role="status">{notice.text}</p>}
       </div>
     </section>
   )
@@ -135,7 +149,8 @@ function Results({ view, send, leave, reconnecting }: {
   const { winner, smuggler, reason } = view.result
   return (
     <section className="result card" data-winner={winner}>
-      <div className="result-mark" aria-hidden="true">{winner === "crew" ? "✦" : "◆"}</div>
+      <div className="result-art" data-winner={winner} aria-hidden="true" />
+      <div className="result-mark" aria-hidden="true"><Icon name={winner === "crew" ? "boat" : "smuggler"} size={44} /></div>
       <p className="eyebrow">Shift complete</p>
       <h1 className="section-title">{winner === "crew" ? "Crew wins" : "Smuggler wins"}</h1>
       <strong>{view.delivered} of 3 crates delivered</strong>
@@ -158,7 +173,9 @@ function App() {
   const [view, setView] = useState<View | null>(null)
   const [busy, setBusy] = useState(false)
   const [practice, setPractice] = useState(false)
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const noticeId = useRef(0)
   const [error, setError] = useState("")
   const [reconnecting, setReconnecting] = useState(false)
   const previousPhase = useRef<RoomView["phase"] | null>(null)
@@ -174,7 +191,8 @@ function App() {
     setBusy(false)
     setReconnecting(false)
     setView(null)
-    setNotice("")
+    setNotice(null)
+    setSettingsOpen(false)
     previousPhase.current = null
     return active
   }
@@ -189,7 +207,7 @@ function App() {
     if (busy) return
     setBusy(true)
     setError("")
-    setNotice("")
+    setNotice(null)
     try {
       const room = await openRoom(name, code)
       room.reconnection.minUptime = 0
@@ -197,14 +215,14 @@ function App() {
       session.current = { room, movement }
       room.onMessage("view", (value: RoomView) => {
         if (session.current?.room !== room) return
-        if (previousPhase.current !== value.phase) setNotice("")
+        if (previousPhase.current !== value.phase) setNotice(null)
         previousPhase.current = value.phase
         movement.updateView(value)
         setView({ value, receivedAt: performance.now() })
         setBusy(false)
       })
       room.onMessage("notice", (value: string) => {
-        if (session.current?.room === room) setNotice(value)
+        if (session.current?.room === room) setNotice({ text: value, id: ++noticeId.current })
       })
       room.onMessage("movement", (bytes: Uint8Array) => movement.receive(bytes))
       room.onDrop(() => {
@@ -232,22 +250,37 @@ function App() {
   }
 
   const received = view?.value
+  const inShift = received?.phase === "shift" || received?.phase === "audit"
+  const immersive = practice || inShift
+  const openSettings = () => setSettingsOpen(true)
   return (
-    <main>
-      <header className="site-header">
-        <div className="brand"><span aria-hidden="true">◆</span> Midnight Manifest</div>
-        {session.current && received?.phase !== "results" && (
-          <button className="quiet" type="button" onClick={leave}>Leave room</button>
-        )}
-      </header>
+    <main data-screen={immersive ? "shift" : undefined}>
+      {!immersive && (
+        <header className="site-header">
+          <div className="brand"><BrandMark /> Midnight Manifest</div>
+          <div className="header-actions">
+            <button className="quiet" type="button" onClick={openSettings} aria-haspopup="dialog">
+              <Icon name="settings" />Settings
+            </button>
+            {session.current && received?.phase !== "results" && (
+              <button className="quiet" type="button" onClick={leave}>Leave room</button>
+            )}
+          </div>
+        </header>
+      )}
       <Suspense fallback={<section className="card loading" role="status">Opening Lantern Market…</section>}>
-        {practice ? <PracticeScreen exit={() => setPractice(false)} />
+        {practice ? <PracticeScreen exit={() => setPractice(false)} paused={settingsOpen} openSettings={openSettings} />
           : !received ? <Landing busy={busy} error={error} open={open} practice={() => setPractice(true)} />
             : received.phase === "lobby" ? <Lobby view={received} notice={notice} send={send} reconnecting={reconnecting} />
               : received.phase === "results" ? <Results view={received} send={send} leave={leave} reconnecting={reconnecting} />
                 : session.current && view && <GameScreen view={received} receivedAt={view.receivedAt}
-                  notice={notice} reconnecting={reconnecting} movement={session.current.movement} send={send} />}
+                  notice={notice} reconnecting={reconnecting} paused={settingsOpen} movement={session.current.movement}
+                  send={send} openSettings={openSettings} leave={leave} />}
       </Suspense>
+      {settingsOpen && (
+        <SettingsDialog onClose={() => setSettingsOpen(false)}
+          onLeave={session.current ? () => { setSettingsOpen(false); leave() } : undefined} />
+      )}
     </main>
   )
 }

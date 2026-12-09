@@ -1,164 +1,157 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { type CrateView, type Interaction, type RoomView } from "../shared/protocol"
 import {
   CRATES, PIERS, PIERS_LIST, STAMPS, WEIGHHOUSE, pierLabel, step, within, type Pier, type Point,
 } from "../shared/world"
+import { Icon } from "./icons"
 import { type MovementSession } from "./session"
+import {
+  CargoPill, ClockPill, ClosedPierBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  ReconnectOverlay, RoleChip, SettingsButton, Toast, TopHud, type ContextChoice,
+} from "./ui/hud"
+import { RoleReveal } from "./ui/role-reveal"
+import { AuditSheet, EvidenceSheet } from "./ui/sheets"
+import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
 
-function timeText(ms: number) {
-  const seconds = Math.max(0, Math.ceil(ms / 1_000))
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
-}
+type Choice = ContextChoice & { action: Interaction }
 
-function useCountdown(receivedAt: number) {
-  const [now, setNow] = useState(performance.now())
-  useEffect(() => {
-    const update = window.setInterval(() => setNow(performance.now()), 250)
-    return () => window.clearInterval(update)
-  }, [])
-  return Math.max(0, now - receivedAt)
-}
-
-function nearbyAction(view: RoomView, position: Point): { action: Interaction; label: string } | null {
+function nearbyAction(view: RoomView, position: Point): Choice | null {
   if (view.phase !== "shift") return null
   if (view.me.carry === null) {
     return view.crates.some((crate) => crate.carrier === null && !crate.loaded && within(position, crate.position))
-      ? { action: "take", label: "Pick up crate" } : null
+      ? { action: "take", verb: "Pick up", icon: "hand" } : null
   }
-  if (within(position, WEIGHHOUSE)) return { action: "weigh", label: "Inspect seal" }
+  if (within(position, WEIGHHOUSE)) return { action: "weigh", verb: "Inspect seal", icon: "scale" }
   if (view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
     PIERS_LIST.some((pier) => within(position, STAMPS[pier]))) {
-    return { action: "stamp", label: "Swap seal" }
+    return { action: "stamp", verb: "Swap seal", icon: "stamp" }
   }
-  if (PIERS_LIST.some((pier) => within(position, PIERS[pier]))) return { action: "load", label: "Load crate" }
+  if (PIERS_LIST.some((pier) => within(position, PIERS[pier]))) return { action: "load", verb: "Load crate", icon: "boat" }
   return null
 }
 
-function EvidenceList({ view }: { view: RoomView }) {
-  if (view.evidence.length === 0) return <p>No evidence has been shared.</p>
-  return (
-    <ul className="evidence-list">
-      {view.evidence.map((item) => (
-        <li key={item.crate + item.pier}>
-          <strong>Crate {item.crate + 1} · {pierLabel(item.pier)}</strong>
-          <span>Seal mismatch reported by {item.reporter}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function AuditPanel({ view, remaining, send, reconnecting }: {
-  view: RoomView
-  remaining: number
-  send: (action: string, payload?: Pier) => void
-  reconnecting: boolean
-}) {
-  const [pier, setPier] = useState<Pier | null>(null)
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (pier) send("vote", pier)
+function objectiveFor(view: RoomView, sharedFinding: boolean) {
+  if (view.phase === "audit") return "Vote for the pier to check"
+  const { carry, verified, role, sabotageLeft, found } = view.me
+  if (carry === null) return "Pick up a crate at the Warehouse"
+  const stamp = role === "smuggler" && sabotageLeft > 0 ? ", or swap its seal at a stamp table by a pier" : ""
+  if (found?.crate === carry && !sharedFinding) {
+    return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
   }
-  return (
-    <div className="audit card">
-      <p className="eyebrow">Audit · {timeText(remaining)}</p>
-      <h2>Which pier should be checked?</h2>
-      <p>The chosen pier closes for 20 seconds and its seal log opens.</p>
-      <EvidenceList view={view} />
-      {view.me.voted ? <p role="status" className="notice">Vote recorded. Waiting for the crew.</p> :
-        <form onSubmit={submit}>
-          <fieldset className="vote">
-            <legend>Choose a pier</legend>
-            {PIERS_LIST.map((option) => (
-              <label key={option}>
-                <input type="radio" name="pier" checked={pier === option}
-                  onChange={() => setPier(option)} /> {pierLabel(option)}
-              </label>
-            ))}
-          </fieldset>
-          <button type="submit" className="primary" disabled={!pier || reconnecting}>Confirm vote</button>
-        </form>}
-    </div>
-  )
+  if (!verified) return "Inspect it at the Weighhouse" + stamp
+  const open = view.closedPier ? PIERS_LIST.find((pier) => pier !== view.closedPier) : null
+  return (open ? "Load it at " + pierLabel(open) + ", the other pier is closed" : "Load it at an open pier") + stamp
 }
 
-export function GameScreen({ view, receivedAt, movement, notice, reconnecting, send }: {
+/** Blocks repeat sends for a moment. Clears when the server answers or after 400 ms. */
+function usePending(...answers: unknown[]) {
+  const [pending, setPending] = useState(false)
+  const guard = useRef(false)
+  const timer = useRef(0)
+  const stop = () => {
+    window.clearTimeout(timer.current)
+    guard.current = false
+    setPending(false)
+  }
+  useEffect(stop, answers)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const begin = () => {
+    guard.current = true
+    setPending(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(stop, 400)
+  }
+  return { pending, guard, begin }
+}
+
+export function GameScreen({ view, receivedAt, movement, notice, reconnecting, paused, send, openSettings, leave }: {
   view: RoomView
   receivedAt: number
   movement: MovementSession
-  notice: string
+  notice: Notice | null
   reconnecting: boolean
+  /** True while the settings dialog is open. */
+  paused: boolean
   send: (action: string, payload?: Interaction | Pier) => void
+  openSettings: () => void
+  leave: () => void
 }) {
   const [position, setPosition] = useState<Point>({ x: 0, z: 0 })
-  const elapsed = useCountdown(receivedAt)
+  const [reveal, setReveal] = useState<"auto" | "manual" | null>(view.phase === "shift" ? "auto" : null)
+  const [evidenceOpen, setEvidenceOpen] = useState(false)
+  const { pending, guard, begin } = usePending(view, notice)
+  const names = useMemo(
+    () => Object.fromEntries(view.players.map((player) => [player.slot, player.name])) as Record<number, string>,
+    [view.players],
+  )
+
+  useEffect(() => {
+    if (view.phase !== "shift") setEvidenceOpen(false)
+  }, [view.phase])
+
   const action = nearbyAction(view, position)
-  const interact = () => { if (action && !reconnecting) send("interact", action.action) }
+  const role = view.me.role ?? "crew"
   const held = view.me.carry === null ? null : view.crates[view.me.carry]
   const found = view.me.found
-  const shared = found && view.evidence.some((item) => item.crate === found.crate && item.pier === found.pier)
+  const shared = Boolean(found && view.evidence.some((item) => item.crate === found.crate && item.pier === found.pier))
+  const evidenceCount = view.evidence.length + (found && !shared ? 1 : 0) + (view.auditReport ? 1 : 0)
+  const canAct = view.phase === "shift" && !reconnecting
+  const active = canAct && !paused && !evidenceOpen && reveal === null
+
+  const interact = () => {
+    if (!action || !canAct || guard.current) return
+    begin()
+    send("interact", action.action)
+  }
 
   return (
-    <section className="shift">
-      <header className="shift-status">
-        <div className="role" data-role={view.me.role}><small>Your role</small>
-          <strong>{view.me.role === "smuggler" ? "Smuggler" : "Crew"}</strong>
-        </div>
-        <div><small>Departure in</small><strong>{timeText(view.clockMs - elapsed)}</strong></div>
-        <div><small>Crates aboard</small><strong>{view.delivered} / 3</strong></div>
-      </header>
-
-      {reconnecting && <p className="notice warning" role="status">Reconnecting to the shift…</p>}
-
-      <div className="game-layout">
-        <WorldBoard
-          active={view.phase === "shift" && !reconnecting}
-          advance={(mask, ms) => ({
-            players: movement.advance(mask, ms), ownSlot: view.me.slot,
-            crates: view.crates, closedPier: view.closedPier,
-          })}
-          onPosition={setPosition} interact={interact} actionLabel={action?.label ?? null}>
-          {view.phase === "audit" && (
-            <AuditPanel view={view} remaining={view.auditMs - elapsed} send={send} reconnecting={reconnecting} />
+    <div className="shift-root">
+      <WorldBoard
+        active={active}
+        advance={(mask, ms) => ({
+          players: movement.advance(mask, ms), ownSlot: view.me.slot,
+          crates: view.crates, closedPier: view.closedPier, names,
+        })}
+        onPosition={setPosition} interact={interact}
+        overlay={<>
+          <TopHud
+            left={<>
+              <CargoPill delivered={view.delivered} />
+              <ClockPill ms={view.clockMs} receivedAt={receivedAt} />
+            </>}
+            right={<>
+              {reconnecting && <ConnectionPill />}
+              <RoleChip role={role} onPress={() => setReveal("manual")} />
+              <SettingsButton onPress={openSettings} />
+            </>}
+            banner={view.closedPier && (
+              <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
+            )} />
+          <Toast notice={notice} />
+        </>}
+        info={<>
+          <Objective text={objectiveFor(view, shared)} />
+          {held && view.me.carrySeal && (
+            <HeldCrate crate={held} seal={view.me.carrySeal} verified={view.me.verified}
+              onDrop={canAct ? () => send("interact", "drop") : undefined} />
           )}
-        </WorldBoard>
+        </>}
+        side={<>
+          <EvidenceButton count={evidenceCount} attention={Boolean(found && !shared)}
+            onPress={() => setEvidenceOpen(true)} />
+          <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
+        </>} />
 
-        <aside className="card game-panel">
-          <h2>{view.me.role === "smuggler" ? "Delay the shipment" : "Load three verified crates"}</h2>
-          <p>{view.me.role === "smuggler"
-            ? "Carry a crate to a stamp table by either pier to swap its seal."
-            : "Pick up a crate at the Warehouse, inspect it at the Weighhouse, then load it at either pier."}</p>
-
-          {view.me.role === "smuggler" && <p className="notice">Seal swaps available · {view.me.sabotageLeft}</p>}
-          {held && <div className="held">
-            <div><strong>Crate {held.id + 1}</strong>
-              <span>{view.me.carrySeal} seal · {held.kg} kg · {view.me.verified ? "Verified" : "Needs inspection"}</span>
-            </div>
-            <button className="secondary" type="button" onClick={() => send("interact", "drop")}
-              disabled={reconnecting || view.phase !== "shift"}>Drop crate</button>
-          </div>}
-          {notice && <p className="notice" role="status">{notice}</p>}
-          {view.closedPier && <p className="notice warning">
-            {pierLabel(view.closedPier)} closed · {timeText(view.remainingClosureMs - elapsed)}
-          </p>}
-          <div className="game-evidence">
-            <h3>Evidence</h3>
-            <EvidenceList view={view} />
-            {view.auditReport && <p className="notice">{view.auditReport}</p>}
-            {found && !shared && (
-              <button className="secondary" type="button" disabled={reconnecting || view.phase !== "shift"}
-                onClick={() => send("share")}>Share seal mismatch</button>
-            )}
-            {!view.auditUsed && view.evidence.length > 0 && view.phase === "shift" && (
-              <button className="secondary" type="button" disabled={reconnecting}
-                onClick={() => send("audit")}>Call audit</button>
-            )}
-          </div>
-          <small className="desktop-hint">WASD or arrow keys to move · E to interact</small>
-        </aside>
-      </div>
-    </section>
+      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)} />}
+      {evidenceOpen && view.phase === "shift" && (
+        <EvidenceSheet view={view} reconnecting={reconnecting} send={send} onClose={() => setEvidenceOpen(false)} />
+      )}
+      {view.phase === "audit" && (
+        <AuditSheet view={view} receivedAt={receivedAt} reconnecting={reconnecting} send={send} />
+      )}
+      {reconnecting && <ReconnectOverlay onLeave={leave} />}
+    </div>
   )
 }
 
@@ -166,7 +159,11 @@ const trainingCrate: CrateView = {
   id: 0, position: CRATES[0].position, carrier: null, loaded: false, expectedSeal: "Square", kg: 12,
 }
 
-export function PracticeScreen({ exit }: { exit: () => void }) {
+export function PracticeScreen({ exit, paused, openSettings }: {
+  exit: () => void
+  paused: boolean
+  openSettings: () => void
+}) {
   const avatar = useRef<Point>({ x: -2.9, z: -1.65 })
   const [position, setPosition] = useState(avatar.current)
   const [carrying, setCarrying] = useState(false)
@@ -177,32 +174,41 @@ export function PracticeScreen({ exit }: { exit: () => void }) {
     if (carrying) setDone(true)
     else setCarrying(true)
   }
+  const choice: ContextChoice | null = nearby && !done
+    ? carrying ? { verb: "Inspect seal", icon: "scale" } : { verb: "Pick up", icon: "hand" }
+    : null
 
   return (
-    <section className="shift">
-      <header className="shift-status">
-        <div><small>Learn the market</small><strong>Practice</strong></div>
-        <button className="secondary" type="button" onClick={exit}>Back to rooms</button>
-      </header>
-      <div className="game-layout">
-        <WorldBoard active={!done} onPosition={setPosition} interact={interact}
-          actionLabel={nearby ? carrying ? "Inspect seal" : "Pick up crate" : null}
-          advance={(mask, ms) => {
-            avatar.current = step(avatar.current, mask, ms)
-            return {
-              ownSlot: 0, players: [{ slot: 0, position: avatar.current }],
-              crates: [{ ...trainingCrate, carrier: carrying ? 0 : null }],
-            }
-          }} />
-        <aside className="card game-panel">
-          <h2>{done ? "Crate verified" : carrying ? "Go to the Weighhouse" : "Pick up a crate"}</h2>
-          <p>{done ? "You matched the square seal. In a shift, load verified crates at either open pier."
-            : carrying ? "Carry the crate to the scale and inspect its seal."
-              : "Move toward the crate at the Warehouse. The action button lights up when you are close enough."}</p>
-          {done ? <button type="button" className="primary" onClick={exit}>Back to rooms</button>
-            : <small className="desktop-hint">WASD or arrow keys to move · E to interact</small>}
-        </aside>
-      </div>
-    </section>
+    <div className="shift-root">
+      <WorldBoard
+        active={!done && !paused} onPosition={setPosition} interact={interact}
+        advance={(mask, ms) => {
+          avatar.current = step(avatar.current, mask, ms)
+          return {
+            ownSlot: 0, players: [{ slot: 0, position: avatar.current }],
+            crates: [{ ...trainingCrate, carrier: carrying ? 0 : null }],
+          }
+        }}
+        overlay={
+          <TopHud
+            left={<>
+              <div className="pill"><Icon name="practice" /><span>Practice</span></div>
+              <button type="button" className="pill" onClick={exit}>Back to rooms</button>
+            </>}
+            right={<SettingsButton onPress={openSettings} />} />
+        }
+        info={<>
+          <Objective text={done
+            ? "Crate verified. You matched the square seal. In a shift, load verified crates at either open pier"
+            : carrying ? "Carry the crate to the Weighhouse and inspect its seal"
+              : "Move to the crate at the Warehouse, then pick it up"} />
+          {(carrying || done) && <HeldCrate crate={trainingCrate} seal="Square" verified={done} />}
+        </>}
+        side={done
+          ? <button type="button" className="primary context-action" onClick={exit}>
+            <Icon name="check" size={26} /><span className="verb">Back to rooms</span>
+          </button>
+          : <ContextAction choice={choice} pending={false} blocked={paused} onPress={interact} />} />
+    </div>
   )
 }
