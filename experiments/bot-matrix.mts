@@ -141,6 +141,12 @@ const SUITES: Record<string, Suite> = {
     investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
     policies: ["idle", "cooperative"], seeds: 3,
   },
+  // E1A-0: carry expiries by ordered destination. The final Port shift preset, both layouts, 4/6/8 seats, paired by seed, more seeds.
+  "port-route": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"], carryFixes: [true], scaleCapacities: [0],
+    investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
+    policies: ["idle", "cooperative"], seeds: 8,
+  },
   "port-control": {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["classic"],
     etiquette: [true], shares: [true], policies: ["idle", "cooperative"], seeds: 2,
@@ -588,7 +594,17 @@ async function runWorker(suite: Suite) {
       if (process.env.E2_JAM_COOLDOWN_MS) this.jamCooldownMs = Number(process.env.E2_JAM_COOLDOWN_MS)
       if (process.env.E2_JAM_MS) this.jamMs = Number(process.env.E2_JAM_MS)
     }
+    /**
+     * E1A-0 counterfactual (E1A_BALANCED_ORDERS=1): the shipped room draws a single replacement order with chooseDestinations(1), which
+     * always returns West (a batch of one is never shuffled). This draws each replacement order West or East from the round's seed
+     * instead. Off by default, so every earlier suite and the parity digest are unchanged.
+     */
+    singleDraws = 0
     protected chooseDestinations(count: number) {
+      if (count === 1 && process.env.E1A_BALANCED_ORDERS) {
+        const seed = Math.imul(this.destinationSeed + ++this.singleDraws * 2654435761, 1664525) + 1013904223 >>> 0
+        return [(seed >>> 12) % 2 === 0 ? "west" : "east"] as ("west" | "east")[]
+      }
       const piers = Array.from({ length: count }, (_, index) => (index % 2 === 0 ? "west" : "east") as "west" | "east")
       let seed = this.destinationSeed
       for (let index = piers.length - 1; index > 0; index--) {
@@ -697,6 +713,7 @@ async function runWorker(suite: Suite) {
     room.configureSabotage(host, config.sabotage)
     room.configureScale(host, config.scale)
     room.destinationSeed = config.seed * 7919 + config.smugglerSeat
+    room.singleDraws = 0
     room.tideSeed = config.seed * 104729 + config.smugglerSeat
     room.tideWindowS = suite.tideWindowS ?? [30, 120]
     const roster = [...room.players.values()]
@@ -770,6 +787,10 @@ async function runWorker(suite: Suite) {
     // P6: verified crates held while the tide kept a pier shut, with what the crate's order allowed, and seat time spent waiting.
     const tideSeen = new Map<number, { destination: string | null }>()
     let tideWaitMs = 0
+    const carrierBefore = new Map<number, number | null>()
+    /** [crate, destination, "pick" | "expire", 1 for a Crew carrier] */
+    const carryLog: [number, string | null, string, number][] = []
+    let storySeen = 0
     const idleTicks = new Map<number, number>()
     const activeTicks = new Map<number, number>()
     const lastAt = new Map<number, { x: number; z: number }>()
@@ -792,6 +813,16 @@ async function runWorker(suite: Suite) {
       if (config.policy === "hoarder" && room.phase === "shift") hoard(human, level)
       actedTick.clear()
       room.tick()
+      // E1A-0: carries and carry-time expiries by the crate's ordered destination (observation only, never read back by the room).
+      for (const crate of room.cargo) {
+        const before = carrierBefore.get(crate.id) ?? null
+        if (crate.carrier !== null && before === null) carryLog.push([crate.id, crate.destination, "pick", crate.carrier === smugglerSeat.slot ? 0 : 1])
+        carrierBefore.set(crate.id, crate.carrier)
+      }
+      for (; storySeen < room.story.length; storySeen++) {
+        const line = room.story[storySeen]
+        if (line.kind === "returned" && line.crate !== null) carryLog.push([line.crate, room.cargo[line.crate].destination, "expire", line.slot === smugglerSeat.slot ? 0 : 1])
+      }
       if (room.tide?.stage === "closed" && room.closure && room.phase === "shift") {
         for (const player of room.players.values()) {
           const crate = player.carry === null ? null : room.cargo[player.carry]
@@ -991,6 +1022,7 @@ async function runWorker(suite: Suite) {
       carryFix: config.carryFix,
       scaleCapacity: config.scaleCapacity,
       expiriesSmuggler: story.filter((line) => line.kind === "returned" && line.slot === smugglerSeat?.slot).length,
+      carryLog,
       expiriesCrew: story.filter((line) => line.kind === "returned" && line.slot !== smugglerSeat?.slot).length,
       quota: room.port ? portQuota(config.seats, config.layout) : null,
       served: room.port?.served ?? null,
