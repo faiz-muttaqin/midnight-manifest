@@ -221,10 +221,12 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               <option value="single">Standard · instant inspection</option>
               <option value="shared">Shared scale (experiment)</option>
+              <option value="checks">Shared scale, quick or full check (experiment)</option>
             </select>
             <p id="scale-description" className="field-hint">
               {view.scale === "single" ? "Any number of seats can inspect crates at once, instantly."
-                : "The scale inspects one crate at a time and an inspection takes 2 s. Seats wait for it. Results are the same."}
+                : view.scale === "shared" ? "The scale inspects one crate at a time and an inspection takes 2 s. Seats wait for it. Results are the same."
+                  : "One crate at a time. A quick check takes 1 s and skips the seal. A full check takes 3 s and verifies it. A swapped crate loaded after only a quick check is smuggled aboard, and the Smuggler wins when the ship leaves, unless an audit recalls it."}
             </p>
             <label htmlFor="harbour">Harbour events</label>
             <select id="harbour" value={view.harbour} disabled={reconnecting} aria-describedby="harbour-description"
@@ -279,6 +281,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
         {!isHost && view.scale === "shared" && <p>Weighhouse · Shared scale: one crate at a time</p>}
+        {!isHost && view.scale === "checks" && <p>Weighhouse · Shared scale: quick check (1 s) or full check (3 s)</p>}
         {!isHost && view.orders === "manifest" && <p>Orders · Each crate is ordered to one pier</p>}
         {!isHost && view.harbour === "tide" && <p>Harbour events · One tide window closes a pier for 15 s</p>}
         {!isHost && view.investigation !== "M0" &&

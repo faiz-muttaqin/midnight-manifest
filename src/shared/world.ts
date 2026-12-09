@@ -84,9 +84,16 @@ export const TIDE_LATEST_MS = 120_000
  * limit on how many seats use the Weighhouse at once. `shared` serves one crate at a time: an inspection is a
  * timed job at the scale (fictional duration), seats wait for a free scale, and the result is the same as before.
  */
-export type ScaleId = "single" | "shared"
-export const SCALES: readonly ScaleId[] = ["single", "shared"]
+export type ScaleId = "single" | "shared" | "checks"
+export const SCALES: readonly ScaleId[] = ["single", "shared", "checks"]
 export const SCALE_CHECK_MS = 2_000
+/**
+ * B2 (`checks`): the shared scale with two kinds of check. A quick check (1 s) lets a crate load without verifying
+ * its seal. A full check (3 s) verifies it as the Standard inspection does. See docs/g0-pacing-report.md for the
+ * scoring and goal contract: a swapped crate loaded after only a quick check is smuggled aboard.
+ */
+export const QUICK_CHECK_MS = 1_000
+export const FULL_CHECK_MS = 3_000
 
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |

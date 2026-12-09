@@ -27,6 +27,11 @@ export class BotMemory {
   cargoChangedAt = 0
   arrivedCount = 0
 
+  /** Every seat seen carrying each crate. A crate others have handled gets a full check at the shared scale. */
+  handlers = new Map<number, Set<number>>()
+  /** The check this bot chose for the crate it carries, so the choice holds while it walks and waits. */
+  checkChoice: { crate: number; action: "weigh" | "quick" } | null = null
+
   /** A new round or a rematch. The role stays until the next view shows it. */
   reset() {
     this.targetCrate = null
@@ -41,6 +46,8 @@ export class BotMemory {
     this.startedAt = null
     this.cargoChangedAt = 0
     this.arrivedCount = 0
+    this.handlers.clear()
+    this.checkChoice = null
   }
 
   /** Stores this tick's positions for the next decision. Called after the goals have run. */
