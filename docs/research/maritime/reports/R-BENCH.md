@@ -1,8 +1,8 @@
 # R-BENCH: co-op logistics and deduction pacing
 
-Status: submitted, needs verification (see "What was not done")
+Status: reviewed, accepted with corrections by [R-QA-01](R-QA-01.md); corrections applied 2026-12-10 (see "Corrections after R-QA-01")
 Author role: game design researcher / benchmark analyst (AI agent, Claude Sonnet 5.5)
-Reviewer: none yet
+Reviewer: R-QA-01
 Date: 2026-12-09
 Base commit: a91aa43 (main after PR #29)
 Decision question: which pacing and interdependence principles from co-op logistics and social deduction games should fix the current choice-free 15 to 30 second round, and which should wait for the campaign mode?
@@ -17,16 +17,28 @@ Budget and exclusions: 45 pages read (23 Part A, 22 Part B; roughly half are sto
 - Evidence states: E = examined (text read), L = located only (search snippet, not read), X = inaccessible. Tags F/I/H/P/U follow [research-guidelines](../research-guidelines.md).
 - Store pages and publisher news are advertised copy, not developer evidence. Wikipedia is secondary. Dates are publication dates shown on the page.
 
+## Corrections after R-QA-01
+
+Applied from the independent review in [R-QA-01](R-QA-01.md), "R-BENCH: accept with corrections". Evidence checks for items 2 to 5 were repeated by a second delegated page read on 2026-12-10, not by opening the raw pages myself.
+
+1. **Executive step 1 is superseded.** Demand waves alone failed G0 screening: median about 170 s, with seats about 93 to 95% idle, and the end set by the schedule rather than by play ([G0 pacing report](../../../g0-pacing-report.md), [integrated plan](../integrated-plan.md)). Waves add waiting, not decisions. This report predates those results. Do not treat step 1 as the first change.
+2. **FA-01 and FA-03 now carry locators and short quotes.** R-QA-01 did not find the phrases; the repeat read found them, under "WHY: Make players work as an actual team" (A1) and "TOO MANY COOKS" (A3). The claims are re-worded to track the sources.
+3. **FA-02 reason corrected** to the source's own reason (see row).
+4. **FB-05:** "roughly 1,000" removed.
+5. **FA-10:** "stayed in one area" is now quoted; greyboxing is limited to what the page says.
+6. **Evidence weight.** The Overcooked material is one developer account (A1) plus one postmortem (A3), with an interview (A2) for score bands. The Overcooked pattern is the best documented in this packet, not "the strongest" evidence for a fix. No human data exists for our game yet.
+7. **Open question, O3 order.** R-BENCH put soft station capacity (O3) last because queues are the easiest way to create waiting. [R-OPS-01](R-OPS-01.md) P3 ranks O3 (with O6) second, and the integrated plan places the shared scale second. R-OPS-01 admits queue evidence is missing. This disagreement is unresolved: Q5 should run before any O3 default or ordering is fixed.
+
 ## Executive decision
 
-**Recommendation (P, medium confidence).** The short round is a work-content problem, not a duration problem. Three independent crate chains give each seat roughly 12 to 25 seconds of serial work (I, derived from the simulation baseline medians of 15.2 to 24.4 s with 2.1 to 2.7 seats loading). The strongest transferable pattern across the benchmarks is the one Overcooked's designer documents: **more concurrent work than hands, delays that force a choice, and a mid-round disruption that breaks routine** (A1, A3). None of the three exists in the current Standard rules. Pier prep (B2) adds a small optional delay but no scarcity.
+**Recommendation (P, medium confidence).** The short round is a work-content problem, not a duration problem. Three independent crate chains give each seat roughly 12 to 25 seconds of serial work (I, derived from the simulation baseline medians of 15.2 to 24.4 s with 2.1 to 2.7 seats loading). The best documented transferable pattern across the benchmarks is the one Overcooked's designer describes (one developer account plus one postmortem, no human data for our game): **more concurrent work than hands, delays that force a choice, and a mid-round disruption that breaks routine** (A1, A3). None of the three exists in the current Standard rules. Pier prep (B2) adds a small optional delay but no scarcity.
 
-So the order to test is:
+So the order proposed at the time of writing was the following. **Step 1 is superseded (see correction 1); steps 2 to 4 stand as proposals, and step 4 is disputed (correction 7).**
 
-1. **Demand over hands in waves** (G0b plus O1): orders arrive over the shift so that open jobs briefly exceed idle seats, with explicit quiet windows (see Q1, Q2).
+1. ~~**Demand over hands in waves** (G0b plus O1): orders arrive over the shift so that open jobs briefly exceed idle seats, with explicit quiet windows (see Q1, Q2).~~ Superseded: waves alone lengthen the round without adding decisions.
 2. **Destination orders** (O2): crates differ in where they must go, so the pier is a decision, not a default.
 3. **One seeded, warned, recoverable natural disruption** (O5), tested separately from the Smuggler's station jam.
-4. **Soft station capacity** (O3) last, because queueing is the easiest way to manufacture waiting.
+4. **Soft station capacity** (O3) last, because queueing is the easiest way to manufacture waiting. Open question against R-OPS-01 P3, which ranks it second.
 
 **What would falsify this.** If paired-seed harness runs with a human-like proxy show that adding concurrent demand raises duration but not distinct decisions per seat per minute, or if playtesters report the extra load as chores, the work-content thesis is wrong and the problem is elsewhere (for example no credible Smuggler window).
 
@@ -91,16 +103,16 @@ So the order to test is:
 
 | ID | T | Finding | Source and locator | State, confidence |
 | --- | --- | --- | --- | --- |
-| FA-01 | F | Overcooked playtests showed players settling into fixed roles and repeating one action for a whole level. The designer's fixes: more tasks than players, timed delays (pots, returning plates) that force "wait or start the next order", and mid-level disruptions (sliding counters, an earthquake, moving floors). | A1, "Why" section bullets and "Disruptions" paragraph; A3, "Too many cooks" | E, high |
-| FA-02 | F | The original design used three lives lost per missed order. Players felt they were always failing. It became a timed round where misses cost a minor score deduction. Convention feedback drove this. | A1, "Scoring"; A3, "Too many cooks" | E, high |
-| FA-03 | F | Stated pressure goal: too many tasks for the number of players, with several timers so the kitchen can unravel quickly. | A3, "Too many cooks" | E, high |
+| FA-01 | F | The designer says players could fall into familiar roles and finish a level by performing the same action on repeat (A1: "the same action on repeat"). His team's responses: generally keeping more actions available than players (A1: "more actions to perform than players available"), so players split their time; adding delays on pots and plates, with a choice between staying at the pot and starting the next order at the risk of a fire (the "delay" framing is mine); and disruptions (sliding counters, an earthquake separating players, rats, floating counters, moving ice floes). A3 adds that players sometimes solved a level then repeated one task. | A1, "WHY: Make players work as an actual team", bullets and "Disruptions:"; A3, "TOO MANY COOKS" | E, high |
+| FA-02 | F | The original design used three lives lost per missed order. It became a time limit to serve as many orders as possible, with a minor deduction for misses. A1's stated reason: a general sense from players that they were constantly failing. A3 separately says people got bogged down with lives and that the timer won out from lessons at conventions and expos. | A1, "Scoring:" lead-in; A3, "TOO MANY COOKS" | E, high |
+| FA-03 | F | Duncan describes the design goal as having too many tasks for the number of players, with many timers so "the whole thing can unravel fairly quickly". | A3, "TOO MANY COOKS" | E, high |
 | FA-04 | F | Orders arrive as a queue of several at once, each with a short window; wrongly served orders earn nothing. Queue length limit and timer values are not stated in any readable source. | A4, Gameplay | E, medium (secondary) |
 | FA-05 | F | A third-party guide to the All You Can Eat edition says a fuller order bar gives a bigger bonus, an expired order costs a significant deduction and combos break on expiry. No numbers given. Search snippets (not read) say Overcooked 2 unlock thresholds differ for solo and co-op but disagree on values. | A7; A8 | E (A7), L (A8), low | 
 | FA-06 | F | Each of 30+ levels had separate score boundaries for 1, 2, 3 and 4 players. Small changes to movement or chopping speed forced recalibration, repeated in the final weeks. | A2, level design answer | E, high |
 | FA-07 | F | Solo play: one player controls two chefs and can switch. Overcooked 2 adds throwing, online play and new hazards; Wikipedia says throwing was added to reduce idle time and speed co-op, but this is not a developer quote. | A4, Gameplay; A5, Gameplay and Development | E, medium |
 | FA-08 | F | Readability: hidden pot contents caused "what's in this one" arguments. The fix was icons, capped items per pot, blocked unprepared ingredients and icon-only UI. Layouts stay compact so the camera does not pull back. | A1, "Freedom and restriction"; A3, "Kitchen nightmares" | E, high |
 | FA-09 | F | Levels are designed backwards from the intended experience, with mechanics and levels developed together; a mechanic change sometimes scrapped a level. Documented influences named by the designer: Space Team, Storage Inc and Lovers in a Dangerous Spacetime. | A1 "Level design"; A2 | E, high |
-| FA-10 | F | Moving Out 2 cut a hamster-wheel mechanic because one player ran in place and stayed in one area. New mechanics must pass a test: do players communicate more. Over 200 external sessions, with levels greyboxed and playtested before art. | A9, "Finding the fun" paragraphs 4 and 9 | E, high |
+| FA-10 | F | Moving Out 2 cut a hamster-wheel mechanic: one player running in place was boring and "they'd stay in that area most of the level". New mechanics must pass a test: do players communicate more. The team says it playtested over 200 times with external players. Greyboxes are playtested internally and externally before art, but the page says levels usually go straight into the engine and only sometimes get sketches, so "every level is greyboxed" is not claimed. | A9, "Finding the fun while making it accessible" | E, high |
 | FA-11 | F | Moving Out 2 reuses one grab input for new objects so new experiences do not need new controls. A shared drone lets one player steer while another carries. | A9, paragraphs 5 and 6 | E, high |
 | FA-12 | F | Difficulty: scales with team size per the publisher FAQ; assist mode can be toggled on and off at any time without losing progress; per-level assist items. The lead designer says raising challenge too late "was a bit of a turn off", so progression was rebuilt to be less linear. Short score-attack levels act as breaks. | A14 (Cross-play); A9 paragraph 12; A10; A11 Q2 and Q3 | E, high for statements, medium for effect |
 | FA-13 | F | Moving Out 2 reception: IGN found co-op "challenging and charming" but single-player less fun; Push Square found it a little repetitive. Reviewer anecdotes, not representative. | A13, Reception | E, low |
@@ -140,7 +152,7 @@ So the order to test is:
 | FB-02 | F | Default options per community protocol docs (version unstated, not official): 1 common, 1 long and 2 short tasks, kill cooldown 45 s, 1 emergency meeting with a 15 s emergency cooldown, discussion 15 s, voting 120 s, 1 impostor, 10 players. A 2018 developer post states a discussion lock default of 15 s, range 0 to 120. | B9 table rows; B4 "Discussion timer" | E, medium (defaults changed over versions) |
 | FB-03 | F | Meetings start by reporting a body or pressing an emergency button; the number of emergency meetings is a host setting. Impostors have fake tasks, vents, sabotage and door closing as cover. Crew win by completing all tasks or ejecting all impostors; impostors win by parity or an unresolved critical sabotage. | B8 Gameplay; B7 How to play | E, high |
 | FB-04 | F | A discussion lock was added because public lobbies went to discussion and voted immediately; an optional 1 to 5 minute voting timer was added to reduce AFK and stubborn lobbies; an emergency-meeting cooldown setting followed. | B4; B5; B6 | E, high |
-| FB-05 | F | Innersloth is reported to have said impostors won 57.69% of games and crew 42.31% (December 2020). Sample, rule sets and explanation are not stated in the article and I did not open the tweet. A single player's roughly 1,000 game log found 133 wins in 207 impostor games. | B10 | E (secondary), low |
+| FB-05 | F | Innersloth is reported to have said impostors won 57.69% of games and crew 42.31% (December 2020). Sample, rule sets and explanation are not stated in the article and I did not open the tweet. One fan's record: 133 wins in 207 impostor games (not comparable with the official figure). | B10 | E (secondary), low |
 | FB-06 | F | Dead players keep a role: ghosts can still do tasks or sabotage (Wikipedia), and in VR ghosts got limited one-way communication so the dead are not idle. | B8 Gameplay; B2 "What VR gave Among Us" | E, medium |
 | FB-07 | F | A developer of a different game argues Among Us works because action is long and discussion short, giving toxic players fewer chances to ruin a round, and that events must be easy to describe afterwards. Opinion, not a study. | B1 "What Among Us got right", "Oddity of meta-gameplay" | E, low |
 | FB-08 | F | Project Winter: survivors repair two objectives then call rescue, and Wikipedia gives a 30 minute limit. The developer says good traitors hold a slight advantage "once the mid-game point arrives" and that an exile vote was added mid-development to limit traitor reach. Early prototype with only survivors produced little conflict. | B13 Gameplay; B11 traitor curve, exile and early design answers | E, medium |
