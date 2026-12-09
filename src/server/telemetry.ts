@@ -34,7 +34,7 @@ export const TELEMETRY_EVENTS = [
 ] as const
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number]
 
-const INTERACTION_LABELS = ["take", "drop", "weigh", "stamp", "load", "prep"] as const
+const INTERACTION_LABELS = ["take", "drop", "weigh", "quick", "stamp", "load", "prep"] as const
 const ACTION_LABELS = [...INTERACTION_LABELS, "audit", "start", "other"] as const
 export type ActionLabel = (typeof ACTION_LABELS)[number]
 
@@ -54,6 +54,7 @@ export const REJECTION_REASONS = [
   "already_prepared",
   "wrong_pier",
   "scale_busy",
+  "already_checked",
 ] as const
 export type RejectionReason = (typeof REJECTION_REASONS)[number]
 
@@ -75,7 +76,7 @@ export type TelemetryFields = {
     cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; scale?: ScaleId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
-  crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
+  crate_inspect: { crate: number; outcome: "verified" | "mismatch" | "quick" }
   crate_load: { crate: number; pier: Pier }
   crate_return: { crate: number; cause: "timeout" | "departed" }
   pier_prepared: { pier: Pier }
@@ -146,7 +147,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
-  crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch"]) },
+  crate_inspect: { crate: crateId, outcome: oneOf(["verified", "mismatch", "quick"]) },
   crate_load: { crate: crateId, pier: oneOf(PIER_NAMES) },
   crate_return: { crate: crateId, cause: oneOf(["timeout", "departed"]) },
   pier_prepared: { pier: oneOf(PIER_NAMES) },

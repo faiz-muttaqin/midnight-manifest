@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, WavePill, ScalePill, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, WavePill, ScalePill, ScaleLog, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -29,7 +29,11 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
     return view.jobs === "prep" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0
       ? { action: "prep", verb: "Prepare pier", icon: "lantern" } : null
   }
-  if (within(position, weighhouse)) return { action: "weigh", verb: "Inspect seal", icon: "scale" }
+  if (within(position, weighhouse)) {
+    if (view.scale !== "checks") return { action: "weigh", verb: "Inspect seal", icon: "scale" }
+    // With quick and full checks, the full check is the main action; the quick check is offered beside it.
+    if (view.crates[view.me.carry]?.check !== "full") return { action: "weigh", verb: "Full check (3 s)", icon: "scale" }
+  }
   if (view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
     PIERS_LIST.some((pier) => within(position, stamps[pier]))) {
     return { action: "stamp", verb: "Swap seal", icon: "stamp" }
@@ -49,6 +53,9 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   const { carry, verified, role, sabotageLeft, found, job } = view.me
   if (job) {
     if (job.action === "check") return "Inspecting at the scale. Stay close until it finishes"
+    if (job.action === "quick" || job.action === "full") {
+      return (job.action === "quick" ? "Quick check" : "Full check") + " at the scale. Stay close until it finishes"
+    }
     return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier!) + ". Stay close until it finishes"
   }
   if (carry === null) {
@@ -64,6 +71,7 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
   }
   if (!verified) {
+    if (view.scale === "checks") return "Check it at the scale: a quick check is fast but skips the seal" + stamp
     return (view.scale === "shared" && view.scaleState.by !== null ? "The scale is busy. Wait beside it, then inspect the crate" : "Inspect it at the Weighhouse") + stamp
   }
   const destination = view.crates[carry].destination
@@ -127,6 +135,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   }, [view.phase])
 
   const action = nearbyAction(view, position)
+  const quickCheck = view.scale === "checks" && view.phase === "shift" && !view.me.job && view.me.carry !== null &&
+    view.crates[view.me.carry]?.check === "none" && within(position, getLayout(view.layout).weighhouse)
   const role = view.me.role ?? "crew"
   const held = view.me.carry === null ? null : view.crates[view.me.carry]
   const found = view.me.found
@@ -155,7 +165,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <TopHud
             left={<>
               <CargoPill delivered={view.delivered} total={view.crates.length} />
-              {view.scale === "shared" && view.phase === "shift" && (
+              {view.scale !== "single" && view.phase === "shift" && (
                 <ScalePill state={view.scaleState} receivedAt={receivedAt} names={names} />
               )}
               {view.nextWave && view.phase !== "intro" && (
@@ -183,6 +193,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         </>}
         info={<>
           <Objective text={objectiveFor(view, shared)} />
+          {view.scale === "checks" && <ScaleLog log={view.scaleLog} names={names} />}
           {held && view.me.carrySeal && (
             <HeldCrate crate={held} seal={view.me.carrySeal} verified={view.me.verified}
               onDrop={canAct ? () => send("interact", "drop") : undefined} />
@@ -191,6 +202,12 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         side={<>
           <EvidenceButton count={evidenceCount} attention={Boolean(found && !shared)}
             onPress={() => setEvidenceOpen(true)} />
+          {quickCheck && (
+            <button type="button" className="secondary quick-check" disabled={!canAct || paused || pending}
+              onClick={() => { if (canAct && !guard.current) { begin(); send("interact", "quick") } }}>
+              <Icon name="scale" size={20} /><span>Quick check (1 s)</span>
+            </button>
+          )}
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
@@ -212,7 +229,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
 
 const trainingCrate: CrateView = {
   id: 0, position: CRATES[0].position, carrier: null, loaded: false, expectedSeal: "Square", kg: 12,
-  arrived: true, destination: null,
+  arrived: true, destination: null, check: "none",
 }
 
 export function PracticeScreen({ exit, paused, openSettings }: {

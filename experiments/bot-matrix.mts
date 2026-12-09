@@ -28,7 +28,7 @@ type Config = {
   arrival: "start" | "waves"
   orders: "any" | "manifest"
   /** Weighhouse variant (G0 card P3). The default is `single`. */
-  scale: "single" | "shared"
+  scale: "single" | "shared" | "checks"
   /** Bot teammate etiquette (G0). The pre-G0 behaviour is `false`. */
   etiquette: boolean
   smugglerSeat: number
@@ -63,6 +63,12 @@ const SUITES: Record<string, Suite> = {
   // G0: cargo waves (O1) and manifest orders (O2) alone and combined, with bot etiquette off and on, against the
   // default. Idle and cooperative human proxies, human Crew and human Smuggler, both cargo profiles.
   // G0 card P3, step B1: the shared scale (capacity only) alone and with waves, orders and pier prep, against the default Weighhouse.
+  // G0 B2: quick or full checks (with the audit recall) against the capacity-only scale and the default, with a suspicious Crew proxy that
+  // calls an audit as soon as it can.
+  "g0-checks": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
+    arrivals: ["start", "waves"], scales: ["single", "shared", "checks"], etiquette: [true], policies: ["idle", "cooperative", "suspicious"], seeds: 3,
+  },
   "g0-scale": {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
     arrivals: ["start", "waves"], orders: ["any", "manifest"], scales: ["single", "shared"], jobs: ["standard", "prep"], etiquette: [true],
@@ -179,6 +185,11 @@ function summariseG0(rounds: any[]) {
       smugglerWins: group.filter((round) => round.winner === "smuggler").length,
       queueWaitP50: waits.length ? percentile(waits, .5) : null, queueWaitP90: waits.length ? percentile(waits, .9) : null,
       findings: group.reduce((sum, round) => sum + round.findings, 0),
+      checks: group.reduce((sum, round) => sum + round.checksQuick + round.checksFull, 0),
+      fullShare: round1(group.reduce((sum, round) => sum + round.checksFull, 0) /
+        Math.max(1, group.reduce((sum, round) => sum + round.checksQuick + round.checksFull, 0))),
+      smuggledAboard: group.reduce((sum, round) => sum + round.smuggled, 0),
+      recalled: group.reduce((sum, round) => sum + round.recalled, 0),
       // Decisions per seat per minute: accepted meaningful actions divided by seats and round minutes.
       actionsPerSeatMinute: mean(group.map((round) => (round.events as unknown[]).length / round.seats / (round.seconds / 60))),
       blockedSecondsPerRound: mean(group.map((round) => (round.blockedWaits as number[]).reduce((a, b) => a + b, 0) / 1000)),
@@ -306,7 +317,7 @@ async function runWorker(suite: Suite) {
     actedTick.add(player.slot)
     if (action === "stamp" && player.role === "smuggler") smugglerAttempts++
     if (rejected > before) return
-    if (action === "take" || action === "weigh" || action === "stamp" || action === "drop") {
+    if (action === "take" || action === "weigh" || action === "quick" || action === "stamp" || action === "drop") {
       events.push([player.slot, String(action), room.time - roundStart])
       if (action === "take" && player.role === "smuggler" && charges > 0) smugglerTakes++
     }
@@ -405,14 +416,15 @@ async function runWorker(suite: Suite) {
     for (let index = 0; index < 9_000 && room.phase !== "results"; index++) {
       if (room.phase === "meeting" || room.phase === "audit") meetingMs += TICK_MS
       room.time += TICK_MS
-      if (config.policy === "suspicious" && room.phase === "shift" && room.evidence.length && !room.auditUsed) {
+      if (config.policy === "suspicious" && room.phase === "shift" && !room.auditUsed) {
         room.startAudit(() => {})
       }
       if (config.policy === "hoarder" && room.phase === "shift") hoard(human, level)
       actedTick.clear()
       room.tick()
-      if (config.scale === "shared" && room.phase === "shift") {
-        const using = [...room.players.values()].find((player: any) => player.job?.action === "check")
+      if (config.scale !== "single" && room.phase === "shift") {
+        const using = [...room.players.values()].find((player: any) => player.job &&
+          (player.job.action === "check" || player.job.action === "quick" || player.job.action === "full"))
         for (const player of room.players.values()) {
           const crate = player.carry === null ? null : room.cargo[player.carry]
           const waiting = crate && !crate.checked && !player.job && within(player.position, level.weighhouse)
@@ -468,7 +480,7 @@ async function runWorker(suite: Suite) {
     const firstBySeat = new Map<number, number>()
     for (const [slot, kind, at] of timeline) if (meaningful(kind) && !firstBySeat.has(slot)) firstBySeat.set(slot, at / 1000)
     const workBySeat = new Map<number, number>()
-    for (const [slot, kind] of timeline) if (["take", "weigh", "load", "prepared"].includes(kind)) workBySeat.set(slot, (workBySeat.get(slot) ?? 0) + 1)
+    for (const [slot, kind] of timeline) if (["take", "weigh", "quick", "load", "prepared"].includes(kind)) workBySeat.set(slot, (workBySeat.get(slot) ?? 0) + 1)
     const totalWork = [...workBySeat.values()].reduce((sum, count) => sum + count, 0)
     const idleShare = (slots: number[]) => {
       const idle = slots.reduce((sum, slot) => sum + (idleTicks.get(slot) ?? 0), 0)
@@ -497,7 +509,7 @@ async function runWorker(suite: Suite) {
       seatsThatHelped: new Set(story.filter((line) => line.kind === "loaded" || line.kind === "prepared")
         .map((line) => line.slot)).size,
       lastLoadS: loads.length ? Math.max(...loads.map((line) => line.atMs)) / 1000 : null,
-      proxySteps: timeline.filter(([slot, kind]) => slot === human.slot && ["weigh", "load", "prepared", "swap"].includes(kind)).length,
+      proxySteps: timeline.filter(([slot, kind]) => slot === human.slot && ["weigh", "quick", "load", "prepared", "swap"].includes(kind)).length,
       proxyFirstS: firstBySeat.get(human.slot) ?? null,
       botFirstS: botFirst.length ? botFirst.sort((a: number, b: number) => a - b)[Math.floor(botFirst.length / 2)] : null,
       proxyIdleShare: idleShare([human.slot]),
@@ -508,6 +520,10 @@ async function runWorker(suite: Suite) {
       smugglerAttempts,
       wrongPier,
       blockedWaits,
+      checksQuick: room.scaleChecks.filter((entry: any) => entry.kind === "quick").length,
+      checksFull: room.scaleChecks.filter((entry: any) => entry.kind === "full").length,
+      smuggled: room.cargo.filter((crate: any) => crate.smuggled).length,
+      recalled: story.filter((line) => line.kind === "recalled").length,
       scaleBusyRefusals,
       refusalReasons,
       events: timeline,

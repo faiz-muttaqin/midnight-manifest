@@ -2,13 +2,13 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
+  CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type ScaleEntry, type StoryEvent,
 } from "../shared/protocol"
 import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, ORDERS, SCALES, SCALE_CHECK_MS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId, type ScaleId,
+  SLOW_LOAD_MS, ARRIVALS, ORDERS, SCALES, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId, type ScaleId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -41,7 +41,7 @@ type Player = {
   deliveries: number
   sharedFindings: number
   /** A timed job at a pier (B2). It completes in tick() and stops if the player leaves the pier. */
-  job: { action: "load" | "prep" | "check"; pier: Pier | null; until: number; crate: number | null } | null
+  job: { action: "load" | "prep" | "check" | "quick" | "full"; pier: Pier | null; until: number; crate: number | null } | null
 }
 
 type Reply = (text: string) => void
@@ -62,6 +62,9 @@ type Cargo = {
   arriveAt: number
   /** Manifest orders (G0): the pier this crate must go to, or null when any open pier will do. */
   destination: Pier | null
+  /** `checks` (B2): the last check this crate passed, and whether it went aboard with a swapped seal. */
+  check: "none" | "quick" | "full"
+  smuggled: boolean
 }
 
 const codeCharacters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -114,7 +117,7 @@ function prepareCargo(layout: MarketLayout, count = 3, arrival: ArrivalId = "sta
     const wave = arrival === "waves" ? waveOf(id, count) : 0
     return {
       id, position, expectedSeal: seal, seal, kg, loaded: false, carrier: null,
-      alteredAt: null, checked: false, wave, arrived: wave === 0, arriveAt: 0, destination: destinations[id] ?? null,
+      alteredAt: null, checked: false, wave, arrived: wave === 0, arriveAt: 0, destination: destinations[id] ?? null, check: "none", smuggled: false,
     }
   })
 }
@@ -145,6 +148,8 @@ export class MarketRoom extends Room {
   private arrival: ArrivalId = "start"
   private orders: OrdersId = "any"
   private scale: ScaleId = "single"
+  /** Every check at the scale this shift (`checks`), oldest first. The view shows the latest few. */
+  private scaleChecks: ScaleEntry[] = []
   /** When each pier's preparation runs out (B2). Zero when not prepared. */
   private prepared: Record<Pier, number> = { west: 0, east: 0 }
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
@@ -462,6 +467,7 @@ export class MarketRoom extends Room {
       orders: this.orders,
       scale: this.scale,
       scaleState: this.scaleState(now),
+      scaleLog: this.scaleChecks.slice(-12),
       nextWave: this.nextWave(now),
       preparedMs: {
         west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
@@ -480,8 +486,8 @@ export class MarketRoom extends Room {
       evidence: this.evidence,
       players: [...this.players.values()].map(({ slot, name, ready, online, bot }) =>
         ({ slot, name, ready, online, bot: bot !== null })),
-      crates: this.cargo.map(({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination }) =>
-        ({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination })),
+      crates: this.cargo.map(({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination, check }) =>
+        ({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination, check })),
       me: {
         slot: me.slot, role: me.role, carry: me.carry, carrySeal: held?.seal ?? null,
         verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null, vote: me.vote,
@@ -494,10 +500,11 @@ export class MarketRoom extends Room {
 
   /** The shared scale: who is inspecting, for how long, and how many seats wait beside it with a crate that has not been inspected. */
   private scaleState(now: number): RoomView["scaleState"] {
-    if (this.scale !== "shared") return { busyMs: 0, by: null, queue: 0 }
-    const using = [...this.players.values()].find((player) => player.job?.action === "check")
+    if (this.scale === "single") return { busyMs: 0, by: null, queue: 0 }
+    const using = [...this.players.values()].find((player) => player.job?.action === "check" ||
+      player.job?.action === "quick" || player.job?.action === "full")
     const waiting = [...this.players.values()].filter((player) => player !== using && player.online && !player.job &&
-      player.carry !== null && !this.cargo[player.carry].checked &&
+      player.carry !== null && (this.scale === "checks" ? this.cargo[player.carry].check !== "full" : !this.cargo[player.carry].checked) &&
       within(player.position, this.layout.weighhouse, INTERACT_RANGE + 1)).length
     return { busyMs: using?.job ? Math.max(0, using.job.until - now) : 0, by: using?.slot ?? null, queue: waiting }
   }
@@ -565,6 +572,7 @@ export class MarketRoom extends Room {
     this.auditUsed = false
     this.meeting = null
     this.sealLog = { west: new Set(), east: new Set() }
+    this.scaleChecks = []
     // Everyone reads their role during a shared intro. Nobody can move or act, and the
     // departure clock has not started. beginShift() starts all of it for every seat at once.
     this.roundEnd = 0
@@ -731,7 +739,11 @@ export class MarketRoom extends Room {
       return this.publish()
     }
     if (action === "weigh" && within(player.position, this.layout.weighhouse)) {
+      if (this.scale === "checks") return this.startCheck(player, crate, "full", reply)
       return this.scale === "shared" ? this.startInspection(player, crate, reply) : this.weigh(player, crate, reply)
+    }
+    if (action === "quick" && this.scale === "checks" && within(player.position, this.layout.weighhouse)) {
+      return this.startCheck(player, crate, "quick", reply)
     }
     if (action === "stamp" || action === "load") {
       const stations = action === "stamp" ? this.layout.stamps : this.layout.piers
@@ -758,9 +770,39 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  /**
+   * B2 (`checks`): the shared scale with two kinds of check, one at a time. Same rules as startInspection: a timed
+   * job that frees itself, validated on start and commit.
+   */
+  private startCheck(player: Player, crate: Cargo, kind: "quick" | "full", reply: Reply) {
+    const label = kind === "quick" ? "quick" : "weigh"
+    if (this.scaleState(this.now()).by !== null) {
+      return this.refuse(reply, label, "scale_busy", "The scale is in use. Wait for the check to finish.", player)
+    }
+    if (crate.check === "full" || kind === "quick" && crate.check === "quick") {
+      return this.refuse(reply, label, "already_checked", "This crate already had that check.", player)
+    }
+    player.job = { action: kind, pier: null, until: this.now() + (kind === "quick" ? QUICK_CHECK_MS : FULL_CHECK_MS), crate: crate.id }
+    reply(kind === "quick" ? "Quick check. Stay at the scale." : "Full check. Stay at the scale.")
+    this.publish()
+  }
+
+  private finishCheck(player: Player, crate: Cargo, kind: "quick" | "full", reply: Reply) {
+    this.scaleChecks.push({ crate: crate.id, kind, slot: player.slot })
+    if (kind === "full") return this.weigh(player, crate, reply)
+    // A quick check reads the lot and lets the crate go to a pier. It does not look at the seal.
+    this.track("crate_inspect", { crate: crate.id, outcome: "quick" }, player)
+    crate.checked = true
+    crate.check = "quick"
+    reply("Quick check done. The seal was not verified.")
+    this.publish()
+  }
+
   private weigh(player: Player, crate: Cargo, reply: Reply) {
     if (crate.alteredAt && player.found?.crate !== crate.id) {
       this.track("crate_inspect", { crate: crate.id, outcome: "mismatch" }, player)
+      crate.checked = false
+      crate.check = "none"
       this.recordFinding(player, crate, crate.alteredAt)
       reply("Seal mismatch. Share the evidence or inspect again to replace the seal.")
     } else {
@@ -768,6 +810,7 @@ export class MarketRoom extends Room {
       crate.seal = crate.expectedSeal
       crate.alteredAt = null
       crate.checked = true
+      crate.check = this.scale === "checks" ? "full" : "none"
       reply("Crate verified. Take it to an open pier.")
     }
     this.publish()
@@ -801,6 +844,7 @@ export class MarketRoom extends Room {
     this.track("sabotage", { pier }, player)
     this.tell("swap", player, crate.id, pier)
     crate.checked = false
+    crate.check = "none"
     player.charges--
     reply("Seal changed.")
     this.publish()
@@ -814,7 +858,8 @@ export class MarketRoom extends Room {
       return this.refuse(reply, "load", "wrong_pier",
         "This crate is ordered to " + pierLabel(crate.destination) + ". " + pierLabel(pier) + " cannot take it.", player)
     }
-    if (!crate.checked || crate.seal !== crate.expectedSeal) {
+    // B2: a quick-checked crate may load even if its seal was swapped. That is the contract's trade-off.
+    if (!crate.checked || crate.seal !== crate.expectedSeal && !(this.scale === "checks" && crate.check === "quick")) {
       if (crate.alteredAt) this.recordFinding(player, crate, crate.alteredAt)
       this.refuse(reply, "load", "needs_verification", "This crate needs verification at the Weighhouse.", player)
       return this.publish()
@@ -831,11 +876,12 @@ export class MarketRoom extends Room {
   private completeLoad(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     crate.loaded = true
     crate.carrier = null
+    crate.smuggled = this.scale === "checks" && crate.seal !== crate.expectedSeal
     player.carry = null
     player.deliveries++
     this.track("crate_load", { crate: crate.id, pier }, player)
     this.tell("loaded", player, crate.id, pier)
-    if (this.cargo.every((item) => item.loaded)) return this.finishRound("crew")
+    if (this.cargo.every((item) => item.loaded)) return this.finishRound(this.cargo.some((item) => item.smuggled) ? "smuggler" : "crew")
     reply("Crate loaded.")
     this.publish()
   }
@@ -864,7 +910,7 @@ export class MarketRoom extends Room {
         const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
         if (client) this.notice(client, text)
       }
-      const check = job.action === "check"
+      const check = job.action === "check" || job.action === "quick" || job.action === "full"
       const stopped = !player.online || player.departed ||
         (check ? !within(player.position, this.layout.weighhouse) || player.carry !== job.crate
           : this.closure?.pier === job.pier || !within(player.position, this.layout.piers[job.pier!]) ||
@@ -876,7 +922,8 @@ export class MarketRoom extends Room {
       } else if (now >= job.until) {
         player.job = null
         if (check) {
-          this.weigh(player, this.cargo[job.crate!], reply)
+          if (job.action === "check") this.weigh(player, this.cargo[job.crate!], reply)
+          else this.finishCheck(player, this.cargo[job.crate!], job.action as "quick" | "full", reply)
         } else if (job.action === "prep") {
           this.prepared[job.pier!] = now + PREPARED_MS
           this.track("pier_prepared", { pier: job.pier! }, player)
@@ -911,7 +958,8 @@ export class MarketRoom extends Room {
   }
 
   private startAudit(reply: Reply) {
-    if (this.phase !== "shift" || this.auditUsed || !this.evidence.length) return
+    // B2: a quick-checked crate already aboard is public, so it is grounds to call an audit without shared evidence.
+    if (this.phase !== "shift" || this.auditUsed || !this.evidence.length && !this.quickAboard()) return
     if (this.investigation !== "M0") return this.startMeeting(reply)
     if (this.roundEnd - this.now() <= AUDIT_MS) {
       return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
@@ -1054,6 +1102,7 @@ export class MarketRoom extends Room {
       if (now < meeting.stageEnd && waiting) return
       const ballots = [...this.players.values()].filter((player) => meeting.eligible.has(player.slot)).map((player) => player.vote)
       const { pier, outcome, logHit, report } = this.tally(ballots)
+      if (pier && logHit) this.recallSmuggled(pier)
       meeting.pier = pier
       this.auditReport = report
       this.track("audit_resolved", { outcome, logHit, variant: this.investigation })
@@ -1129,6 +1178,7 @@ export class MarketRoom extends Room {
       const found = [...this.sealLog[pier]]
       outcome = "closed"
       logHit = found.length > 0
+      if (logHit) this.recallSmuggled(pier)
       this.auditReport = found.length
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
         : pierLabel(pier) + " log shows no seal changes."
@@ -1140,7 +1190,31 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private quickAboard() {
+    return this.scale === "checks" && this.cargo.some((crate) => crate.loaded && crate.check === "quick")
+  }
+
+  /**
+   * B2 recovery: when an audit or meeting closes a pier and that pier's seal log shows swaps, every smuggled crate
+   * from that log is recalled. It goes back to the Warehouse unloaded with its check cleared, so the Crew must
+   * inspect it fully and load it again. The recall is on the round story.
+   */
+  private recallSmuggled(pier: Pier) {
+    for (const id of this.sealLog[pier]) {
+      const crate = this.cargo[id]
+      if (!crate.loaded || !crate.smuggled) continue
+      crate.loaded = false
+      crate.smuggled = false
+      crate.checked = false
+      crate.check = "none"
+      crate.carrier = null
+      crate.position = this.layout.cargoSlots[crate.id]
+      this.tell("recalled", null, crate.id, pier)
+    }
+  }
+
   private finishRound(winner: Role) {
+    const smuggled = this.cargo.some((crate) => crate.smuggled)
     const smuggler = [...this.players.values()].find((player) => player.role === "smuggler")
     const wasActive = this.phase === "shift" || this.phase === "audit" || this.phase === "meeting"
     this.phase = "results"
@@ -1149,7 +1223,9 @@ export class MarketRoom extends Room {
       smuggler: smuggler?.name ?? "Unknown",
       reason: winner === "crew"
         ? "The crew loaded all " + this.cargo.length + " verified crates before the ship left."
-        : "The ship left before the crew could load all " + this.cargo.length + " verified crates.",
+        : smuggled
+          ? "The ship left with a swapped crate aboard. It only had a quick check, so nobody verified its seal."
+          : "The ship left before the crew could load all " + this.cargo.length + " verified crates.",
       story: this.story,
     }
     if (wasActive) {

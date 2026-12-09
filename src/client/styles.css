@@ -744,3 +744,8 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 
 /* G0 shared scale: occupancy pill. */
 .pill.scale-pill[data-busy="true"] { border-color: var(--gold); }
+
+/* G0 B2: public check log and the quick check button. */
+.scale-log { list-style: none; margin: 4px 0 0; padding: 0; font-size: .85rem; color: #fff3d8cc; }
+.scale-log li[data-kind="quick"] { font-weight: 700; color: #fff3d8; }
+.quick-check { min-height: 44px; }
