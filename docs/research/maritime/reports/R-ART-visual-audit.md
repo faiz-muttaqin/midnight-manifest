@@ -2,6 +2,8 @@
 
 Date: 2026-12-10. Status: **pre-research draft, not accepted art direction**. Author role: owner-feedback synthesis and research preparation. This is the persistent pre-research checkpoint for the forthcoming R-ART Deep Research; append the reviewed findings and original design proposals to this same PR before requesting review. No runtime changes, approved production assets, new agent assignments or final art decisions.
 
+**Post-research update (2026-12-10):** The Deep Research report is now complete and selectively reviewed; see [reviewed direction](R-ART-reviewed-direction.md) and [orchestrator handoff](R-ART-orchestrator-handoff.md). This document remains the pre-research baseline snapshot. The later report governs corrections and current review status. No production approval.
+
 ## 1. Baseline and provenance
 
 F (documented owner evidence): capture README identifies main `50694f3` ([A3 instrumentation #61](https://github.com/faiz-muttaqin/midnight-manifest/pull/61)), local dev, Canal Market, four seats (one human Crew and three bots), Port shift. Desktop 1280×800, mobile 740×360 landscape touch emulation; exported image sizes differ. The earlier Warehouse screenshot 156803.jpg shows a different quota (91 vs 68); exact configuration is not independently verified. Repo refreshed for this handoff: #61 and [#62 retention script](https://github.com/faiz-muttaqin/midnight-manifest/pull/62) merged; #53 corrected and open; #60 open. A3 instrumentation is not evidence of a completed human playtest.
