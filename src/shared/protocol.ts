@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type FlowId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 14
+export const VERSION = 15
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -95,6 +95,11 @@ export type RoomView = {
   arrival: ArrivalId
   /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */
   orders: OrdersId
+  /** Fixed for the shift: the ship leaves when the last crate is loaded, or the shift runs to departure with a quota (experiment G0 1g). */
+  flow: FlowId
+  /** Port shift only: verified orders needed by departure, and how many quick-checked orders are aboard (public, from the check log). */
+  quota: number | null
+  quickAboard: number
   /** Fixed for the shift: no harbour event, or one seeded tide window that closes a pier (experiment P6). */
   harbour: HarbourId
   /**

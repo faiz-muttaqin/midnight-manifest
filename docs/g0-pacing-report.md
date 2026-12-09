@@ -239,3 +239,79 @@ Simulated, one difficulty, 3 seeds, bot Smuggler without a counter model, so 56 
 ```sh
 npx tsx experiments/bot-matrix.mts g0-checks --summary
 ```
+
+## Step 1g: the Port shift profile (experiment, owner decision required)
+
+A lobby option **Shift**: *Standard* (default, unchanged: the ship leaves the moment the last crate is loaded) or *Port shift (experiment)*. Choosing Port shift sets the component options to the profile's values; choosing Standard puts them back to defaults. Every component stays a separate option afterwards, so any one can be compared alone. Protocol version 15.
+
+### Why
+
+Every earlier piece worked, but the default round still ended in 17 to 29 s, because the ship left when the last crate was loaded: speed was the only goal, so there was no room for audits, recalls or a second plan, and a human rarely acted. This changes the work, not the clock: the shift runs to departure (6:00), and there is always another order.
+
+### Contract: orders, scoring and goals
+
+| Item | Rule |
+| --- | --- |
+| Shift | Runs to the departure clock. Loading the last open order does not end it. A Harbor Meeting with the clock paused (M2) does not cost shift time. |
+| Orders | The Warehouse has `ceil(1.25 x seats)` slots (at most 8, its capacity), so open orders per seat stay near 1.0 to 1.5 (1.1 at 4 seats, 1.2 at 6, 0.9 at 8 where the 8 slots cap it). `ceil(0.75 x seats)` orders are there at the start. A loaded order leaves its slot after 1.5 s and the slot takes the next order, which arrives no sooner than one gap after the last (at most 4.5 arrivals per seat per minute). Each order has a destination pier (manifest orders). Arrivals are silent: the orders on the dock are the cue. |
+| Quota | A table by seat count and layout (4 seats: 65 Canal, 86 Compact; 6: 97, 108; 8: 102, 109). Each value is the median clean throughput of the simulated bot Crew minus 4. Measured at 4, 6 and 8 seats; the other counts are interpolated and not measured. The HUD shows "Orders served / quota". |
+| Score | Net = verified orders served minus 3 for every smuggled crate aboard, where a smuggled crate also counts as one served order and is worth nothing. One smuggled crate therefore costs 4 net. |
+| Goals | **Crew:** net at least the quota at departure. **Smuggler:** the Crew misses the quota, by getting smuggled crates aboard (B2 checks), or by anything that makes the Crew miss it. A Crew win is never awarded on invalid cargo. |
+| Smuggled crate | A swapped crate loaded after only a quick check (B2, unchanged). A swap clears a crate's check, so it must pass the scale again. |
+| Detect | Public check log and "Quick check only" chip (B2). The number of quick-checked orders aboard is public. A quick-checked order aboard is grounds for one meeting per round, with no shared evidence needed. |
+| Recover | The audit reads the harbour log of both piers: **every smuggled crate aboard is recalled, whatever the vote decided** (the vote only chooses which pier closes). A recalled crate stops counting as served and returns to a slot at once as an order with its swapped seal, so the Crew must check it fully and load it again. This replaces the coin-flip recall of B2 in the Port shift. |
+| Roles' information | Both roles see the same HUD, log and quota. The Smuggler also sees their own charges and the true seal they carry. The Crew never learns how many smuggled crates are aboard until the recall or the result. |
+| Bots | Crew bots call the one meeting for a **late sweep**, once a quick-checked order is aboard and the shift is in its last 90 s (not in the last 30 s). The Smuggler bot never calls it, works like Crew until a **strike time** (drawn once from its seed, uniformly between 150 s and 30 s left), then swaps seals. A swap before the sweep is recalled, so when to strike is the Smuggler's real decision. The 150/30 s window is a tuning knob (`PORT_STRIKE`), not a rule. Bot etiquette and bounded share stay on. |
+| Gate | Experiment only. It changes the win condition (DEC-014): the owner decides, after human sessions with both roles. |
+
+### What the preset contains, and what it does not
+
+| Component | In the preset? | Evidence |
+| --- | --- | --- |
+| Manifest orders | Yes | The quota is calibrated with them; without them the Crew serves 2 more orders and the Smuggler share falls from 47% to 17%, so the balance is sensitive to a couple of orders. |
+| Shared scale with quick or full checks (B2) | Yes | The only component that gives the Smuggler a lever and the Crew a decision. It also caps throughput near 105 orders (against 167 with the instant scale), which is what the quota is calibrated to. |
+| Harbor Meeting, clock paused (M2) | Yes | The late sweep costs no shift time. The 25 s pier audit would freeze about 7% of the shift (an estimate, not measured), more than the margin. |
+| Bot etiquette and bounded share | Yes (bot default) | T2 reaches half a fair share in 100% of rounds. |
+| Station jam (E2) | **No** | It changes served orders by under 1% and cuts the Smuggler's win share from 47% to 12% (Crew proxy), because the bot spends points on jams that cost the Crew almost nothing. |
+| Tide window (P6) | **No** | About 1 fewer order served (under 1%), and the 47% to 60% Smuggler share change is within the noise of 60 rounds. It adds no measurable decision here. |
+| Cargo waves | No | The order stream replaces them. |
+
+### Results (`port-control` and `port-arms` suites, 4/6/8 seats, both layouts, Normal bots, 2 seeds per cell, every Smuggler seat; idle and cooperative human proxies, human Crew and human Smuggler)
+
+Default (control) against the Port shift preset (manifest orders, shared scale with checks, no jam, no tide, M2):
+
+| Measure | Default | Port shift |
+| --- | --- | --- |
+| Round length | 17 to 29 s (median 20 s) | 360 s by design |
+| Smuggler win share, human Crew with a cooperative proxy (60 rounds) | 0% | **47%** |
+| Smuggler win share, human Smuggler with a cooperative proxy (12 rounds) | 0% | 50% |
+| Smuggler win share, human Crew who never acts (60 rounds) | 0% | 67% |
+| Open orders per seat | 0.4 | 1.1 |
+| Seconds a seat had no job at all, per seat per shift | 6.0 | 1.1 |
+| Bot idle share | 0.60 | 0.50 |
+| Accepted actions per seat per minute | 8.2 | 7.9 (13.3 with the instant scale) |
+| T2: rounds where the proxy reaches half a fair share of the work | 100% | 100% |
+| T4: bot pre-emption of a human who is approaching a free crate | 47% | 14% (target 10%) |
+| T13: rounds where the Smuggler took at least 2 crates with sabotage points left | 0% | 100% |
+| Quick-checked orders: queue wait at the scale, p90 | none | 10.6 s (R-OPS target under 8 s) |
+| Audits called (bot sweep) / smuggled crates aboard at departure, mean | 0% / none | 100% / 1.3 |
+| Recalls per round, mean | 0 | 0.3 |
+
+The Crew won every simulated round of the default. The win-share figures in the Port shift column come from calibrating the quota margin (net minus 4) to the simulated Normal bots, so they land in the 40 to 60% screening band by construction. They are not evidence about human balance, and one order either way moves them a lot.
+
+What this says:
+
+- **The goal is no longer speed.** A Port shift lasts the full six minutes, there is almost always a job (1.1 open orders per seat, 1.1 s with none), and the Smuggler has a decision (when to strike, relative to a sweep) and the Crew has one (full or quick check, when to call the meeting).
+- **It did not raise actions per seat per minute.** They are 7.9, against 8.2 in the default, because the shared scale caps throughput. This is a pacing and agency result, not a workload one. The instant scale gives 13.3 and a Crew that always wins.
+- **The quota is the weakest part.** It is calibrated to bots and to one layout and seat count at a time, it is large (65 to 109 orders), and a human at human pace will serve fewer orders than a bot. Expect to recalibrate it with human sessions.
+- **The recall is no longer a coin flip, but the sweep is a fixed time.** Bots call it at 90 s left, so a late strike (or a human who learns the timing) beats it, and an early strike is recalled. That is intended, but the 150/30 s strike window is what sets the 47%.
+- **Queue p90 is above the 8 s target** (10.6 s, as in B2), so a seat with a crate waits at the scale without another job.
+
+### Limits
+
+Simulated, one difficulty, 2 seeds per cell, bot proxies at bot pace. The cooperative proxy is a bot brain. Human Smuggler rows have 12 rounds. No result here says anything about fun, comprehension or human balance. The browser check could not move an avatar (see the PR).
+
+```sh
+npx tsx experiments/bot-matrix.mts port-control --summary
+npx tsx experiments/bot-matrix.mts port-arms --summary   # 16 arms: orders, scale, sabotage, harbour
+```

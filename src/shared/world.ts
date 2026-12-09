@@ -136,6 +136,47 @@ export const SCALE_CHECK_MS = 2_000
 export const QUICK_CHECK_MS = 1_000
 export const FULL_CHECK_MS = 3_000
 
+/**
+ * Shift flow (experiment G0 step 1g, the "Port shift" profile). `classic` is the default: the ship leaves the
+ * moment the last crate is loaded. `port` runs to departure. Orders keep arriving at the Warehouse at a rate set
+ * per seat, a loaded order is replaced by a new one, and the Crew wins by serving a quota of verified orders by
+ * departure. A smuggled crate aboard is worth nothing and costs PORT_SMUGGLED_PENALTY orders. See
+ * docs/g0-pacing-report.md for the scoring and goal contract.
+ */
+export type FlowId = "classic" | "port"
+export const FLOWS: readonly FlowId[] = ["classic", "port"]
+/** Order arrivals per seat per minute, an upper limit: a new order arrives at most this fast. */
+export const PORT_RATE_PER_SEAT = 4.5
+/** Crate slots in play, so open orders per seat stay near 1.0 to 1.5 (never more than the Warehouse holds). */
+export function portSlots(seats: number) {
+  return Math.min(MAX_PLAYERS, Math.max(4, Math.ceil(seats * 1.25)))
+}
+/** Orders at the Warehouse when the shift starts. */
+export function portStartOpen(seats: number) {
+  return Math.min(portSlots(seats), Math.max(3, Math.ceil(seats * .75)))
+}
+/** Milliseconds between order arrivals. */
+export function portGapMs(seats: number) {
+  return Math.round(60_000 / (PORT_RATE_PER_SEAT * seats))
+}
+/**
+ * Verified orders the Crew must have served by departure, by seat count and layout. Each value is the median clean
+ * (honest) throughput of the simulated bot Crew (Normal, the Port shift preset) minus 4. One smuggled crate costs 4 (it
+ * adds one to the count, and counts for nothing and costs 3 more), so a Crew that serves normally just absorbs one. Measured at 4, 6
+ * and 8 seats; the others are interpolated or extrapolated and not measured. A hypothesis to recalibrate with human sessions.
+ */
+export const PORT_QUOTA: Record<LayoutId, Record<number, number>> = {
+  canals: { 2: 32, 3: 51, 4: 65, 5: 81, 6: 97, 7: 100, 8: 102 },
+  compact: { 2: 44, 3: 68, 4: 86, 5: 97, 6: 108, 7: 108, 8: 109 },
+}
+export function portQuota(seats: number, layout: LayoutId) {
+  return PORT_QUOTA[layout][Math.min(8, Math.max(2, seats))]
+}
+/** Each smuggled crate aboard counts for nothing and also costs this many verified orders. */
+export const PORT_SMUGGLED_PENALTY = 3
+/** A loaded order stays on its boat this long, then its slot takes the next order. */
+export const PORT_RECYCLE_MS = 1_500
+
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
   "north_crossing" | "canal_walk"

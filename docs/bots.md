@@ -175,6 +175,8 @@ At the **shared scale** (G0 card P3, B1) a bot waits beside a busy scale instead
 
 With quick or full checks (B2) bots choose a check once per crate (the Smuggler always quick; Crew full when nobody waits, when the crate has been in other hands, or when the carried seal looks wrong), and the Smuggler bot checks and loads a swapped crate instead of setting it down. Bots do not call audits. See the [G0 pacing report](g0-pacing-report.md#pr-b2-quick-or-full-check-with-a-consequence-rule-experiment-card-p3-step-2-owner-decision-required).
 
+In a Port shift (G0 step 1g) a Crew bot also has an `audit` goal: once a quick-checked order is aboard and the shift is in its last 90 s (not its last 30 s), it calls the one meeting for a late sweep. The Smuggler bot never does, and does not swap seals until its strike time (drawn once from its seed, between 150 s and 30 s left on the clock), so until then it works like Crew. Both use only the view. See the [G0 pacing report](g0-pacing-report.md#step-1g-the-port-shift-profile-experiment-owner-decision-required).
+
 Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).
 
 ### Crew belief model

@@ -22,7 +22,16 @@ export function TopHud({ left, right, banner }: { left: ReactNode; right: ReactN
   )
 }
 
-export function CargoPill({ delivered, total }: { delivered: number; total: number }) {
+export function CargoPill({ delivered, total, quota }: { delivered: number; total: number; quota?: number | null }) {
+  // Port shift: orders keep coming, so the pill counts served orders against the quota instead of showing pips.
+  if (quota) {
+    return (
+      <div className="pill" role="status" aria-label={"Orders served " + delivered + " of " + quota + " needed"}>
+        <Icon name="crate" />
+        <span><span className="narrow-hide">Orders </span>{delivered}/{quota}</span>
+      </div>
+    )
+  }
   return (
     <div className="pill">
       <span className="pips" aria-hidden="true" data-many={total > 4}>

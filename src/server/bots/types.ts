@@ -5,13 +5,13 @@ import type { MarketLayout, Pier, Point } from "../../shared/world"
 export type BotObservation = { view: RoomView; positions: readonly Movement[]; now: number }
 
 export type BotAction = { type: "interact"; interaction: Interaction } |
-  { type: "share" } | { type: "vote"; pier: Pier }
+  { type: "share" } | { type: "vote"; pier: Pier } | { type: "audit" }
 export type BotIntent = { mask: number; action?: BotAction }
 export const WAIT: BotIntent = { mask: 0 }
 
 /** One post-arrival (or post-trigger) decision, for offline measurement. Never sent to clients. */
 export type DeliberationSample = {
-  kind: Interaction | "share" | "vote"
+  kind: Interaction | "share" | "vote" | "audit"
   role: "crew" | "smuggler" | null
   difficulty: BotDifficulty
   /** From arriving at the station (or seeing the trigger) to acting. */
@@ -26,7 +26,7 @@ export type DeliberationSample = {
 export type Stage = "vote" | "shift" | "off"
 
 export type GoalId =
-  | "vote" | "share" | "hold" | "dispose" | "sabotage" | "repair" | "weigh" | "load" | "jam" | "fetch" | "prep" | "strand" | "idle"
+  | "vote" | "share" | "audit" | "hold" | "dispose" | "sabotage" | "repair" | "weigh" | "load" | "jam" | "fetch" | "prep" | "strand" | "idle"
 
 type Base = {
   readonly view: RoomView
