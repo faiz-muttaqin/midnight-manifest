@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  CARGO_PROFILES, INVESTIGATIONS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type CargoProfileId, type InvestigationId, type LayoutId,
+  CARGO_PROFILES, INVESTIGATIONS, JOBS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type CargoProfileId, type InvestigationId, type JobsId, type LayoutId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -174,6 +174,19 @@ function Lobby({ view, notice, reconnecting, send }: {
             <p id="cargo-description" className="field-hint">
               This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.
             </p>
+            <label htmlFor="jobs">Jobs</label>
+            <select id="jobs" value={view.jobs} disabled={reconnecting} aria-describedby="jobs-description"
+              onChange={(event) => {
+                const variant = JOBS.find((id) => id === event.currentTarget.value)
+                if (variant) send("jobs", variant)
+              }}>
+              <option value="standard">Standard · instant loading</option>
+              <option value="prep">Pier prep (experiment)</option>
+            </select>
+            <p id="jobs-description" className="field-hint">
+              {view.jobs === "standard" ? "Crates load at a pier straight away."
+                : "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."}
+            </p>
             <label htmlFor="investigation">Investigation</label>
             <select id="investigation" value={view.investigation} disabled={reconnecting}
               aria-describedby="investigation-description"
@@ -211,6 +224,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         )}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
+        {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.investigation !== "M0" &&
           <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
         {isHost ? (

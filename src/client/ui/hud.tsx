@@ -189,6 +189,17 @@ export function ClosedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: num
   )
 }
 
+/** A pier prepared in the pier-prep experiment (B2): crates load there instantly until the time runs out. */
+export function PreparedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: number; receivedAt: number }) {
+  return (
+    <p className="banner prepared" role="status">
+      <Icon name="lantern" />
+      <span>{pierLabel(pier)} prepared · instant loading</span>
+      <span aria-hidden="true" className="banner-time"><Countdown ms={ms} receivedAt={receivedAt} /></span>
+    </p>
+  )
+}
+
 /** Server notices. The live region stays mounted so screen readers pick up each message. */
 export function Toast({ notice }: { notice: Notice | null }) {
   const [shown, setShown] = useState<Notice | null>(notice)

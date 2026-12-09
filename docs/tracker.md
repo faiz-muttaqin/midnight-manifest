@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #22 (C0b). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with the B2 pull request. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -23,6 +23,7 @@ Status values:
 | B1 | Seat-scaled cargo ("Scaled" profile) | Done (experiment) | #18 | Participation up (8 seats: 2.9 → 6.7 seats load). Pacing unchanged, Crew wins every simulated round. |
 | C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
 | C0b | Quick claims in meetings: was at, saw, crate looked wrong, need witness, suspect. Server-set author, reference validation, burst 3 then 1 per 1.25 s, 20 per seat, history of 50, dedupe by message ID, local mute, telemetry counts kinds only. | Done (experiment) | #22 | Simulated-clock tests cover validation, spoofed fields, rate limit, dedupe, stage gating and caps. Checked visually on desktop and phone. Bots do not claim yet (D2). |
+| B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | B2 PR | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
 
 ## Queue
 
@@ -31,7 +32,6 @@ Status values:
 | A3 (human) | P0 | First active human baseline | Not started | Recruited groups, real devices | Run 4-seat sessions on desktop, Android and iPhone using [playtesting](playtesting.md#stage-two-experiment-protocol). Required before any default rule change. |
 | C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b (done), a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
 | M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (done); M3 also needs C0c | M0b and M4 can be added as investigation variants. Both need human sessions to mean anything. |
-| B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | Not started | B1 comparison | Recommended: pier preparation as a time-limited shared loading bonus that both roles can do. |
 | C1 | P1 | Extend structured claims beyond meetings | Not started | C0b (done) | Decide the audience rules for in-world claims. |
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
 | D1 | P1 | Utility and FSM bot refactor with behaviour parity | Not started | A2, A3 | Can run in parallel; trace parity with the harness. |
@@ -40,7 +40,7 @@ Status values:
 | E1B | P1 | Natural elevated full-viewport bounded follow camera; optional mild perspective | Not started | A3 | Today: portrait and short landscape follow; desktop fits the whole dock. |
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
 | E1D | P1 | Combined social topology | Not started | E1A, E1B, E1C | |
-| E2 | P1 | One alternate sabotage and a budget comparison | Not started | B2, A3 | |
+| E2 | P1 | One alternate sabotage and a budget comparison | Not started | B2 (done), A3 | The next rules lever for Smuggler win chances, which are 0 in every simulated round so far. |
 | E3 | P2 | Active Smuggler win condition | Not started | E2, human comprehension gate | |
 | F0 | P1 | Directional readability for the procedural 3D character | Not started | Independent | Front, side and back silhouette; smooth turning; keep last facing. |
 | F | P1 | Game feel and authored assets | Not started | Core-loop and graybox gates | |

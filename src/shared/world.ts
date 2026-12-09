@@ -23,6 +23,17 @@ export const MEETING_VOTE_MS = 15_000
 export const MEETING_RESULT_MS = 2_000
 export const MEETING_MS = MEETING_DISCUSSION_MS + MEETING_VOTE_MS + MEETING_RESULT_MS
 
+/**
+ * Job variants (experiment B2). `standard` loads instantly. `prep` makes loading at an
+ * unprepared pier a 3 s job at the pier, and lets anyone with empty hands prepare a pier
+ * (3 s) so it loads instantly for the next 40 s. Help is optional: an unprepared pier still works.
+ */
+export type JobsId = "standard" | "prep"
+export const JOBS: readonly JobsId[] = ["standard", "prep"]
+export const PREP_MS = 3_000
+export const PREPARED_MS = 40_000
+export const SLOW_LOAD_MS = 3_000
+
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
   "north_crossing" | "canal_walk"
