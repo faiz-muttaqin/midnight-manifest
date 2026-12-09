@@ -75,6 +75,37 @@ export function stationAt(layout: MarketLayout, position: Point): StationId | nu
   return STATIONS.find((station) => within(position, stationPoint(layout, station))) ?? null
 }
 
+/**
+ * Cargo arrival (experiment G0, option O1). `start` is the default: every crate is at the Warehouse
+ * when the shift begins. `waves` splits the crates across timed arrivals so there is work to
+ * sequence over the shift. Total crates follow the cargo profile either way.
+ */
+export type ArrivalId = "start" | "waves"
+export const ARRIVALS: readonly ArrivalId[] = ["start", "waves"]
+/** When each wave reaches the Warehouse, measured from the start of the shift (after the intro). */
+export const WAVE_AT_MS: readonly number[] = [0, 80_000, 160_000]
+
+/** Which wave a crate belongs to: crates split as evenly as possible, earlier waves taking the extra. */
+export function waveOf(index: number, count: number) {
+  const waves = WAVE_AT_MS.length
+  const base = Math.floor(count / waves)
+  const extra = count % waves
+  let first = 0
+  for (let wave = 0; wave < waves; wave++) {
+    const size = base + (wave < extra ? 1 : 0)
+    if (index < first + size) return wave
+    first += size
+  }
+  return waves - 1
+}
+
+/**
+ * Cargo orders (experiment G0, option O2). `any` is the default: a verified crate loads at either
+ * open pier. `manifest` gives every crate a destination pier, and the other pier refuses it.
+ */
+export type OrdersId = "any" | "manifest"
+export const ORDERS: readonly OrdersId[] = ["any", "manifest"]
+
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
   "north_crossing" | "canal_walk"

@@ -57,8 +57,9 @@ function blockedStation(context: ShiftContext): StationId | null {
   const { view } = context
   if (view.me.carry === null || view.crates[view.me.carry] === undefined) return null
   if (!view.me.verified) return jammedNow(view, "weighhouse") ? "weighhouse" : null
-  const pier = nearestOpenPier(context)
-  return pier && jammedNow(view, pierStation(pier)) ? pierStation(pier) : null
+  // With manifest orders (G0) the crate can only load at its ordered pier.
+  const pier = view.crates[view.me.carry].destination ?? nearestOpenPier(context)
+  return pier && pier !== view.closedPier && jammedNow(view, pierStation(pier)) ? pierStation(pier) : null
 }
 
 /** An empty-handed seat helps with the nearest jammed station. */

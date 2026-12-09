@@ -36,6 +36,8 @@ The host can choose the **Jobs** in the lobby. With **Standard** (the default), 
 
 The HUD shows prepared piers with a countdown, and the round story records each preparation.
 
+The host can choose **Cargo arrival** and **Orders** in the lobby, two independent experiments from the [G0 pacing report](g0-pacing-report.md). **All at start** and **Any pier** are the defaults. With **Waves**, the shift's crates reach the Warehouse in three waves, at 0:00, 1:20 and 2:40 after the intro. The HUD shows a countdown to the next wave and everyone gets a notice on arrival. A crate that has not arrived cannot be taken, and the Crew win needs every crate loaded. A paused meeting (M2) pauses the countdown. With **Manifest orders**, each crate is ordered to West or East Pier, shown as an arrow and text on the held crate, on the crate and in the objective. The other pier refuses it and says why. Both settings reset human ready states and stay fixed through the shift and rematch. Bots follow orders, ignore cargo that has not arrived, and leave a free crate to a human who is nearer and walking towards it.
+
 The host can choose the **Sabotage** in the lobby. **Seal swaps** (the default) is the rule in the table above. **Swaps and station jam** is an experiment (E2) with one alternate sabotage. The Smuggler has a budget of 4 points: a swap costs 2 and a jam costs 1, so two swaps is still possible. Changing the option resets human ready states, and it stays fixed through the shift and rematch.
 
 - A jam is a 2-second job at the Weighhouse scale or at either pier, with empty hands. The station then refuses its action (weighing, loading or preparing) for 20 seconds. A load in progress at a jammed pier stops. Stamp tables cannot be jammed.

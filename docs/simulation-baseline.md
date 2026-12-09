@@ -157,6 +157,20 @@ A stuck second is a one-second window in which a bot held a movement mask and a 
 
 Limits: parity on simulated policies shows the refactor kept the same decisions on these seeds and configurations. It does not show the bots are good, and every simulated round is still a Crew win. The hidden-information boundary is unchanged: the controller still receives only `BotObservation`, and no new field was added to it.
 
+## G0: cargo waves, manifest orders and bot etiquette
+
+The `g0` suite (3,456 rounds) measures cargo waves (O1), manifest orders (O2) and bot teammate etiquette alone and combined, with idle and cooperative human proxies, human Crew and human Smuggler. Full tables, method, limits and the verified timing breakdown of the default are in the [G0 pacing report](g0-pacing-report.md). Headlines, human Crew with a cooperative proxy, medians:
+
+| Cell | Round | Rounds under 30 s | Proxy completes a meaningful step |
+| --- | --- | --- | --- |
+| Default | 17.4 s | 173 of 180 | 134 of 180 |
+| Etiquette only | 16.9 s | 174 of 180 | 180 of 180 |
+| Orders only | 18.4 s | 170 of 180 | 135 of 180 |
+| Waves only | 170.3 s | 0 of 180 | 131 of 180 |
+| Waves, orders and etiquette | 171.3 s | 0 of 180 | 178 of 180 |
+
+Waves set the round length (the last wave lands at 2:40) but seat time stays 93 to 95% idle. Etiquette gives the human work. Orders add little time. The Crew still won every round. The `parity` suite still gives digest `b8c6de4f` with etiquette off, so the default bot behaviour is unchanged.
+
 ## What this supports
 
 - Under the current rules no tested Smuggler policy comes close to winning. Rounds last seconds, not minutes, at every seat count. This supports moving to **B1 (seat-scaled cargo count)** as the next comparison, run against this baseline with the same suites.

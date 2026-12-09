@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
 import {
-  INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, SABOTAGES, STATIONS, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+  ARRIVALS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SABOTAGES, STATIONS, type ArrivalId, type CargoProfileId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier,
   type SabotageId, type StationId,
 } from "../shared/world"
 
@@ -60,6 +60,7 @@ export const REJECTION_REASONS = [
   "already_jammed",
   "not_jammed",
   "hands_full",
+  "wrong_pier",
 ] as const
 export type RejectionReason = (typeof REJECTION_REASONS)[number]
 
@@ -78,7 +79,7 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; sabotage?: SabotageId; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; sabotage?: SabotageId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
@@ -150,7 +151,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
     cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
-    jobs: oneOf(JOBS), sabotage: oneOf(SABOTAGES),
+    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), sabotage: oneOf(SABOTAGES),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },

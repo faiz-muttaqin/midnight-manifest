@@ -202,6 +202,13 @@ function buildCrate(scene: Scene, index: number) {
   part(crate, box, "#815536", [0, .32, .25], [.56, .095, .045])
   part(crate, shape === 2 ? cylinder : shape === 1 ? cone : box, accent,
     [0, .572, 0], shape === 0 ? [.21, .025, .21] : [.136, .021, .136])
+  // Manifest orders (G0): a flat arrow on the lid pointing to the ordered pier, shown by shape and side, not colour.
+  for (const side of [-1, 1]) {
+    const arrow = part(crate, cone, "#fff3d8", [side * .3, .62, 0], [.13, .2, .13])
+    arrow.rotation.z = -side * Math.PI / 2
+    arrow.name = side < 0 ? "dest-west" : "dest-east"
+    arrow.visible = false
+  }
   scene.add(crate)
   return crate
 }
@@ -671,6 +678,10 @@ export class MarketScene {
       }
 
       crate.visible = !data.loaded && (data.carrier === null || carrier !== null)
+      const west = crate.getObjectByName("dest-west")
+      const east = crate.getObjectByName("dest-east")
+      if (west) west.visible = data.destination === "west"
+      if (east) east.visible = data.destination === "east"
       if (!crate.visible) continue
       if (carrier && avatar) {
         // Held in both hands in front of the chest, turned with the carrier.

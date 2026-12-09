@@ -7,6 +7,7 @@ import { Client, type Room } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
 import { ROOM_TYPE, VERSION, decodeSnapshot, displayName, quantizedPosition, type RoomView } from "../shared/protocol"
 import { DEFAULT_LAYOUT, MARKET_LAYOUTS, MAX_PLAYERS, TICK_MS, cargoCount, cargoFor, step, walkable, within } from "../shared/world"
+import type { Point } from "../shared/world"
 import { BOT_REACH, headingTo } from "./bot-navigation"
 import { BotController, type DeliberationSample } from "./bot-controller"
 import { MarketRoom, activeRoomCount, setTelemetry } from "./market-room"
@@ -214,10 +215,10 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", preparedMs: { west: 0, east: 0 },
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", nextWave: null, preparedMs: { west: 0, east: 0 },
     sabotage: "seals", jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 }, meeting: null, delivered: 0, evidence: [],
     crates: layout.crates.map(({ position, seal, kg }, id) =>
-      ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
+      ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0, jamCooldownMs: 0,
       found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
@@ -387,3 +388,134 @@ const EXPECTED_DIGESTS: Record<string, string> = {
   "smuggler/normal/standard": "3413cf1", "smuggler/normal/prep": "dd7f235d",
   "smuggler/hard/standard": "f98727f5", "smuggler/hard/prep": "ace885d0",
 }
+
+// G0: bots follow manifest orders, ignore cargo that has not arrived, and leave a crate to a human who is
+// nearer and walking towards it (teammate etiquette). None of these changes a reaction time.
+function seatedView(role: "crew" | "smuggler", edit: (view: RoomView) => void = () => {}) {
+  const view = botView(role)
+  view.players = [
+    { slot: 0, name: "Sam", ready: true, online: true, bot: false },
+    { slot: 1, name: "Tide", ready: true, online: true, bot: true },
+  ]
+  edit(view)
+  return view
+}
+
+test("bots ignore cargo that has not arrived and never target it", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const view = seatedView("crew", (v) => { v.crates.forEach((crate) => { crate.arrived = false }); v.crates[2].arrived = true })
+  const bot = new BotController(3)
+  bot.reset(0, "hard")
+  const positions = [{ slot: 1, position: quantizedPosition(layout.spawns[1]) }]
+  let position = layout.spawns[1]
+  for (let now = 0; now < 15_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    if (intent.action) {
+      assert.ok(within(position, view.crates[2].position, BOT_REACH), "it walked to the one crate that arrived")
+      return
+    }
+    position = step(position, intent.mask, TICK_MS, layout)
+    position = step(position, intent.mask, TICK_MS, layout)
+  }
+  void positions
+  assert.fail("The bot never took the arrived crate")
+})
+
+test("bots with no arrived crate wait instead of walking to the Warehouse", () => {
+  const view = seatedView("crew", (v) => { v.crates.forEach((crate) => { crate.arrived = false }) })
+  assert.equal(pickFrom(view), "idle")
+})
+
+function pickFrom(view: RoomView, etiquette = true, positions?: { human: Point; before: Point; me: Point }) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(1, "easy", etiquette)
+  bot.reset(0, "easy")
+  const me = positions?.me ?? layout.spawns[1]
+  if (positions) {
+    bot.decide({ view, positions: [{ slot: 0, position: quantizedPosition(positions.before) }, { slot: 1, position: quantizedPosition(me) }], now: 100 })
+  }
+  bot.decide({
+    view, now: 200,
+    positions: [{ slot: 0, position: quantizedPosition(positions?.human ?? layout.spawns[0]) }, { slot: 1, position: quantizedPosition(me) }],
+  })
+  return bot.lastGoal
+}
+
+test("a bot leaves a free crate to a human who is nearer and walking towards it, and takes it otherwise", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const target = layout.crates[0].position
+  const view = seatedView("crew", (v) => { v.crates[1].loaded = true; v.crates[2].loaded = true })
+  const far = { x: target.x + 6, z: target.z + 6 }
+  const closer = { x: target.x + 1.6, z: target.z + 1.6 }
+  const farther = { x: target.x + 2.4, z: target.z + 2.4 }
+  // The bot is far from the crate; a human closes in on it.
+  const approaching = { me: far, before: farther, human: closer }
+  assert.equal(pickFrom(view, true, approaching), "idle", "the bot gives way")
+  assert.equal(pickFrom(view, false, approaching), "fetch", "etiquette off: the old behaviour")
+  // A human who stands still, walks away, or is farther than the bot does not hold it back.
+  assert.equal(pickFrom(view, true, { me: far, before: closer, human: closer }), "fetch")
+  assert.equal(pickFrom(view, true, { me: far, before: closer, human: farther }), "fetch")
+  assert.equal(pickFrom(view, true, { me: closer, before: far, human: farther }), "fetch", "the bot is the nearer one")
+  // A bot seat never makes another bot wait.
+  const allBots = seatedView("crew", (v) => { v.crates[1].loaded = true; v.crates[2].loaded = true; v.players[0].bot = true })
+  assert.equal(pickFrom(allBots, true, approaching), "fetch")
+  // A human already carrying a crate is not heading for another one.
+  const carrying = seatedView("crew", (v) => { v.crates[1].loaded = true; v.crates[2].loaded = true; v.crates[1].loaded = false; v.crates[1].carrier = 0 })
+  assert.equal(pickFrom(carrying, true, approaching), "fetch")
+})
+
+test("etiquette is the same for both roles, so it is no tell", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const target = layout.crates[0].position
+  const approaching = {
+    me: { x: target.x + 6, z: target.z + 6 }, before: { x: target.x + 2.4, z: target.z + 2.4 }, human: { x: target.x + 1.6, z: target.z + 1.6 },
+  }
+  for (const role of ["crew", "smuggler"] as const) {
+    const view = seatedView(role, (v) => { v.crates[1].loaded = true; v.crates[2].loaded = true })
+    assert.equal(pickFrom(view, true, approaching), "idle", role)
+  }
+})
+
+test("a bot carrying a verified crate with a manifest order walks to the ordered pier, whichever is closer", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  for (const [destination, other] of [["east", "west"], ["west", "east"]] as const) {
+    for (const role of ["crew", "smuggler"] as const) {
+      const view = seatedView(role, (v) => {
+        v.me.carry = 0; v.me.verified = true; v.me.carrySeal = v.crates[0].expectedSeal; v.me.sabotageLeft = 0
+        v.crates[0].carrier = 1; v.crates[0].destination = destination
+      })
+      const bot = new BotController(5, "hard")
+      bot.reset(0, "hard")
+      // Start right beside the pier the crate is NOT ordered to.
+      let position = { ...layout.piers[other] }
+      let acted = false
+      for (let now = 0; now < 30_000 && !acted; now += 2 * TICK_MS) {
+        const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+        if (intent.action) {
+          acted = true
+          assert.equal(intent.action.type === "interact" && intent.action.interaction, "load")
+          assert.ok(within(position, layout.piers[destination], BOT_REACH), role + " loads at " + destination)
+        }
+        position = step(step(position, intent.mask, TICK_MS, layout), intent.mask, TICK_MS, layout)
+      }
+      assert.ok(acted, role + " eventually loads")
+    }
+  }
+})
+
+test("a bot whose ordered pier is closed walks there and waits, and does not try to load", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const view = seatedView("crew", (v) => {
+    v.me.carry = 0; v.me.verified = true; v.me.carrySeal = v.crates[0].expectedSeal
+    v.crates[0].carrier = 1; v.crates[0].destination = "west"; v.closedPier = "west"
+  })
+  const bot = new BotController(5, "hard")
+  bot.reset(0, "hard")
+  let position = { ...layout.piers.east }
+  for (let now = 0; now < 20_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    assert.equal(intent.action, undefined, "never tries a closed pier")
+    position = step(step(position, intent.mask, TICK_MS, layout), intent.mask, TICK_MS, layout)
+  }
+  assert.ok(within(position, layout.piers.west, BOT_REACH), "waits at the ordered pier")
+})

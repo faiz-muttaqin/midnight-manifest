@@ -298,8 +298,8 @@ function botView(role: "crew" | "smuggler", sabotage: SabotageId = "jam"): RoomV
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
     fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard",
-    preparedMs: { west: 0, east: 0 }, sabotage, jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 }, meeting: null, delivered: 0, evidence: [],
-    crates: layout.crates.map(({ position, seal, kg }, id) => ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
+    arrival: "start", orders: "any", nextWave: null, preparedMs: { west: 0, east: 0 }, sabotage, jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 }, meeting: null, delivered: 0, evidence: [],
+    crates: layout.crates.map(({ position, seal, kg }, id) => ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 4 : 0, jamCooldownMs: 0,
       found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
@@ -385,4 +385,19 @@ test("E2: Crew bots repair the station that blocks them, or help with the neares
   smuggler.crates.forEach((crate) => { crate.loaded = true })
   smuggler.jammedMs.east_pier = 9_000
   assert.notEqual(decide(smuggler, here).goal, "repair")
+})
+
+test("E2 with manifest orders: a Crew bot repairs the pier its crate is ordered to, not just the nearest open one", () => {
+  const layout = getLayout("compact")
+  const here = [{ slot: 1, x: layout.spawns[1].x, z: layout.spawns[1].z }]
+  const view = botView("crew")
+  view.me.carry = 0
+  view.me.verified = true
+  view.crates[0].carrier = 1
+  view.crates[0].destination = "east"
+  view.jammedMs.east_pier = 9_000
+  assert.equal(decide(view, here).goal, "repair")
+  view.jammedMs.east_pier = 0
+  view.jammedMs.west_pier = 9_000
+  assert.equal(decide(view, here).goal, "load", "a jam at the other pier does not block it")
 })

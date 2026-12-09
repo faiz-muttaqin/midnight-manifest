@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 10
+export const VERSION = 11
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -39,6 +39,10 @@ export type CrateView = {
   loaded: boolean
   expectedSeal: Seal
   kg: number
+  /** False while the crate is still on its way (waves arrival). Such a crate cannot be seen or taken. */
+  arrived: boolean
+  /** The pier this crate is ordered to (manifest orders), or null when any open pier will do. */
+  destination: Pier | null
 }
 
 export type Evidence = { crate: number; pier: Pier; reporter: string }
@@ -78,6 +82,12 @@ export type RoomView = {
   investigation: InvestigationId
   /** Fixed for the shift: standard jobs, or the pier-preparation experiment (B2). */
   jobs: JobsId
+  /** Fixed for the shift: all cargo at the start, or timed waves (experiment G0). */
+  arrival: ArrivalId
+  /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */
+  orders: OrdersId
+  /** The next cargo wave still to arrive (waves arrival only). Null when none is pending. */
+  nextWave: { inMs: number; count: number } | null
   /** Time left on each prepared pier (prep jobs only). Zero when not prepared. */
   preparedMs: Record<Pier, number>
   /** Fixed for the shift: current seal swaps, or swaps plus the station jam (E2). */

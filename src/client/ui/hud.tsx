@@ -138,6 +138,7 @@ export function HeldCrate({ crate, seal, verified, onDrop }: {
             {crate.kg} kg · <Icon name={verified ? "check" : "info"} size={14} />
             {" "}{verified ? "Verified" : "Needs inspection"}
           </span>
+          {crate.destination && <DestinationTag pier={crate.destination} />}
         </div>
       </div>
       {onDrop && (
@@ -146,6 +147,29 @@ export function HeldCrate({ crate, seal, verified, onDrop }: {
           <span>Drop crate</span>
         </button>
       )}
+    </div>
+  )
+}
+
+/** A manifest order (G0): the pier this crate must go to, as an arrow and a name, never colour alone. */
+export function DestinationTag({ pier }: { pier: Pier }) {
+  return (
+    <span className="dest-tag" data-pier={pier}>
+      <span aria-hidden="true">{pier === "west" ? "◀" : "▶"}</span>
+      {" "}Ordered to {pierLabel(pier)}
+    </span>
+  )
+}
+
+/** Cargo waves (G0): when the next crates reach the Warehouse. Pulses for the last few seconds before an arrival. */
+export function WavePill({ ms, count, receivedAt }: { ms: number; count: number; receivedAt: number }) {
+  return (
+    <div className="pill wave-pill" data-soon={ms <= 10_000} role="status">
+      <Icon name="crate" />
+      <span>
+        <span className="narrow-hide">Cargo in </span><Countdown ms={ms} receivedAt={receivedAt} />
+        {" "}· {count} {count === 1 ? "crate" : "crates"}
+      </span>
     </div>
   )
 }

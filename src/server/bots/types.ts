@@ -40,6 +40,9 @@ export type ShiftContext = Base & {
   readonly layout: MarketLayout
   /** Where every other seat stands, from the same rounded snapshot a client gets. */
   readonly others: readonly Point[]
+  /** Every visible seat's rounded position this tick, and where each was on the previous decision. */
+  readonly positions: readonly Movement[]
+  readonly previous: ReadonlyMap<number, Point>
 }
 export type Context = ShiftContext | (Base & { readonly stage: "vote" | "off" })
 

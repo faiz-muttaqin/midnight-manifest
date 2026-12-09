@@ -1,4 +1,5 @@
 import type { Interaction, RoomView } from "../../shared/protocol"
+import { headingTo } from "../bot-navigation"
 import { PIERS_LIST, SLOW_LOAD_MS, type Pier, type Point } from "../../shared/world"
 import type { BotMemory } from "./memory"
 import type { Pacer } from "./pacer"
@@ -20,6 +21,8 @@ export type Seat = {
   memory: BotMemory
   pacer: Pacer
   station: StationFsm
+  /** Teammate etiquette: leave a free crate to a human seat that is nearer and walking towards it. */
+  etiquette: boolean
   /** Reports one decision to the offline measurement hook. */
   sample: (kind: DeliberationSample["kind"], since: number, now: number) => void
 }
@@ -59,10 +62,38 @@ function act(action: BotAction, seat: Seat, now: number, since: number): BotInte
 
 const held = (view: RoomView) => view.me.carry === null ? undefined : view.crates.find((crate) => crate.id === view.me.carry)
 
-/** Crates this seat may walk to: free, unloaded and not one it just set down. */
-function availableCrates({ view, now }: ShiftContext, memory: BotMemory) {
+/** A human seat counts as heading for a crate when it is nearer than this bot and its distance shrank since the last look. */
+const APPROACH_EPSILON = .02
+
+function heldBySomeone(view: RoomView, slot: number) {
+  return view.crates.some((crate) => crate.carrier === slot)
+}
+
+/**
+ * Teammate etiquette, a cooperative rule and not a delay: the bot does not take a free crate a human
+ * is nearer to and moving towards. It needs only what a client sees (which seats are bots, and the
+ * rounded positions), and applies to both roles so it is no tell. A bot that is nearer, or a human who
+ * stands still or already carries a crate, does not hold the bot back.
+ */
+function humanApproaching({ view, position, positions, previous }: ShiftContext, crate: Crate) {
+  const mine = distanceSquared(position, crate.position)
+  return view.players.some((player) => {
+    if (player.bot || !player.online || player.slot === view.me.slot || heldBySomeone(view, player.slot)) return false
+    const now = positions.find((entry) => entry.slot === player.slot)?.position
+    const before = previous.get(player.slot)
+    if (!now || !before) return false
+    const nearer = distanceSquared(now, crate.position)
+    return nearer < mine &&
+      Math.sqrt(distanceSquared(before, crate.position)) - Math.sqrt(nearer) > APPROACH_EPSILON
+  })
+}
+
+/** Crates this seat may walk to: arrived, free, unloaded, not one it just set down, not one a human is going for. */
+function availableCrates(context: ShiftContext, { memory, etiquette }: Seat) {
+  const { view, now } = context
   return view.crates.filter((crate) =>
-    !crate.loaded && crate.carrier === null && (memory.avoidCrates.get(crate.id) ?? 0) <= now)
+    crate.arrived && !crate.loaded && crate.carrier === null && (memory.avoidCrates.get(crate.id) ?? 0) <= now &&
+    !(etiquette && humanApproaching(context, crate)))
 }
 
 function unpreparedPiers({ view }: ShiftContext) {
@@ -161,29 +192,44 @@ const weigh = carryGoal("weigh", TIER.weigh, ({ view }) => !view.me.verified,
   ({ layout }) => ({ target: layout.weighhouse, action: "weigh" }))
 
 /**
- * Pick the open pier with the lowest expected time: walking, plus the timed load at an unprepared
- * pier in the pier-prep variant (B2). Straight-line distance is a rough guide.
+ * A crate with a manifest order goes to its ordered pier, for both roles. Otherwise pick the open pier
+ * with the lowest expected time: walking, plus the timed load at an unprepared pier in the pier-prep
+ * variant (B2). Straight-line distance is a rough guide. When the ordered pier is closed by an audit,
+ * the bot walks there and waits, and does not try to load until it reopens.
  */
-const load = carryGoal("load", TIER.load, ({ view }) => view.me.verified,
-  ({ view, position, layout }) => {
+const load: Goal = {
+  id: "load",
+  score(context) {
+    if (!inShift(context)) return 0
+    const crate = held(context.view)
+    return crate && context.view.me.verified ? TIER.load : 0
+  },
+  run(context, seat) {
+    if (!inShift(context)) return WAIT
+    seat.memory.targetCrate = null
+    const crate = held(context.view)
+    if (!crate) return WAIT
+    const { view, position, layout, now } = context
     const cost = (pier: Pier) => {
       const walkMs = Math.sqrt(distanceSquared(position, layout.piers[pier])) / WALK_SPEED * 1_000
       return walkMs + (view.jobs === "prep" && view.preparedMs[pier] <= walkMs ? SLOW_LOAD_MS : 0)
     }
-    const closest = PIERS_LIST.filter((pier) => pier !== view.closedPier)
+    const closest = crate.destination ?? PIERS_LIST.filter((pier) => pier !== view.closedPier)
       .reduce((best, pier) => cost(pier) < cost(best) ? pier : best)
-    return { target: layout.piers[closest], action: "load" }
-  })
+    if (closest === view.closedPier) return { mask: headingTo(position, layout.piers[closest], layout) }
+    return seat.station.step(position, layout.piers[closest], "load", now, layout)
+  },
+}
 
 /** Empty-handed: walk to the nearest free crate and take it, keeping the same crate while it stays free. */
 const fetch: Goal = {
   id: "fetch",
-  score: (context, { memory }) =>
-    inShift(context) && context.view.me.carry === null && availableCrates(context, memory).length ? TIER.fetch : 0,
+  score: (context, seat) =>
+    inShift(context) && context.view.me.carry === null && availableCrates(context, seat).length ? TIER.fetch : 0,
   run(context, seat) {
     if (!inShift(context)) return WAIT
     const { memory } = seat
-    const available = availableCrates(context, memory)
+    const available = availableCrates(context, seat)
     const target = available.find((crate) => crate.id === memory.targetCrate) ??
       available.reduce<Crate | null>((best, crate) => {
         const distance = distanceSquared(context.position, crate.position)
@@ -198,8 +244,8 @@ const fetch: Goal = {
 /** Nothing to carry: help by preparing the nearest open pier that is not prepared yet. */
 const prep: Goal = {
   id: "prep",
-  score: (context, { memory }) =>
-    inShift(context) && context.view.me.carry === null && !availableCrates(context, memory).length &&
+  score: (context, seat) =>
+    inShift(context) && context.view.me.carry === null && !availableCrates(context, seat).length &&
     unpreparedPiers(context).length ? TIER.prep : 0,
   run(context, seat) {
     if (!inShift(context)) return WAIT
