@@ -203,6 +203,24 @@ export function ContextAction({ choice, pending, blocked, onPress }: {
   )
 }
 
+/**
+ * The tide gauge (P6): a warning ahead of the closure, in text, icon and countdown. The same banner stays up while
+ * the pier is closed by the tide. Nothing here depends on colour, and the event is public to every seat.
+ */
+export function TideBanner({ pier, stage, ms, receivedAt }: {
+  pier: Pier; stage: "warning" | "closed"; ms: number; receivedAt: number
+}) {
+  return (
+    <p className="banner tide" data-stage={stage} role="status">
+      <Icon name="tide" />
+      <span>
+        {stage === "warning" ? "Tide rising · " + pierLabel(pier) + " closes in" : "Tide · " + pierLabel(pier) + " closed, reopens in"}
+        {" "}<Countdown ms={ms} receivedAt={receivedAt} />
+      </span>
+    </p>
+  )
+}
+
 export function ClosedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: number; receivedAt: number }) {
   return (
     <p className="banner" role="status">

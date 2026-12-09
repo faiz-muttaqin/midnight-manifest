@@ -741,3 +741,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .dest-tag { display: block; margin-top: 2px; font-weight: 700; color: #fff3d8; }
 .pill.wave-pill[data-soon="true"] { border-color: var(--gold); animation: wave-pulse 1.2s ease-in-out infinite; }
 @keyframes wave-pulse { 50% { background: #3a3318f2; } }
+
+/* P6 tide window: the warning is dashed and the closure is solid, so the stage reads by shape as well as by text. */
+.banner.tide { border-color: #78b6d4; background: #123446f2; color: #e6f6ff; }
+.banner.tide[data-stage="warning"] { animation: tide-pulse 1.6s ease-in-out infinite; }
+.banner.tide[data-stage="closed"] { border-style: solid; }
+@keyframes tide-pulse { 50% { background: #1b4a63f2; } }

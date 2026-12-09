@@ -1,11 +1,11 @@
 import { type PlayerView, type StoryEvent } from "../../shared/protocol"
-import { pierLabel } from "../../shared/world"
+import { TIDE_CLOSE_MS, pierLabel } from "../../shared/world"
 import { Icon, type IconName } from "../icons"
 import { PlayerAvatar } from "./avatar"
 import { seatColor } from "./player-color"
 
 const icons: Record<StoryEvent["kind"], IconName> = {
-  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", prepared: "lantern", audit: "bell", meeting: "players", returned: "clock",
+  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", prepared: "lantern", audit: "bell", meeting: "players", returned: "clock", tide: "tide", reopened: "check",
 }
 
 function clock(ms: number) {
@@ -24,6 +24,8 @@ function sentence({ kind, crate, pier }: StoryEvent) {
     case "returned": return "held " + box + " too long, so it went back to the Warehouse"
     case "audit": return pier ? "The audit closed " + pierLabel(pier) + " for 20 seconds" : "The audit closed no pier"
     case "meeting": return pier ? "The Harbor Meeting closed " + pierLabel(pier) + " for 20 seconds" : "The Harbor Meeting closed no pier"
+    case "tide": return "The tide closed " + (pier ? pierLabel(pier) : "a pier") + " for " + TIDE_CLOSE_MS / 1_000 + " seconds. Nobody caused it"
+    case "reopened": return (pier ? pierLabel(pier) : "The pier") + " reopened after the tide"
   }
 }
 

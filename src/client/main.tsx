@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  ARRIVALS, CARGO_PROFILES, INVESTIGATIONS, JOBS, ORDERS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId,
+  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type ArrivalId, type CargoProfileId, type HarbourId, type InvestigationId, type JobsId, type LayoutId, type OrdersId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | HarbourId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -213,6 +213,19 @@ function Lobby({ view, notice, reconnecting, send }: {
               {view.orders === "any" ? "A verified crate loads at either open pier."
                 : "Each crate is ordered to West or East Pier. The other pier refuses it."}
             </p>
+            <label htmlFor="harbour">Harbour events</label>
+            <select id="harbour" value={view.harbour} disabled={reconnecting} aria-describedby="harbour-description"
+              onChange={(event) => {
+                const variant = HARBOURS.find((id) => id === event.currentTarget.value)
+                if (variant) send("harbour", variant)
+              }}>
+              <option value="none">None</option>
+              <option value="tide">Tide window (experiment)</option>
+            </select>
+            <p id="harbour-description" className="field-hint">
+              {view.harbour === "none" ? "No outside disruption during the shift."
+                : "Once, between 0:30 and 2:00, a tide gauge warns 20 s ahead and one pier closes for 15 s. Everyone sees it. Crates in hand stay valid."}
+            </p>
             <label htmlFor="investigation">Investigation</label>
             <select id="investigation" value={view.investigation} disabled={reconnecting}
               aria-describedby="investigation-description"
@@ -253,6 +266,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
         {!isHost && view.orders === "manifest" && <p>Orders · Each crate is ordered to one pier</p>}
+        {!isHost && view.harbour === "tide" && <p>Harbour events · One tide window closes a pier for 15 s</p>}
         {!isHost && view.investigation !== "M0" &&
           <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
         {isHost ? (

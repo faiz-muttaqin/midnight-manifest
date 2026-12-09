@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, WavePill, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, WavePill, TideBanner, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -64,10 +64,17 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   }
   if (!verified) return "Inspect it at the Weighhouse" + stamp
   const destination = view.crates[carry].destination
+  // Tide window (P6): the warning names the pier that is about to close, so the choice is visible before it happens.
+  const closing = view.tide?.stage === "warning" ? view.tide.pier : null
   if (destination) {
-    return destination === view.closedPier
-      ? pierLabel(destination) + " is closed. This crate is ordered there, so wait for it to reopen" + stamp
-      : "Load it at " + pierLabel(destination) + ", where it is ordered" + stamp
+    if (destination === view.closedPier) {
+      return pierLabel(destination) + " is closed. This crate is ordered there, so wait for it to reopen" + stamp
+    }
+    return "Load it at " + pierLabel(destination) + ", where it is ordered" +
+      (destination === closing ? ". The tide closes it soon, so go now or wait" : "") + stamp
+  }
+  if (closing && !view.closedPier) {
+    return "Load it at " + pierLabel(PIERS_LIST.find((pier) => pier !== closing)!) + ". " + pierLabel(closing) + " closes for the tide soon" + stamp
   }
   const open = view.closedPier ? PIERS_LIST.find((pier) => pier !== view.closedPier) : null
   return (open ? "Load it at " + pierLabel(open) + ", the other pier is closed" : "Load it at an open pier") + stamp
@@ -123,6 +130,13 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
     if (view.phase === "shift") setReveal((current) => current === "auto" ? null : current)
   }, [view.phase])
 
+  // Tide window (P6): a short buzz where the browser supports it, once per warning. Skipped when motion is reduced.
+  const tideStage = view.tide?.stage
+  useEffect(() => {
+    if (tideStage !== "warning" || document.documentElement.dataset.motion === "reduce") return
+    navigator.vibrate?.([120, 80, 120])
+  }, [tideStage])
+
   const action = nearbyAction(view, position)
   const role = view.me.role ?? "crew"
   const held = view.me.carry === null ? null : view.crates[view.me.carry]
@@ -146,6 +160,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         advance={(mask, ms) => ({
           players: movement.advance(mask, ms), ownSlot: view.me.slot,
           crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, names,
+          tide: view.tide && { pier: view.tide.pier, stage: view.tide.stage },
         })}
         onPosition={setPosition} interact={interact}
         overlay={<>
@@ -168,7 +183,10 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               {view.jobs === "prep" && PIERS_LIST.filter((pier) => view.preparedMs[pier] > 0).map((pier) => (
                 <PreparedPierBanner key={pier} pier={pier} ms={view.preparedMs[pier]} receivedAt={receivedAt} />
               ))}
-              {view.closedPier && (
+              {view.tide && view.phase !== "intro" && (
+                <TideBanner pier={view.tide.pier} stage={view.tide.stage} ms={view.tide.ms} receivedAt={receivedAt} />
+              )}
+              {view.closedPier && view.tide?.stage !== "closed" && (
                 <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
               )}
               <RotateHint />

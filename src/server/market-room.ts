@@ -8,7 +8,8 @@ import {
   AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, ORDERS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId,
+  SLOW_LOAD_MS, ARRIVALS, HARBOURS, ORDERS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  placesFor, waveOf, type ArrivalId, type HarbourId, type JobsId, type OrdersId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -144,6 +145,14 @@ export class MarketRoom extends Room {
   private jobs: JobsId = "standard"
   private arrival: ArrivalId = "start"
   private orders: OrdersId = "any"
+  private harbour: HarbourId = "none"
+  /**
+   * The seeded tide window (P6). Times are on this room's clock. It stays hidden until `warnAt`, and is then
+   * public. `pending` and `warned` come before the closure, `closed` while the pier is shut, `done` after.
+   */
+  private tide: {
+    pier: Pier; stage: "pending" | "warned" | "closed" | "done"; warnAt: number; startAt: number; until: number; lastAt: number
+  } | null = null
   /** When each pier's preparation runs out (B2). Zero when not prepared. */
   private prepared: Record<Pier, number> = { west: 0, east: 0 }
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
@@ -189,6 +198,17 @@ export class MarketRoom extends Room {
     return piers
   }
 
+  /**
+   * The pier and start of this shift's tide window, in ms after the shift begins. Overridden by the harness
+   * so paired runs share a seed. The Smuggler never sees or influences this: it is chosen on the server.
+   */
+  protected chooseTide(): { pier: Pier; startMs: number } {
+    return {
+      pier: PIERS_LIST[randomInt(PIERS_LIST.length)],
+      startMs: TIDE_EARLIEST_MS + randomInt(Math.floor((TIDE_LATEST_MS - TIDE_EARLIEST_MS) / 1_000) + 1) * 1_000,
+    }
+  }
+
   onCreate(options: { version?: number }) {
     if (options.version !== VERSION) throw new ServerError(4216, "Reload to get the current game version.")
     if (reservedCodes.size >= roomLimit) throw new ServerError(4216, "All rooms are occupied. Try again shortly.")
@@ -206,6 +226,7 @@ export class MarketRoom extends Room {
     this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
     this.onMessage("arrival", (client, id: unknown) => this.configureArrival(client, id))
     this.onMessage("orders", (client, id: unknown) => this.configureOrders(client, id))
+    this.onMessage("harbour", (client, id: unknown) => this.configureHarbour(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -356,6 +377,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureHarbour(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !HARBOURS.some((variant) => variant === id) || id === this.harbour) return
+    this.harbour = id as HarbourId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureInvestigation(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !INVESTIGATIONS.some((variant) => variant === id) || id === this.investigation) return
@@ -450,6 +479,8 @@ export class MarketRoom extends Room {
       jobs: this.jobs,
       arrival: this.arrival,
       orders: this.orders,
+      harbour: this.harbour,
+      tide: this.tideView(now),
       nextWave: this.nextWave(now),
       preparedMs: {
         west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
@@ -478,6 +509,15 @@ export class MarketRoom extends Room {
       },
       result: this.result,
     }
+  }
+
+  /** What every seat may see of the tide window: nothing before the warning, then the warning, then the closure. */
+  private tideView(now: number): RoomView["tide"] {
+    const tide = this.tide
+    if (!tide || (tide.stage !== "warned" && tide.stage !== "closed")) return null
+    if (tide.stage === "closed") return { pier: tide.pier, stage: "closed", ms: Math.max(0, tide.until - now) }
+    const reference = this.meeting && this.investigation === "M2" ? this.meeting.began : now
+    return { pier: tide.pier, stage: "warning", ms: Math.max(0, tide.startAt - reference) }
   }
 
   /** The next wave still to reach the Warehouse, with the time left on the departure clock's frame of reference. */
@@ -538,6 +578,7 @@ export class MarketRoom extends Room {
     this.evidence = []
     this.story = []
     this.closure = null
+    this.tide = null
     this.auditEnd = 0
     this.auditReport = null
     this.auditUsed = false
@@ -577,6 +618,10 @@ export class MarketRoom extends Room {
     this.roundId = randomUUID()
     this.roundStartedAt = now
     for (const crate of this.cargo) crate.arriveAt = now + WAVE_AT_MS[crate.wave]
+    if (this.harbour === "tide") {
+      const { pier, startMs } = this.chooseTide()
+      this.tide = { pier, stage: "pending", warnAt: now + startMs - TIDE_WARN_MS, startAt: now + startMs, until: 0, lastAt: 0 }
+    }
     for (const player of roster) {
       player.mask = 0
       player.movedAt = 0
@@ -586,7 +631,7 @@ export class MarketRoom extends Room {
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
       cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs,
-      arrival: this.arrival, orders: this.orders,
+      arrival: this.arrival, orders: this.orders, harbour: this.harbour,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -608,6 +653,7 @@ export class MarketRoom extends Room {
       this.closure = null
       this.publish()
     }
+    this.advanceTide(now)
     if (this.phase === "audit" && now >= this.auditEnd) this.resolveAudit()
     this.advanceWaves(now)
 
@@ -639,6 +685,58 @@ export class MarketRoom extends Room {
       const observed = positions.map(({ slot, position }) => ({ slot, position: quantizedPosition(position) }))
       for (const player of positions) if (player.bot) this.advanceBot(player, observed, now)
     }
+  }
+
+  /**
+   * Runs the tide window (P6): a public warning, one pier closed for TIDE_CLOSE_MS, then an automatic reopening.
+   * It reuses the audit's pier closure, so loading and preparing at that pier are refused and timed jobs stop.
+   * The closure waits for work to be running and for any audit closure to end. Carry timers pause while it lasts,
+   * so a crate in hand is never lost to it. A paused meeting (M2) holds the schedule.
+   */
+  private advanceTide(now: number) {
+    const tide = this.tide
+    if (!tide || tide.stage === "done") return
+    if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return
+    const held = Boolean(this.meeting && this.investigation === "M2")
+    if (tide.stage === "pending" && !held && now >= tide.warnAt) {
+      tide.stage = "warned"
+      this.track("harbour_event", { kind: "warning", pier: tide.pier })
+      this.noticeAll(pierLabel(tide.pier) + " closes for the tide in " + TIDE_WARN_MS / 1_000 + " seconds.")
+      this.publish()
+    }
+    if (tide.stage === "warned" && !held && this.phase === "shift" && !this.closure && now >= tide.startAt) {
+      tide.stage = "closed"
+      tide.until = now + TIDE_CLOSE_MS
+      tide.lastAt = now
+      this.closure = { pier: tide.pier, until: tide.until }
+      this.track("harbour_event", { kind: "closed", pier: tide.pier })
+      this.tell("tide", null, null, tide.pier)
+      this.noticeAll(pierLabel(tide.pier) + " is closed for the tide. Crates in hand stay valid.")
+      this.publish()
+    } else if (tide.stage === "closed") {
+      const reopened = this.closure === null
+      const replaced = this.closure !== null && this.closure.until !== tide.until
+      // Carry time stands still while the tide holds a pier shut. Audit and meeting pauses already protect it elsewhere.
+      const upTo = Math.min(now, tide.until)
+      if (this.phase === "shift") {
+        for (const player of this.players.values()) if (player.carry !== null) player.carryUntil += upTo - tide.lastAt
+      }
+      tide.lastAt = upTo
+      if (reopened || replaced) {
+        tide.stage = "done"
+        // An audit that closes a pier in the meantime ends the tide window early without a "reopened" line.
+        if (reopened) {
+          this.track("harbour_event", { kind: "reopened", pier: tide.pier })
+          this.tell("reopened", null, null, tide.pier)
+          this.noticeAll(pierLabel(tide.pier) + " has reopened.")
+          this.publish()
+        }
+      }
+    }
+  }
+
+  private noticeAll(text: string) {
+    for (const client of this.clients) this.notice(client, text)
   }
 
   /** Brings in every wave that is due. Everyone is told, so the arrival is a shared, visible event. */
@@ -1033,6 +1131,10 @@ export class MarketRoom extends Room {
       this.roundEnd += elapsed
       for (const crate of this.cargo) if (!crate.arrived) crate.arriveAt += elapsed
       for (const pier of PIERS_LIST) if (this.prepared[pier] > meeting.began) this.prepared[pier] += elapsed
+      if (this.tide && (this.tide.stage === "pending" || this.tide.stage === "warned")) {
+        this.tide.warnAt += elapsed
+        this.tide.startAt += elapsed
+      }
     }
     for (const player of this.players.values()) {
       // Carry time is protected in both variants, as in the pier audit.
@@ -1141,6 +1243,7 @@ export class MarketRoom extends Room {
     this.meeting = null
     this.auditReport = null
     this.closure = null
+    this.tide = null
     this.result = null
     this.roundEnd = 0
     this.auditEnd = 0
