@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | HarbourId | SabotageId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
