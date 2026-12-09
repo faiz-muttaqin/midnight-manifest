@@ -1,6 +1,6 @@
 # R-HIST-SEA — Historical port visual assets and material culture
 
-Reviewed with revisions, 10 December 2026. Source: completed Deep Research "Midnight Manifest — Historical Port Visual Assets & Material Culture Research" (9 December), read in full from conversation report; this is an English synthesis, not a verbatim transcript. Main pinned at [bdaf3ab](https://github.com/faiz-muttaqin/midnight-manifest/commit/bdaf3ab5c71e94d02db626adbe9069e563c79954). Independent [R-QA-02 review](R-QA-02.md) requested eight corrections before merge as Partial; these corrections are applied below. R-RIGHTS and re-review remain required. No implementation or final setting decision.
+Reviewed with revisions, 10 December 2026. Source: completed Deep Research "Midnight Manifest — Historical Port Visual Assets & Material Culture Research" (9 December), read in full from conversation report; this is an English synthesis, not a verbatim transcript. Main pinned at [bdaf3ab](https://github.com/faiz-muttaqin/midnight-manifest/commit/bdaf3ab5c71e94d02db626adbe9069e563c79954). Independent [R-QA-02 review](https://github.com/faiz-muttaqin/midnight-manifest/blob/main/docs/research/maritime/reports/R-QA-02.md) requested eight corrections before merge as Partial; these corrections are applied below. R-RIGHTS and re-review remain required. No implementation or final setting decision.
 
 ## Candidate setting
 
