@@ -2,8 +2,9 @@
 // (npm test only globs src/server, so this file is not part of that run.)
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Box3, type InstancedMesh, Matrix4 } from "three"
 import { MARKET_LAYOUTS } from "../../shared/world"
-import { STOCK_CLEARANCE, planWarehouse } from "./warehouse"
+import { STOCK_CLEARANCE, buildWarehouse, planWarehouse } from "./warehouse"
 
 for (const layout of MARKET_LAYOUTS) {
   test(layout.id + ": the storehouse stays behind the dock and outside the playable bounds", () => {
@@ -11,12 +12,27 @@ for (const layout of MARKET_LAYOUTS) {
     // The dock's back edge is the bounds plus a .4 margin (buildDock in scene.ts).
     const dockEdge = (layout.bounds.maxZ - layout.bounds.minZ + .8) / 2
     assert.equal(plan.frontZ, -dockEdge)
-    for (const entry of plan.pieces) {
-      // Exact front extent of a box tilted about the x axis by rx.
-      const tilt = entry.rx ?? 0
-      const frontFace = entry.z + entry.d / 2 * Math.cos(tilt) + entry.h / 2 * Math.abs(Math.sin(tilt))
-      assert.ok(frontFace <= plan.frontZ + .08, entry.kind + " at z " + entry.z + " reaches " + frontFace + " past the dock edge " + plan.frontZ)
-      assert.ok(frontFace < layout.bounds.minZ - .3, "front of a piece must stay clear of the player's body")
+    // Check the baked mesh transforms, including the angled braces and rotated lantern caps.
+    const group = buildWarehouse(layout)
+    const bounds = new Box3()
+    const matrix = new Matrix4()
+    assert.equal(group.children.length, 4)
+    for (const mesh of group.children as InstancedMesh[]) {
+      try {
+        mesh.geometry.computeBoundingBox()
+        for (let index = 0; index < mesh.count; index++) {
+          mesh.getMatrixAt(index, matrix)
+          bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix)
+          assert.ok(bounds.max.z <= plan.frontZ + .08, "piece extends past the dock edge tolerance")
+          assert.ok(bounds.max.z < layout.bounds.minZ - .3, "piece must stay clear of the player's body")
+          assert.ok(bounds.max.y <= 2.12, "piece exceeds the existing roof height envelope")
+          assert.ok(bounds.min.z >= plan.frontZ - 1.51, "piece exceeds the existing depth envelope")
+        }
+      } finally {
+        mesh.geometry.dispose()
+        if (!Array.isArray(mesh.material)) mesh.material.dispose()
+        mesh.dispose()
+      }
     }
   })
 
