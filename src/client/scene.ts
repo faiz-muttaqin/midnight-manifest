@@ -184,13 +184,13 @@ function turnToward(from: number, to: number, amount: number) {
   return next > Math.PI ? next - TAU : next < -Math.PI ? next + TAU : next
 }
 
-function buildAvatar(scene: Scene) {
+function buildAvatar(scene: Scene, slot: number) {
   const figure = new Group()
   const shadow = new Mesh(new SphereGeometry(1, 12, 6), new MeshBasicMaterial({ color: "#583b32" }))
   shadow.position.y = .025
   shadow.scale.set(.32, .025, .25)
   figure.add(shadow)
-  const rig = buildCharacter()
+  const rig = buildCharacter(slot)
   figure.add(rig.body)
   scene.add(figure)
   return { figure, rig }
@@ -541,7 +541,7 @@ export class MarketScene {
   private avatar(slot: number, position: Point) {
     let avatar = this.avatars.get(slot)
     if (avatar) return avatar
-    const { figure, rig } = buildAvatar(this.scene)
+    const { figure, rig } = buildAvatar(this.scene, slot)
     figure.position.set(position.x, 0, position.z)
     const tag = document.createElement("span")
     tag.className = "name-tag"

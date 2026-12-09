@@ -38,7 +38,7 @@ npm start        # production server, serves dist/ and WebSockets on :2567
 | `src/client/settings.ts`, `src/client/fullscreen.ts` | Saved settings, touch and keyboard detection, full screen and landscape lock |
 | `src/client/scene.ts` | Three.js market, avatars, name tags, interaction ring |
 | `src/client/icons.tsx` | SVG icon family, seal shapes, brand mark |
-| `src/client/character.ts`, `src/client/ui/avatar.tsx` | 3D player rig and SVG portraits, both use the shared public look in `ui/player-color.ts` |
+| `src/client/character.ts`, `src/client/ui/avatar.tsx` | 3D player rig and SVG portraits, both use the per-seat looks in `ui/player-color.ts` |
 | `src/client/assets/art/` | Raster art with provenance in its README |
 | `deploy/`, `docs/deploy.md` | systemd unit, nginx example, deploy and rollback script |
 
