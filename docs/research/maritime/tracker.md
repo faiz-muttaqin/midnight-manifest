@@ -69,6 +69,7 @@ For each packet score 1–5 with rationale: decision impact, uncertainty reducti
 | DEC-017 | The shift runs to departure in Port shift; the last load no longer ends the round there | Accepted provisionally with DEC-018 | Orchestrator play and G0, B2 evidence; [integrated plan](integrated-plan.md) step 1g |
 | DEC-018 | Port shift is the provisional playtest default; Standard stays selectable as the baseline. Not a final design decision: decide again after human playtests on engagement, pacing, role balance, task variety and carry-time fairness | Owner decision, 2026-12-10 | PRs #50 to #52, orchestrator re-runs and play; [integrated plan](integrated-plan.md) Phase 2 and step 1h |
 | DEC-019 | Turn on privacy-minimal production telemetry once the A3 instrumentation is built and tested | Owner decision, 2026-12-10 | Telemetry off today; needed for the DEC-018 playtest criteria |
+| DEC-020 | Raw production telemetry kept for a rolling 7 days; aggregate playtest reports kept longer | Owner decision, 2026-12-10 | Weekly reset rejected: could delete a session hours after it ran |
 
 Next integration PR should record actual owner, assignment date, report paths and statuses. Do not change other agents' statuses without evidence; explicit blocked reason and next step.
 
