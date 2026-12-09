@@ -8,7 +8,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport"
 import {
   ROOM_TYPE, VERSION, decodeInput, decodeSnapshot, encodeInput, encodeSnapshot, newer, type RoomView,
 } from "../shared/protocol"
-import { CRATES, MOVE, PIERS, SPAWNS, STAMPS, WEIGHHOUSE, type Point } from "../shared/world"
+import { CRATES, INTRO_MS, MOVE, PIERS, ROUND_MS, SPAWNS, STAMPS, WEIGHHOUSE, type Point } from "../shared/world"
 import { MarketRoom, setTelemetry } from "./market-room"
 import { createTelemetry, type EventScope, type TelemetryEvent } from "./telemetry"
 
@@ -113,7 +113,29 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     for (const player of players) player.room.send("ready")
     await until(() => host.view.players.every((player) => player.ready), "ready roster")
     host.room.send("start")
-    await until(() => players.every((player) => player.view.phase === "shift"), "shift")
+    // Shared intro: roles are private and known, but the clock, movement and actions wait for everyone.
+    await until(() => players.every((player) => player.view.phase === "intro"), "shared intro")
+    assert.ok(players.every((player) => player.view.clockMs === ROUND_MS && player.view.introMs > 0))
+    assert.ok(players.every((player) => player.view.me.role !== null))
+    // A seat that drops during the intro gets the same private role and the current phase back.
+    const introRoles = players.map((player) => player.view.me.role)
+    let introReconnected = false
+    players[1].room.onReconnect(() => { introReconnected = true })
+    players[1].room.connection!.close(4010)
+    await until(() => introReconnected, "reconnection during the intro", 5_000)
+    players[1].room.send("sync")
+    await until(() => players[1].view.me.role === introRoles[1] &&
+      (players[1].view.phase === "intro" || players[1].view.phase === "shift"), "restored intro seat")
+    host.room.sendBytes("input", encodeInput(1, MOVE.right))
+    host.room.send("interact", "take")
+    await delay(300)
+    assert.equal(host.view.phase, "intro")
+    assert.equal(host.view.me.carry, null)
+    await until(() => players.every((player) => player.view.phase === "shift"), "shift", INTRO_MS + 2_000)
+    assert.ok(players.every((player) => player.view.introMs === 0 && player.view.clockMs <= ROUND_MS))
+    await until(() => host.position !== null, "first shift snapshot")
+    const spawn = SPAWNS[host.view.me.slot]
+    assert.ok(Math.hypot(host.position!.x - spawn.x, host.position!.z - spawn.z) < .05, "no movement during the intro")
     const smugglers = players.filter((player) => player.view.me.role === "smuggler")
     const crew = players.filter((player) => player.view.me.role === "crew")
     assert.equal(smugglers.length, 1)
@@ -199,6 +221,7 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
 
     const names = recorded.map((event) => event.name)
     assert.equal(names[0], "room_create")
+    assert.equal(recorded.find((event) => event.name === "round_start")?.fields?.introMs, INTRO_MS)
     assert.equal(names.filter((name) => name === "room_join").length, 4)
     assert.deepEqual(recorded.find((event) => event.name === "interaction_rejected")?.fields,
       { action: "take", reason: "not_near_crate" })

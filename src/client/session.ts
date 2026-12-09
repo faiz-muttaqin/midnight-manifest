@@ -29,7 +29,8 @@ export class MovementSession {
   }
 
   updateView(view: RoomView) {
-    if (this.lastView?.phase === "lobby" && view.phase === "shift") {
+    // A new round starts with the shared intro (or straight in the shift for an older snapshot).
+    if (this.lastView?.phase === "lobby" && (view.phase === "intro" || view.phase === "shift")) {
       const { spawns } = getLayout(view.layout)
       this.local = spawns[view.me.slot]
       this.pending = []

@@ -9,7 +9,7 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 | Stage | Rule |
 | --- | --- |
 | Invite | Hosts create a private room and share a link or a six-character code. Players type a display name and mark themselves ready. The host's **Start shift** counts as their own Ready. A shift needs at least four occupied seats by default, up to eight. Bots fill empty seats for a solo host by default. When another human joins, automatic fill turns off unless the host has chosen a setting. |
-| Roles | The server assigns one **Smuggler** and makes everyone else **Crew**. Each player sees their own role. |
+| Roles | The server assigns one **Smuggler** and makes everyone else **Crew**. Each player sees their own role during a shared 3-second intro. Nobody can move or act during the intro, and the departure clock and bots start for every seat when it ends. Skip only hides the role card. |
 | Cargo | Crew needs to deliver three verified crates. Fetch a crate at the Warehouse, inspect it at the Weighhouse, and load it at either open pier. Each player can hold one crate for 24 seconds. A crate that runs out of carry time returns to the Warehouse. A player who sets a crate down, or whose crate ran out of time, waits 12 seconds before taking that same crate again. The six-minute departure clock includes audit time. |
 | Sabotage | The Smuggler can carry crates to a stamp table at either pier and change two seals per round. Each change enters the server's pier log. Carrying time is limited and an overdue crate returns to the Warehouse. |
 | Evidence | The first inspection of a mismatched crate records a private clue. The player can share the clue and inspect again to replace the seal. Any player may call one audit once evidence is shared. |

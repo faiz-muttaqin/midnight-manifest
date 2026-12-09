@@ -3,7 +3,7 @@ import { type CrateView } from "../../shared/protocol"
 import { pierLabel, type Pier, type Seal } from "../../shared/world"
 import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
-import { Countdown } from "./countdown"
+import { Countdown, timeText } from "./countdown"
 import { Modal } from "./modal"
 import { type Notice } from "./types"
 
@@ -33,12 +33,22 @@ export function CargoPill({ delivered }: { delivered: number }) {
   )
 }
 
-export function ClockPill({ ms, receivedAt }: { ms: number; receivedAt: number }) {
+export function ClockPill({ ms, receivedAt, frozen = false }: { ms: number; receivedAt: number; frozen?: boolean }) {
   return (
     <div className="pill clock">
       <Icon name="clock" />
       <span className="sr-only">Departure in </span>
-      <Countdown ms={ms} receivedAt={receivedAt} />
+      {frozen ? timeText(ms) : <Countdown ms={ms} receivedAt={receivedAt} />}
+    </div>
+  )
+}
+
+/** Shown while the shared role intro runs, so players know when control starts. */
+export function StartingBanner({ ms, receivedAt }: { ms: number; receivedAt: number }) {
+  return (
+    <div className="banner starting" role="status">
+      <Icon name="clock" />
+      <span>Shift starts in <Countdown ms={ms} receivedAt={receivedAt} /></span>
     </div>
   )
 }

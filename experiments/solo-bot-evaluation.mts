@@ -5,7 +5,7 @@ import { Client } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
 import { MarketRoom } from "../src/server/market-room"
 import { BotController } from "../src/server/bot-controller"
-import { TICK_MS } from "../src/shared/world"
+import { INTRO_MS, TICK_MS } from "../src/shared/world"
 import { VERSION } from "../src/shared/protocol"
 
 // Research harness: exercises the live room rules with a simulated clock.
@@ -49,8 +49,11 @@ try {
           }
           room.toggleReady(host)
           room.startRound(host)
-          assert.equal(room.phase, "shift")
+          assert.equal(room.phase, "intro")
           room.setSimulationInterval()
+          room.time += INTRO_MS
+          room.tick()
+          assert.equal(room.phase, "shift")
           const start = room.time
           let firstDelivery: number | null = null
           let firstEvidence: number | null = null

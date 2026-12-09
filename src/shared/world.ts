@@ -6,6 +6,8 @@ export type LayoutId = "compact" | "canals"
 export const TICK_MS = 50
 export const MAX_PLAYERS = 8
 export const ROUND_MS = 6 * 60 * 1_000
+/** Shared role intro before every shift. The departure clock, movement and bots all start when it ends. */
+export const INTRO_MS = 3_000
 export const AUDIT_MS = 25_000
 export const CLOSURE_MS = 20_000
 export const INTERACT_RANGE = 1.55

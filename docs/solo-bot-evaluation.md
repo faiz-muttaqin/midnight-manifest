@@ -39,7 +39,7 @@ The larger Canal layout increased the time to the first delivery in this scenari
 
 ## Pacing change
 
-After the [9 December review](review-2026-12-09.md), bots wait 2.5 seconds for the role card, start their reaction delay when they arrive at a station instead of while walking, and the bot Smuggler sets a swapped crate down near the Weighhouse instead of at the stamp table. The same 60-round script, with the same seeds, then gave:
+After the [9 December review](review-2026-12-09.md), bots waited 2.5 seconds for the role card (since replaced by the server's shared intro, which the harness skips so durations exclude it), start their reaction delay when they arrive at a station instead of while walking, and the bot Smuggler sets a swapped crate down near the Weighhouse instead of at the stamp table. The same 60-round script, with the same seeds, then gave:
 
 | Layout | Idle human role | Easy | Normal | Hard |
 | --- | --- | --- | --- | --- |

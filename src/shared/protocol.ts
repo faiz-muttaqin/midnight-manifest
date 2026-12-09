@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 4
+export const VERSION = 5
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -15,7 +15,7 @@ export function displayName(value: unknown) {
   }
   return name
 }
-export type Phase = "lobby" | "shift" | "audit" | "results"
+export type Phase = "lobby" | "intro" | "shift" | "audit" | "results"
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
@@ -51,6 +51,8 @@ export type RoomView = {
   code: string
   phase: Phase
   clockMs: number
+  /** Time left in the shared role intro. Zero outside the intro phase. */
+  introMs: number
   auditMs: number
   remainingClosureMs: number
   closedPier: Pier | null
