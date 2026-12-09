@@ -84,3 +84,7 @@ Scenario/Chapter/Mode ruleset data with stable IDs, schema version and explicit 
 ## Success / gates
 
 First settle current G0/A3 and protect default rules. Research can proceed parallel. A campaign prototype should show comprehensible goals, readable items, meaningful choice, voluntary retry and completion without one person doing everything; score optional factual recall of why a port task exists (not just history trivia). Use consented human observation, separate solo/bot and group evidence, mobile frame budget, accessibility, track content authoring time per level. Orchestrator sets metrics and sample limitations before testing. No default promotion, brand migration, new engines, machinery or 80-level promise without owner-approved evidence.
+
+## Owner play feedback: immediate core-loop priority
+
+[OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md) reinforces that asset variety and campaign length alone cannot fix the current delivery race. In the reported assisted session, the owner was Smuggler and the three West Pier loads were logged by 15s. Prioritize G0d review of meaningful logistics obstacles (receive/offload, order routing, capacity, recoverable disruptions, route decisions) and role agency; use documented real problems, not busywork or inflated walking. Visuals were positively received. Fix current game in parallel; the larger historical campaign must reuse a tested loop rather than repeat a shallow task 80 times.

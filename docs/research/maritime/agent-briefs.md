@@ -57,3 +57,7 @@ Read pinned code, product and implementation tracker. Audit actual seams before 
 ### R-RIGHTS / R-INT — independent review and synthesis
 
 Review claims and sources (titles/dates/locators, image rights, license compatibility, evidence strength), original mechanics/art expression, cultural representation and naming search (not legal clearance). Orchestrator resolves tensions (fun vs realism, pace vs learning, fidelity vs perf, role fairness vs realism) in decision records. Reject unsupported recommendations, identify missing evidence, choose next high-value research and implementation packages with owner. No automatic merge of experimental runtime changes or launch tasks by research agents.
+
+## Immediate review assignment candidate — G0d
+
+Owner feedback [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md) requests review of a 15-second assisted round and real operational/physical challenges. Orchestrator should give R-SYS and R-LEVEL a bounded current-loop review with R-OPS-01, R-BENCH, AI/engineering and independent R-QA input. Reproduce current baseline, distinguish bot speed from shallow tasks, compare real-inspired workflow and obstacles, both role opportunities and all-human cases, select one reversible graybox experiment. G0d is tracked in the existing implementation tracker as P0 review, not agent assignment or approved rule. Do not wait for global history or campaign design to address current pacing.

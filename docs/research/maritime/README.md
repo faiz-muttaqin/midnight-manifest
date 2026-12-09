@@ -30,3 +30,7 @@ At the reviewed baseline the main tracker records C0a/C0b meeting and quick clai
 6. Gate sequence: R0 scope -> evidence reports -> cross-review -> integrated design v1 -> approved 3-level prototype -> human/real-device evidence -> 10-level chapter -> further chapters only after content economics and playability pass. Stop or re-scope at each gate. Existing G0/A3 and current release safety rules stay in force.
 
 No mass asset download, competitor extraction, game purchases, live-host stress tests or user-facing changes are authorized by this handoff. Research sources are linked, not copied into runtime. All repository docs and UI copy use English.
+
+## Immediate owner gameplay review
+
+[OWNER-PLAY-001 / G0d](../../review-owner-gameplay-2026-12-09.md) is a P0 core-loop review prompted by the owner's reported 15-second assisted round. The existing game must present meaningful work, route choices and recoverable port problems, not just slower bots. The orchestrator should prioritize this scoped review alongside current G0/A3 and consider R-OPS-01 / R-BENCH / R-SYS as inputs; do not require completion of worldwide history before fixing the present gameplay.

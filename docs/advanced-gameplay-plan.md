@@ -114,3 +114,7 @@ See [playtesting](playtesting.md#stage-two-experiment-protocol), [bot plan](bots
 ## Parallel long-term research
 
 [Maritime campaign research](research/maritime/README.md) proposes a shared-core campaign and deduction modes, world port history and richer cargo/assets, and 8–12 chapter progression research. It does not replace the current queue or promote experimental defaults. The implementation tracker records actual shipped status; research specialists produce separate evidence-backed reports, then orchestrator/owner decide prototype packages and cost.
+
+## Owner gameplay review — G0d (P0)
+
+[Owner play feedback](review-owner-gameplay-2026-12-09.md) records a separate human-Smuggler session with three West Pier deliveries at 10/12/15s. Positive visual feedback; logistics loop felt too quick and lacked real challenges. Review root causes beyond bot speed: parallel workload, route dominance, optional job capacity, inbound/outbound order flow, recoverable obstacles and Smuggler opportunity. G0d is a P0 design review complementary to G0a/b/c, A3, B2, E1A and E2, not a new default or a campaign dependency. Test one change at a time, no artificial waiting/empty walking, role-specific human opportunities and enjoyment before promotion.
