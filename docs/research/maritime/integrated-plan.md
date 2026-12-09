@@ -84,7 +84,7 @@ Comparative objects and context, not evidence for the game's setting. Each line 
 
 ### Phase 2: human evidence (A3)
 
-Port shift is the provisional playtest default and Standard is the selectable baseline (DEC-018). This is not a final design decision. Before sessions, A3 instrumentation (d1-bots, after 1h) adds a per-round seat pseudonym, Port shift outcomes, a per-seat summary, an optional three-item survey and a report script. Production telemetry is off today. The owner approved turning it on once the instrumentation is built and tested (DEC-019); the orchestrator approves the instrumentation PR first, then the integrator enables it at an idle moment and confirms events are written. Compare Port shift with Standard on the owner's five criteria:
+Port shift is the provisional playtest default and Standard is the selectable baseline (DEC-018). This is not a final design decision. Before sessions, A3 instrumentation (d1-bots, after 1h) adds a per-round seat pseudonym, Port shift outcomes, a per-seat summary, an optional three-item survey and a report script. Production telemetry is off today. The owner approved turning it on once the instrumentation is built and tested (DEC-019); the orchestrator approves the instrumentation PR first, then the integrator enables it at an idle moment, confirms events are written and sets up daily deletion of raw files older than 7 days (DEC-020). Compare Port shift with Standard on the owner's five criteria:
 
 | Criterion | Measure |
 | --- | --- |
@@ -116,6 +116,7 @@ Build three graybox levels that reuse Mode 1 verbs, test with people, then decid
 | DEC-017 | The shift runs to departure in Port shift; the last load no longer ends the round there | Accepted provisionally with DEC-018 | Orchestrator play, G0 and B2 evidence; step 1g |
 | DEC-018 | Port shift is the provisional playtest default; Standard stays selectable as the baseline. Not a final design decision: decide again after human playtests on engagement, pacing, role balance, task variety and carry-time fairness | Owner decision, 2026-12-10 | Steps 1g to 1g.2 (PRs #50 to #52), orchestrator re-runs and play |
 | DEC-019 | Turn on privacy-minimal production telemetry once the A3 instrumentation is built and tested | Owner decision, 2026-12-10 | Telemetry off today (`TELEMETRY_DIR` empty); needed for the Phase 2 criteria |
+| DEC-020 | Raw telemetry files (`events-YYYY-MM-DD.jsonl`) are kept for a rolling 7 days, then deleted daily by date in the file name. Aggregate playtest reports from the report script (no per-seat data) are kept longer for comparisons across weeks | Owner decision, 2026-12-10 | A weekly reset was considered and rejected: it could delete a session hours after it ran |
 
 ## 6. What would change this plan
 
