@@ -164,13 +164,16 @@ export function portGapMs(seats: number) {
 }
 /**
  * Verified orders the Crew must have served by departure, by seat count and layout. Each value is the median clean
- * (honest) throughput of the simulated bot Crew (Normal, the Port shift preset) minus 4. One smuggled crate costs 4 (it
- * adds one to the count, and counts for nothing and costs 3 more), so a Crew that serves normally just absorbs one. Measured at 4, 6
- * and 8 seats; the others are interpolated or extrapolated and not measured. A hypothesis to recalibrate with human sessions.
+ * (honest) throughput of the simulated bot Crew (Normal, the Port shift preset, cooperative human proxy) minus 4. One smuggled
+ * crate costs 4 (it adds one to the count, and counts for nothing and costs 3 more), so a Crew that serves normally just
+ * absorbs one. Recalibrated in 1g.3 on the fixed order stream (each replacement order is West or East with equal chance; before
+ * that every replacement was West, which made the East leg rare). Measured at 4, 6 and 8 seats; 5 and 7 are the midpoint
+ * rounded up, 3 is three quarters of the 4-seat value and 2 is half of it less 2. Those are not measured. Calibrated to bots,
+ * like the table it replaces: a hypothesis to recalibrate with human sessions.
  */
 export const PORT_QUOTA: Record<LayoutId, Record<number, number>> = {
-  canals: { 2: 32, 3: 51, 4: 68, 5: 90, 6: 111, 7: 124, 8: 137 },
-  compact: { 2: 44, 3: 68, 4: 91, 5: 116, 6: 140, 7: 157, 8: 174 },
+  canals: { 2: 29, 3: 46, 4: 61, 5: 81, 6: 100, 7: 111, 8: 122 },
+  compact: { 2: 41, 3: 64, 4: 85, 5: 111, 6: 137, 7: 151, 8: 164 },
 }
 export function portQuota(seats: number, layout: LayoutId) {
   return PORT_QUOTA[layout][Math.min(8, Math.max(2, seats))]
