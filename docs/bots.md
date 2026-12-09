@@ -129,7 +129,7 @@ Fairness rests on one rule: the bot's input is exactly what a human in that seat
 
 ### Human-like timing
 
-- Implemented: bots start with everyone else when the server ends the shared role intro (A1), and the reaction delay starts when a bot reaches a station, not while it walks. The bot Smuggler sets a swapped crate down near the Weighhouse instead of at the stamp table. Results are in the [solo bot evaluation](solo-bot-evaluation.md#pacing-change).
+- Implemented: bots start with everyone else when the server ends the shared role intro (A1). Each spatial goal (action plus target) goes travelling → considering → acting: the reaction delay is sampled once on arrival, waits for the later of that delay and any action cooldown, and resets on a new target or after drifting 0.4 units past reach (A2). The bot Smuggler sets a swapped crate down near the Weighhouse instead of at the stamp table. Results are in the [solo bot evaluation](solo-bot-evaluation.md#pacing-change).
 - Reaction delay before a new goal or an action: sampled per bot, 200 to 600 ms by default (**Assumption**, tune against playtests). Honour the 180 ms action gap.
 - Short pauses at stations, small path wobble (alternate between two equivalent headings), occasional "look around" stop of 0.5 to 2 seconds. Use the same distributions for both roles so pauses do not reveal the Smuggler.
 - Think at 5 to 10 Hz with a jittered offset per bot, but recompute the movement mask every tick from the flow field.

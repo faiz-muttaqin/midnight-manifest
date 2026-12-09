@@ -8,6 +8,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport"
 import { ROOM_TYPE, VERSION, decodeSnapshot, displayName, quantizedPosition, type RoomView } from "../shared/protocol"
 import { DEFAULT_LAYOUT, MARKET_LAYOUTS, TICK_MS, step, walkable, within } from "../shared/world"
 import { BOT_REACH, headingTo } from "./bot-navigation"
+import { BotController, type DeliberationSample } from "./bot-controller"
 import { MarketRoom, activeRoomCount, setTelemetry } from "./market-room"
 import { createTelemetry, type TelemetryEvent } from "./telemetry"
 
@@ -191,5 +192,57 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     await Promise.allSettled([...connected].map((room) => room.leave()))
     await server.gracefullyShutdown(false)
     setTelemetry(previous)
+  }
+})
+
+// A2: arrival deliberation. A bot walks to a crate, then waits its sampled reaction time
+// from the moment it arrives. Timing depends on difficulty and seed, never on role.
+function botView(role: "crew" | "smuggler"): RoomView {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  return {
+    code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
+    closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", delivered: 0, evidence: [],
+    crates: layout.crates.map(({ position, seal, kg }, id) =>
+      ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
+    me: {
+      slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0,
+      found: null, voted: false, deliveries: 0, sharedFindings: 0,
+    },
+    result: null,
+  }
+}
+
+function walkToFirstTake(seed: number, difficulty: "easy" | "normal" | "hard", role: "crew" | "smuggler") {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(seed)
+  const samples: DeliberationSample[] = []
+  bot.onDeliberation = (sample) => samples.push(sample)
+  bot.reset(0, difficulty)
+  const view = botView(role)
+  let position = layout.spawns[1]
+  let arrived: number | null = null
+  for (let now = 0; now < 20_000; now += TICK_MS) {
+    const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    if (arrived === null && intent.mask === 0 && !intent.action) arrived = now
+    if (intent.action) return { arrived: arrived ?? now, acted: now, travelled: now > 0, sample: samples[0] }
+    position = step(position, intent.mask, TICK_MS, layout)
+  }
+  assert.fail("The bot never acted")
+}
+
+test("bots start their reaction delay on arrival, scaled by difficulty and identical for both roles", () => {
+  const ranges = { easy: [1600, 2600], normal: [600, 1300], hard: [230, 660] } as const
+  for (const difficulty of ["easy", "normal", "hard"] as const) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const crew = walkToFirstTake(seed, difficulty, "crew")
+      const smuggler = walkToFirstTake(seed, difficulty, "smuggler")
+      assert.equal(crew.sample.kind, "take")
+      assert.ok(crew.sample.waitedMs >= ranges[difficulty][0] && crew.sample.waitedMs < ranges[difficulty][1] + TICK_MS,
+        JSON.stringify({ difficulty, seed, sample: crew.sample }))
+      assert.ok(crew.acted - crew.arrived >= ranges[difficulty][0] - TICK_MS, "delay counted from arrival, not from the start")
+      assert.deepEqual([smuggler.arrived, smuggler.acted, smuggler.sample.waitedMs],
+        [crew.arrived, crew.acted, crew.sample.waitedMs], "no timing tell between roles")
+    }
   }
 })

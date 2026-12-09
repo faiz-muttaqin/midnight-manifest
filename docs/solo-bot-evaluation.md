@@ -50,6 +50,18 @@ After the [9 December review](review-2026-12-09.md), bots waited 2.5 seconds for
 
 The Crew still won all 60 rounds. The bot Smuggler swapped once in each of its 30 rounds and a Crew bot shared every mismatch. Difficulty now changes round length: Easy takes about 1.5 to 2 times as long as Hard. Rounds are still far shorter than the six-minute clock, so pacing bots cannot fix this alone. The workload and clock experiment in the review plan is the next step.
 
+## Arrival deliberation (A2)
+
+Bots now work through three states for each spatial goal: travelling, considering and acting. The goal is identified by its action and target. The reaction delay is sampled once, on arrival. The bot waits for the later of that delay and any earlier action cooldown, not both added together. It goes back to travelling only after drifting 0.4 units past its reach. The harness records each decision through an offline hook (`onDeliberation`) and counts refused actions. Durations exclude the 3 second shared intro (A1). Run on the same 60 rounds and seeds:
+
+| Difficulty | Station actions, p50 / p95 after arrival | Share, p50 / p95 after the finding | Round range, Compact | Round range, Canal |
+| --- | --- | --- | --- | --- |
+| Easy | 2.2 / 2.6 s (n = 220) | 2.1 / 2.5 s (n = 10) | 14.3–29.2 s | 18.9–28.2 s |
+| Normal | 1.1 / 1.3 s (n = 220) | 0.8 / 1.2 s (n = 10) | 10.9–15.2 s | 14.8–19.4 s |
+| Hard | 0.5 / 0.7 s (n = 220) | 0.5 / 0.5 s (n = 10) | 8.8–10.8 s | 12.9–15.8 s |
+
+No action was refused in any round. Crew and Smuggler bots with the same seed act at identical times (unit test). The few Crew waits above the sampled range come from retrying after another seat took the same crate. Movement speed is unchanged. These rounds still end long before the clock, and no human acted, so they say nothing about balance. See the next work packages in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue).
+
 ## Development decisions
 
 1. **P0 — Give players time to participate.** First change shipped, see [Pacing change](#pacing-change). Instrument round duration and first meaningful action in bot-assisted sessions, then test a bot pacing change against the existing rules. Evaluate a delay when a bot arrives at a new objective and a shared work cadence. Keep server validation and the same movement speed. Verify both roles, both maps and reconnect. Do not declare a target duration achieved from an idle-player scenario alone.
