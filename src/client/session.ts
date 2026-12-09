@@ -2,7 +2,7 @@ import { type Room } from "@colyseus/sdk"
 import {
   ROOM_TYPE, VERSION, decodeSnapshot, encodeInput, newer, type Movement, type RoomView, type Snapshot,
 } from "../shared/protocol"
-import { SPAWNS, TICK_MS, step, type Point } from "../shared/world"
+import { TICK_MS, getLayout, step, type Point } from "../shared/world"
 
 export async function openRoom(name: string, code?: string) {
   const { Client } = await import("@colyseus/sdk")
@@ -30,10 +30,11 @@ export class MovementSession {
 
   updateView(view: RoomView) {
     if (this.lastView?.phase === "lobby" && view.phase === "shift") {
-      this.local = SPAWNS[view.me.slot]
+      const { spawns } = getLayout(view.layout)
+      this.local = spawns[view.me.slot]
       this.pending = []
       this.remote = view.players.filter((player) => player.online && player.slot !== view.me.slot)
-        .map((player) => ({ slot: player.slot, position: SPAWNS[player.slot] }))
+        .map((player) => ({ slot: player.slot, position: spawns[player.slot] }))
     }
     if (view.phase !== "shift") this.stopInput()
     this.lastView = view
@@ -64,7 +65,8 @@ export class MovementSession {
     if (!confirmed) return
 
     this.pending = this.pending.filter((input) => newer(input.sequence, snapshot.ack))
-    const target = this.pending.reduce((position, input) => step(position, input.mask, TICK_MS), confirmed)
+    const layout = getLayout(this.lastView.layout)
+    const target = this.pending.reduce((position, input) => step(position, input.mask, TICK_MS, layout), confirmed)
     if (!this.local || Math.hypot(target.x - this.local.x, target.z - this.local.z) > 1.15) {
       this.local = target
       this.correction = { x: 0, z: 0 }
@@ -86,7 +88,7 @@ export class MovementSession {
     const active = this.online && this.lastView.phase === "shift"
     this.mask = active ? mask : 0
     if (this.local && active) {
-      const position = step(this.local, this.mask, elapsed)
+      const position = step(this.local, this.mask, elapsed, getLayout(this.lastView.layout))
       const blend = Math.min(1, elapsed / 105)
       this.local = { x: position.x + this.correction.x * blend, z: position.z + this.correction.z * blend }
       this.correction.x *= 1 - blend

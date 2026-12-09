@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
-import { MOVE, type Point } from "../shared/world"
+import { MOVE, type MarketLayout, type Point } from "../shared/world"
 import { type Frame, MarketScene } from "./scene"
 import { useTouchControls } from "./settings"
 import { STICK_RADIUS, StickTracker } from "./ui/stick"
@@ -19,6 +19,7 @@ const controls = [
 ] as const
 
 type Props = {
+  layout?: MarketLayout
   advance: (mask: number, elapsed: number) => Frame
   onPosition: (position: Point) => void
   active: boolean
@@ -46,6 +47,7 @@ function capture(element: Element, pointerId: number) {
 }
 
 export function WorldBoard(props: Props) {
+  const { layout } = props
   const container = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
   /** Active touch pointers by id: D-pad buttons and the joystick each hold one entry. */
@@ -121,7 +123,7 @@ export function WorldBoard(props: Props) {
   useEffect(() => {
     let renderer: MarketScene | undefined
     try {
-      if (container.current) renderer = new MarketScene(container.current)
+      if (container.current) renderer = new MarketScene(container.current, layout)
     } catch {
       setProblem(true)
     }
@@ -175,7 +177,7 @@ export function WorldBoard(props: Props) {
       cancelAnimationFrame(frame)
       renderer?.dispose()
     }
-  }, [])
+  }, [layout])
 
   useEffect(() => {
     if (props.active) return

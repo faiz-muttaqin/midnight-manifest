@@ -84,6 +84,7 @@ p { line-height: 1.5; margin: 0; color: var(--muted); }
 }
 .room-entry, .invite, .seats { justify-content: center; }
 .room-entry form { border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 7px; }
+.field-hint { font-size: .8rem; margin-top: -7px; }
 label, legend { font-size: .84rem; font-weight: 680; color: var(--muted); }
 button, input, select {
   min-height: 48px;
@@ -141,7 +142,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .seats h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .seats h2 span { font: 700 .92rem system-ui, sans-serif; color: var(--muted); }
 .seats ul, .evidence-list { margin: 0; padding: 0; list-style: none; }
-.seat-name { display: flex; align-items: center; gap: 10px; }
+.seat-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.roster-name { overflow-wrap: anywhere; }
 .seat-avatar { position: relative; display: inline-grid; flex: none; }
 .seat-avatar .player-avatar { display: block; }
 .seat-avatar b {
@@ -161,8 +163,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   font-weight: 800;
 }
 .result-smuggler { display: flex; align-items: center; gap: 8px; }
-.seats li { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); }
-.seats small { text-align: right; color: var(--muted); }
+.seats li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.seats small { flex-shrink: 0; text-align: right; color: var(--muted); }
+.lobby-options { display: grid; gap: 6px; }
+.bot-option { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; }
+.bot-option input { min-height: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
 .canvas-error { z-index: 1; max-width: 32ch; text-align: center; color: white; }
 
 /* Shift screen: the world fills the viewport and the HUD sits on it. */
@@ -222,12 +227,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   z-index: 1;
   pointer-events: none;
   white-space: nowrap;
+  max-width: 156px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   will-change: transform;
   padding: 2px 7px;
   border-radius: 999px;
   border-left: 3px solid var(--player, var(--gold));
   background: #081e22cc;
-  color: #fff3d8;
+  color: var(--player, #fff3d8);
   font-size: .72rem;
   font-weight: 700;
 }

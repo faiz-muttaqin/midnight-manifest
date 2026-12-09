@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. Create a room, open its invite in three more browser tabs or send the link to friends on a shared deployment, and mark each player ready. The host starts the shift. **Try solo practice** opens the local tutorial without a game-server connection.
+Open **http://127.0.0.1:5173**. Enter a display name, then create or join a room. If you create a room alone, bots fill the other seats. Mark yourself ready and select **Start shift**. With friends, share the invite and wait for everyone to mark ready. The host can control bot fill and difficulty and switch between **Canal market** and **Compact market** in the lobby. **Try solo practice** opens the movement and cargo tutorial without a server connection.
 
 Use **WASD** or **arrow keys** to move and **E** to interact. On touch screens (Android and iOS phones and tablets), drag anywhere in the lower-left area for a floating joystick (a D-pad is available in Settings) and tap the action button. Touch and keyboard work at the same time, for example a tablet with a keyboard: key hints appear once a key is pressed. On phones and tablets, tapping Ready, Start shift or Try solo practice switches to full screen and locks landscape where the browser allows it (Android Chrome); iPhone browsers cannot, so the game suggests turning the phone sideways and still works in portrait. A HUD button toggles full screen and Settings can turn the automatic switch off. Settings also cover reduced motion and larger text. WebGL 2 is required for the 3D map.
 
@@ -28,7 +28,7 @@ npm start
 
 The production server serves the web build and WebSocket connections at **http://127.0.0.1:2567**. Deploy behind HTTPS with WebSocket upgrades forwarded. `/health` returns service health. See [deployment settings](docs/engineering.md#deployment-and-verification).
 
-The integration test runs four SDK clients through a real local server. It covers private roles, distance checks, sabotage, audit voting, automatic reconnect, delivery, and a rematch. A separate test checks the compact movement codec.
+Integration tests cover a four-human shift on the Compact market and an assisted solo shift on the Canal market. They exercise private roles, display names, bots, sabotage, audit voting, automatic reconnect, cargo delivery, and rematch. Unit tests cover movement encoding and bot routes on both layouts.
 
 ## Project guide
 
@@ -41,11 +41,11 @@ The integration test runs four SDK clients through a real local server. It cover
 | [Interactive storyboard](storyboard/index.html) | Original screen flow. Open this file locally for the clickable prototype. |
 | [Technical experiments](experiments/README.md) | Reproducible wire-size measurements and a small JS–WASM comparison |
 | [Deployment](docs/deploy.md) | systemd service, nginx with WebSocket upgrades, deploy and rollback script |
-| [Bots](docs/bots.md) | Proposed seat-filling bots so one player can start without waiting |
+| [Bots](docs/bots.md) | Current seat-filling bots and the difficulty and tuning roadmap |
 | [Art provenance](src/client/assets/art/README.md) | Prompts, tools and checks for the generated illustrations and app icons |
 | [Agent guide](AGENTS.md) | Source map, commands and rules for coding agents, plus the local knowledge graph |
 
-The first version uses a single 3D map, preset display names, private invite rooms, and in-memory matches. A server restart clears matches in progress. Built-in voice and install prompts are outside the playable build.
+The playable build uses two layouts of Lantern Market, typed display names, private invite rooms, and in-memory matches. A server restart clears matches in progress. Voice has a [separate plan](docs/voice.md).
 
 ## Next design iteration (research proposal)
 

@@ -1,6 +1,8 @@
 # Bot design plan
 
-Status: proposal, nothing implemented. [product.md](product.md) and [engineering.md](engineering.md) remain the current contract. Research date 2026-12-09. Claims about the code come from reading `src/shared/world.ts`, `src/shared/protocol.ts` and `src/server/market-room.ts`. No bot prototype, simulation or timing was run. Items marked **Assumption** are not sourced or measured. Source tags such as [S5] point to the list at the end.
+**Current build.** The room can seat and label bots, fill a solo lobby to the minimum, and keep its fill preference for rematches. A full integration test runs one human and three bots through a Canal market shift with sabotage, a finding, an audit, delivery, and a rematch. The bots use the same projected seat view, rounded positions, collision, and action validation as humans. They route through cached flow fields on both layouts, use the two roles, share evidence when playing Crew, and vote when a player calls an audit.
+
+The host can choose Easy, Normal or Hard. These settings change reaction time for both roles, including audit votes. They share the same movement speed and game information. The remaining sections record the December 2026 research and proposed improvements. Belief modelling, a headless simulator, bot timing targets, and policy tuning still need implementation or evaluation. [Product rules](product.md) and [engineering](engineering.md) describe the running game.
 
 ## Goals and non-goals
 
@@ -26,7 +28,7 @@ Keep 4 total seats as the minimum. The rules (one Smuggler, three crates, two sw
 | Item | Proposal |
 | --- | --- |
 | Start rule | `humans + bots >= minimumPlayers` (default 4, unchanged). `MIN_PLAYERS` keeps its meaning as total seats. |
-| Host controls | A "Fill with bots" toggle and a difficulty choice (Easy, Normal, Hard) in the lobby. Default: on for the solo start, off when a second human joins. |
+| Host controls | The lobby has a "Fill open seats with bots" toggle and an Easy, Normal or Hard reaction setting. Automatic fill is on for a solo host and off when a second human joins unless the host has chosen a setting. |
 | Seat rules | Humans have priority. A joining human replaces the last-added bot. Total seats never exceed `MAX_PLAYERS` (8). Bots never hold the host seat. |
 | Ready | Bots are ready as soon as they are seated, so "everyone ready" depends on humans only. |
 | Rematch | Bots stay seated with the same difficulty. Roles are re-rolled across all seats, so a human is the Smuggler about 1 in 4 rounds in a 1 human, 3 bot room. |
@@ -299,8 +301,8 @@ Each phase is one pull request, or two where noted.
 
 | Phase | Scope | Acceptance criteria |
 | --- | --- | --- |
-| 0. Refactor | `viewFor(player)`, player-based handlers, injected clock and RNG, export walkable test. No behaviour change. | Existing tests pass unchanged. A test shows `viewFor` equals the message a client gets. |
-| 1. Heuristic bots fill seats | `BotController`, navigation, Crew and Smuggler goal machines, host toggle and `bot` flag in protocol, auto-ready, rematch keeps bots. Client badge and toggle as a separate PR in `src/client`. | One human starts alone and finishes a round with 3 bots. Bots complete the Crew chain. No rejected action rate above 5% per bot (**Assumption**). Human telemetry unaffected. |
+| 0. Refactor | Implemented per-seat view projection, player-based action handlers, overridable time and role selection, and shared collision queries. | The existing human-room integration test passes. |
+| 1. Heuristic bots fill seats | Implemented bot goals, navigation on both layouts, labelled seats, host toggle, automatic ready and rematches. | One human finishes a Canal market shift with three bots. Tests cover seat priority, bot movement and actions, human-only individual telemetry and room disposal. Measure rejection rates in a simulator before tuning. |
 | 2. Belief model and difficulty | Bayesian suspect model, Smuggler blending and timing, personas, Easy, Normal and Hard sets. | Crew suspect accuracy beats chance in fixed-seed tests. Smuggler never makes illegal calls. Difficulty changes only the listed parameters. |
 | 3. Simulator and tuning | Pure engine, bot-vs-bot runner, metrics, random search or CMA-ES, versioned parameter files. | Reproducible results from a seed. Normal difficulty role win rates within 40 to 60% at 4, 6 and 8 seats. Role tell score reported and within target. |
 | 4. LLM advisor behind a flag | `BOT_LLM` flag, tool schemas, timeout, caps, fallback, shadow mode, cost log. | Off by default. Shadow runs give agreement, p95 latency and cost per round. Fallback rate and spend are within caps. Go or no-go against the heuristic bot is written down. |

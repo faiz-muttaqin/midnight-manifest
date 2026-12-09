@@ -8,7 +8,7 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 
 | Stage | Rule |
 | --- | --- |
-| Invite | Hosts create a private room and share a link or a six-character code. Players pick preset names and mark themselves ready. A room holds 4–8 players and a shift needs at least 4 (`MIN_PLAYERS`). Bots that fill empty seats so one person can start are planned, not built ([bots](bots.md)). |
+| Invite | Hosts create a private room and share a link or a six-character code. Players type a display name and mark themselves ready. A shift needs at least four occupied seats by default, up to eight. Bots fill empty seats for a solo host by default. When another human joins, automatic fill turns off unless the host has chosen a setting. |
 | Roles | The server assigns one **Smuggler** and makes everyone else **Crew**. Each player sees their own role. |
 | Cargo | Crew needs to deliver three verified crates. Fetch a crate at the Warehouse, inspect it at the Weighhouse, and load it at either open pier. Each player can hold one crate. The six-minute departure clock includes audit time. |
 | Sabotage | The Smuggler can carry crates to a stamp table at either pier and change two seals per round. Each change enters the server's pier log. Carrying time is limited and an overdue crate returns to the Warehouse. |
@@ -18,12 +18,18 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 
 The server validates proximity, crate ownership, phase, and the current role before applying an action. A disconnected player can reclaim their seat within 30 seconds. When a player leaves for good during a shift, their held crate returns to the Warehouse. A lobby host can leave and the remaining players can continue with the new host.
 
+Names allow 2–20 characters, including letters and marks from supported writing systems, numbers, spaces, and simple punctuation. Duplicate names get a numeric suffix. The seat's shirt and name tag use the same color and the seat has its own portrait and headwear. Bot seats are labelled in the lobby and on the map. A bot Smuggler is labelled on the results screen.
+
+A room starts with **Canal market**, which has a bigger footprint, two crossings around a canal, and cargo stations further apart. The host can choose **Compact market** in the lobby for comparison. Changing layout resets human ready states. The layout stays fixed during an active shift. Both layouts share the same cargo, sabotage, audit and time limits.
+
+The host can set bot difficulty to Easy, Normal or Hard in the lobby. Difficulty changes how long bots wait before actions and votes. It applies equally to both roles. Changing it resets human ready states and the selected level stays fixed through the shift and rematch.
+
 ## Screens and onboarding
 
 | Screen | Player sees | Player does |
 | --- | --- | --- |
 | Landing | The market, the length of a round, and what is at stake | Creates or joins a room, or starts solo practice |
-| Lobby | Room code, share link, ready list, and start conditions | Shares the link, marks ready, and starts when the crew is ready |
+| Lobby | Room code, share link, map layout, colored roster and start conditions | Shares the link, marks ready, and starts when the crew is ready. The host can change layout and bot fill. |
 | Practice | A single crate and a clear next step | Moves to the crate, carries it to the Weighhouse, and inspects its seal |
 | Shift | Private role, departure time, cargo progress, and a contextual action | Moves, handles cargo, shares a finding, or calls the audit |
 | Audit | Shared evidence and a choice between two piers | Votes and waits for the result |
@@ -55,7 +61,7 @@ Keep the important controls at least 44 × 44 CSS pixels, show clear focus state
 
 Run groups through an unaided join, first inspection, full round, and rematch. Test mobile touch and desktop keyboard controls on Wi-Fi and mobile data. Compare solo practice with prompts encountered directly in a live game. Ask players to explain their objective, a seal mismatch, and why the winning side won.
 
-Initial iteration targets are 80% of new players completing an inspection within one minute of getting control, and 80% explaining the result in one sentence. Record time to ready, reports of confusing controls, whether anyone left before results, and whether the group chose a rematch. Start with private invites, preset names and structured evidence sharing. Evaluate moderation needs before introducing broader social features.
+Initial iteration targets are 80% of new players completing an inspection within one minute of getting control, and 80% explaining the result in one sentence. Record time to ready, reports of confusing controls, whether anyone left before results, and whether the group chose a rematch. Compare both layouts and track bot-assisted sessions separately. Evaluate moderation needs before introducing broader social features.
 
 ## Next iteration proposals
 
