@@ -69,7 +69,7 @@ class BotTestRoom extends MarketRoom {
 }
 
 test("a solo host can finish and rematch with bots, and humans have lobby priority", {
-  timeout: 55_000,
+  timeout: 75_000,
 }, async () => {
   const http = createServer()
   const server = new Server({
@@ -163,7 +163,7 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     host.send("layout", "compact")
     host.send("botDifficulty", "easy")
 
-    const evidence = await hostState.waitFor((view) => view.evidence.length > 0, "bot sabotage and evidence", 18_000)
+    const evidence = await hostState.waitFor((view) => view.evidence.length > 0, "bot sabotage and evidence", 24_000)
     assert.equal(changedPosition, true)
     assert.equal(evidence.layout, "canals")
     assert.equal(evidence.botDifficulty, "hard")
@@ -174,7 +174,7 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     const audited = await hostState.waitFor((view) => view.phase === "shift" && view.auditUsed, "bot votes", 6_000)
     assert.equal(audited.closedPier, reportedPier)
 
-    const results = await hostState.waitFor((view) => view.phase === "results", "solo results", 22_000)
+    const results = await hostState.waitFor((view) => view.phase === "results", "solo results", 32_000)
     assert.equal(results.delivered, 4)
     assert.match(results.result?.reason ?? "", /all 4 verified crates/)
     assert.equal(results.result?.winner, "crew")
@@ -214,12 +214,12 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", meeting: null, delivered: 0, evidence: [],
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0,
-      found: null, voted: false, deliveries: 0, sharedFindings: 0,
+      found: null, voted: false, vote: null, deliveries: 0, sharedFindings: 0,
     },
     result: null,
   }

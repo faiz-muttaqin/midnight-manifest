@@ -1,0 +1,55 @@
+# Work tracker
+
+What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
+
+Last updated: 2026-12-09, with the C0a pull request. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+
+Status values:
+
+- **Done**: merged and deployed.
+- **Done (experiment)**: merged behind a lobby option. The default rules are unchanged.
+- **In progress**
+- **Not started**
+- **Blocked**: the Notes column says on what.
+
+## Shipped
+
+| ID | Scope | Status | PR | Evidence and notes |
+| --- | --- | --- | --- | --- |
+| Review | Crate stall, round story, phone camera and labels, one-tap host start | Done | #14 | [December review](review-2026-12-09.md). A dropped crate has a 12 s re-pickup hold. |
+| A1 | Server-synchronized 3 s role intro | Done | #15 | Integration test: no input or actions during the intro, reconnect during the intro. |
+| A2 | Arrival-based bot deliberation | Done | #16 | p50 after arrival: Easy 2.2 s, Normal 1.1 s, Hard 0.5 s. No role timing difference. ([solo bot evaluation](solo-bot-evaluation.md#arrival-deliberation-a2)) |
+| A3 (harness) | Simulation matrix: seats, layouts, Smuggler seats, human proxies | Done | #17 | `experiments/bot-matrix.mts`, [simulation baseline](simulation-baseline.md). |
+| B1 | Seat-scaled cargo ("Scaled" profile) | Done (experiment) | #18 | Participation up (8 seats: 2.9 → 6.7 seats load). Pacing unchanged, Crew wins every simulated round. |
+| C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | C0a PR | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
+
+## Queue
+
+| ID | Priority | Scope | Status | Depends on | Next step |
+| --- | --- | --- | --- | --- | --- |
+| A3 (human) | P0 | First active human baseline | Not started | Recruited groups, real devices | Run 4-seat sessions on desktop, Android and iPhone using [playtesting](playtesting.md#stage-two-experiment-protocol). Required before any default rule change. |
+| C0b | P0 experiment | Quick claims in meetings (saw, was at, cargo mismatch, need witness, suspect). Rate limits, dedupe, mute. | Not started | C0a | Protocol types, server validation, composer UI. |
+| C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b, a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
+| M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (M3 also C0c) | Add as lobby or config variants when C0b lands. |
+| B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | Not started | B1 comparison | Recommended: pier preparation as a time-limited shared loading bonus that both roles can do. |
+| C1 | P1 | Extend structured claims beyond meetings | Not started | C0b | |
+| C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
+| D1 | P1 | Utility and FSM bot refactor with behaviour parity | Not started | A2, A3 | Can run in parallel; trace parity with the harness. |
+| D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1, C0b; authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
+| E1A | P1 | Geometry-only graybox comparison (Twin Loops) | Not started | A3 | |
+| E1B | P1 | Natural elevated full-viewport bounded follow camera; optional mild perspective | Not started | A3 | Today: portrait and short landscape follow; desktop fits the whole dock. |
+| E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
+| E1D | P1 | Combined social topology | Not started | E1A, E1B, E1C | |
+| E2 | P1 | One alternate sabotage and a budget comparison | Not started | B2, A3 | |
+| E3 | P2 | Active Smuggler win condition | Not started | E2, human comprehension gate | |
+| F0 | P1 | Directional readability for the procedural 3D character | Not started | Independent | Front, side and back silhouette; smooth turning; keep last facing. |
+| F | P1 | Game feel and authored assets | Not started | Core-loop and graybox gates | |
+
+## Verification still outstanding
+
+These are not code packages, but releases and promotions depend on them.
+
+- No human playtests yet: no comprehension, fun or role-balance data. Every simulated round so far is a Crew win.
+- Phone layouts are checked only in a headless browser. Real Android and iPhone checks are pending: full screen, landscape, keyboard and IME, frame time.
+- No load test of 1, 5 or 10 rooms on the production host.
+- Client-side telemetry is not built. Server telemetry records layout, cargo profile, investigation variant, intro and bot fields.

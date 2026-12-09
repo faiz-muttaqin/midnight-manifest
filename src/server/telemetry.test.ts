@@ -66,7 +66,7 @@ test("drops fields with the wrong type, out-of-range values or free text", () =>
   sink.event("crate_pickup", { crate: 1.5 }, scope)
   sink.event("crate_pickup", { crate: 9 }, scope)
   sink.event("round_end", { winner: "crew", delivered: Number.NaN, durationMs: 10 }, scope)
-  sink.event("audit_resolved", { outcome: "closed", logHit: invalid("yes") }, scope)
+  sink.event("audit_resolved", { outcome: "closed", logHit: invalid("yes"), variant: invalid("M9") }, scope)
   sink.event("interaction_rejected", invalid({ action: "take", reason: "Move closer to an available crate." }), scope)
   sink.event("sabotage", invalid({ pier: "north" }), scope)
   sink.event("room_join", { players: 1 }, invalid({ room: "Sam Smith", round: "not-a-uuid", t: -5 }))

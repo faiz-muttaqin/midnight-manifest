@@ -30,6 +30,7 @@ npx tsx experiments/bot-matrix.mts smoke > /tmp/matrix-smoke.json            # 1
 npx tsx experiments/bot-matrix.mts baseline > /tmp/matrix-baseline.json      # 324 rounds
 npx tsx experiments/bot-matrix.mts difficulty > /tmp/matrix-difficulty.json  # 180 rounds
 npx tsx experiments/bot-matrix.mts cargo > /tmp/matrix-cargo.json            # 648 rounds, both cargo profiles (B1)
+npx tsx experiments/bot-matrix.mts meeting > /tmp/matrix-meeting.json        # 972 rounds, M0 / M1 / M2 (C0a)
 ```
 
 Each output file records the suite, the commit, the Node version and every round with its story. All three suites together run in well under a minute.
@@ -92,6 +93,18 @@ Crew proxy with a bot Smuggler:
 | 8 | Canal | 13.2 → 24.9 s | 2.7 → 6.7 of 8 | 0.40 → 1.08 | 38 → 0 of 63 |
 
 Scaled cargo meets its participation goal: most seats load a crate, and the Smuggler always gets a chance to swap. It does not fix pacing: rounds stay under 45 seconds and the Crew still wins every round. A hoarding Smuggler still buys only about 20 seconds (median 33.1 s with Standard, 34.2 s with Scaled). As the plan warned, more crates alone mostly add parallel trips. Keep Standard as the default until human sessions compare both profiles, and take on B2 (one optional dependency) as a separate comparison.
+
+## C0a: Harbor Meeting
+
+The `meeting` suite repeats the baseline axes (4, 6 and 8 seats, both layouts, Normal, 3 seeds, every Smuggler seat and proxy) for M0, M1 and M2: 972 rounds, all Crew wins, no refused actions. Bots wait through discussion and vote as soon as voting opens. When the suspicious proxy called an investigation (47 of 90 rounds per variant):
+
+| Variant | Median investigation length | Median time added to the round (paired) | Crew wins |
+| --- | --- | --- | --- |
+| M0 pier audit | 1.4 s | 4.0 s | 90 / 90 |
+| M1 meeting, clock running | 48.4 s | 51.0 s | 90 / 90 |
+| M2 meeting, clock paused | 48.4 s | 51.0 s | 90 / 90 |
+
+Wall time is the same for M1 and M2, because these rounds end long before departure. Bots do not discuss, so this measures cost and correctness only, not the value of discussion. That needs C0b claims and human groups.
 
 ## What this supports
 

@@ -715,3 +715,10 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 /* Scaled cargo: up to eight pips in the cargo pill. */
 .pips[data-many="true"] { gap: 3px; }
 .pips[data-many="true"] .pip { width: 8px; height: 8px; border-width: 1.5px; }
+
+/* Harbor Meeting (experiment C0) */
+.meeting-stage { font-variant-numeric: tabular-nums; }
+.meeting-clock { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: 0; }
+.meeting-roster { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.meeting-roster li { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.meeting-sheet h3 { margin: 0 0 6px; }

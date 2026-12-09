@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { type Evidence, type RoomView } from "../../shared/protocol"
-import { AUDIT_MS, CLOSURE_MS, PIERS_LIST, pierLabel, type Pier } from "../../shared/world"
+import { AUDIT_MS, CLOSURE_MS, MEETING_DISCUSSION_MS, MEETING_VOTE_MS, PIERS_LIST, pierLabel, type Pier } from "../../shared/world"
 import { Icon } from "../icons"
 import { Countdown } from "./countdown"
 import { Modal } from "./modal"
@@ -69,14 +69,22 @@ export function EvidenceSheet({ view, reconnecting, send, onClose }: {
 
         {canAudit && (
           <div className="audit-call">
-            <p>The departure clock keeps running during the {AUDIT_MS / 1_000}-second vote.</p>
+            {view.investigation === "M0" ? (
+              <p>The departure clock keeps running during the {AUDIT_MS / 1_000}-second vote.</p>
+            ) : (
+              <p>
+                Everyone stops for a {MEETING_DISCUSSION_MS / 1_000}-second discussion and a {MEETING_VOTE_MS / 1_000}-second
+                pier vote. {view.investigation === "M2" ? "The departure clock pauses." : "The departure clock keeps running."}
+              </p>
+            )}
             <button type="button" className="primary" disabled={reconnecting} onClick={() => send("audit")}>
-              <Icon name="bell" />Call audit
+              <Icon name="bell" />{view.investigation === "M0" ? "Call audit" : "Call Harbor Meeting"}
             </button>
           </div>
         )}
-        {view.auditUsed && <p>The audit for this shift has been used.</p>}
-        {!view.auditUsed && view.evidence.length === 0 && <p>An audit can be called once evidence is shared.</p>}
+        {view.auditUsed && <p>{view.investigation === "M0" ? "The audit" : "The Harbor Meeting"} for this shift has been used.</p>}
+        {!view.auditUsed && view.evidence.length === 0 &&
+          <p>{view.investigation === "M0" ? "An audit" : "A Harbor Meeting"} can be called once evidence is shared.</p>}
       </div>
     </Modal>
   )

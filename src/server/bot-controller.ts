@@ -73,6 +73,15 @@ export class BotController {
     return minimum + this.seed % spread
   }
 
+  /** Moves every pending deadline later, for a meeting that paused gameplay (M2). */
+  postpone(ms: number) {
+    this.nextActionAt += ms
+    if (this.goal) this.goal.readyAt += ms
+    if (this.goal?.arrivedAt != null) this.goal.arrivedAt += ms
+    if (this.shareSeenAt !== null) this.shareSeenAt += ms
+    for (const [crate, until] of this.avoidCrates) this.avoidCrates.set(crate, until + ms)
+  }
+
   private sample(kind: DeliberationSample["kind"], since: number, now: number) {
     this.onDeliberation?.({ kind, role: this.role, difficulty: this.difficulty, waitedMs: now - since })
   }
@@ -110,7 +119,8 @@ export class BotController {
   }
 
   decide({ view, positions, now }: BotObservation): BotIntent {
-    if (view.phase === "audit") {
+    // Bots vote in a pier audit, or in a Harbor Meeting once voting opens. They wait through discussion.
+    if (view.phase === "audit" || view.phase === "meeting" && view.meeting?.stage === "voting") {
       this.auditSeenAt ??= now
       this.voteAt ??= now + this.reactionDelay()
       this.role = view.me.role

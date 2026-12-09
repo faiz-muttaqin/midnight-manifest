@@ -2,7 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import type { BotDifficulty, Role } from "../shared/protocol"
-import { MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type LayoutId, type Pier } from "../shared/world"
+import { INVESTIGATIONS, MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
 // (session_start, interaction_shown/attempted/confirmed, move/idle aggregates, frame, rtt and
@@ -64,7 +64,7 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
@@ -73,9 +73,9 @@ export type TelemetryFields = {
   sabotage: { pier: Pier }
   evidence_found: { crate: number }
   evidence_shared: { crate: number }
-  audit_called: NoFields
+  audit_called: { variant: InvestigationId }
   audit_vote: NoFields
-  audit_resolved: { outcome: "closed" | "tie" | "none"; logHit: boolean }
+  audit_resolved: { outcome: "closed" | "tie" | "none"; logHit: boolean; variant: InvestigationId }
   interaction_rejected: { action: ActionLabel; reason: RejectionReason }
   round_end: { winner: Role; delivered: number; durationMs: number }
   rematch: NoFields
@@ -131,7 +131,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   room_join: { players: playerCount },
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
-    cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES),
+    cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
@@ -141,9 +141,9 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   sabotage: { pier: oneOf(PIER_NAMES) },
   evidence_found: { crate: crateId },
   evidence_shared: { crate: crateId },
-  audit_called: {},
+  audit_called: { variant: oneOf(INVESTIGATIONS) },
   audit_vote: {},
-  audit_resolved: { outcome: oneOf(["closed", "tie", "none"]), logHit: flag },
+  audit_resolved: { outcome: oneOf(["closed", "tie", "none"]), logHit: flag, variant: oneOf(INVESTIGATIONS) },
   interaction_rejected: { action: oneOf(ACTION_LABELS), reason: oneOf(REJECTION_REASONS) },
   round_end: {
     winner: oneOf(["crew", "smuggler"]),
