@@ -34,7 +34,14 @@ type Base = {
 }
 
 /** What the room shows this tick. A shift also knows this seat's position and the map. */
-export type ShiftContext = Base & { readonly stage: "shift"; readonly position: Point; readonly layout: MarketLayout }
+export type ShiftContext = Base & {
+  readonly stage: "shift"
+  readonly position: Point
+  readonly layout: MarketLayout
+  /** Every visible seat's rounded position this tick, and where each was on the previous decision. */
+  readonly positions: readonly Movement[]
+  readonly previous: ReadonlyMap<number, Point>
+}
 export type Context = ShiftContext | (Base & { readonly stage: "vote" | "off" })
 
 export const inShift = (context: Context): context is ShiftContext => context.stage === "shift"

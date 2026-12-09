@@ -166,6 +166,8 @@ Goals, from highest tier to lowest. A goal scores zero when it does not apply, a
 
 In D1 every score is a constant tier, so selection equals the old priority order and behaviour is unchanged. D2 can replace a constant with a response curve (distance, time left, belief) without touching a goal's state machine, and add goals (call an audit, claim) as new entries. Rules that hold for every goal: the observation has no server-only field, both roles draw delays from the same pacer in the same order (no timing tell), and any action goes through the room's validated handlers. A goal's `release` hook clears state that only makes sense while it is active (for example the vote timer, or a pending share that a live shift cancels but a meeting pause keeps).
 
+G0 changes to the goals, with no reaction-time change: bots never target a crate that has not arrived (cargo waves); a bot carrying a verified crate with a manifest order goes to its ordered pier, and waits there while an audit has closed it instead of trying to load; and **teammate etiquette** makes `fetch` skip a free crate that a human seat is nearer to and walking towards (nearer than the bot, and closer than on the previous decision, and not already carrying). Etiquette reads only which seats are bots and the rounded positions, applies to both roles so it is no tell, and is a constructor argument (`etiquette`, default on) so the simulator can measure it. See the [G0 pacing report](g0-pacing-report.md).
+
 Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).
 
 ### Crew belief model

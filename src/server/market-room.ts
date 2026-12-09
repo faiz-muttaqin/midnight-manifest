@@ -8,7 +8,7 @@ import {
   AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, placesFor, type JobsId,
+  SLOW_LOAD_MS, ARRIVALS, ORDERS, WAVE_AT_MS, placesFor, waveOf, type ArrivalId, type JobsId, type OrdersId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -56,6 +56,12 @@ type Cargo = {
   carrier: number | null
   alteredAt: Pier | null
   checked: boolean
+  /** Waves arrival (G0): the wave this crate comes in, and whether it has reached the Warehouse. */
+  wave: number
+  arrived: boolean
+  arriveAt: number
+  /** Manifest orders (G0): the pier this crate must go to, or null when any open pier will do. */
+  destination: Pier | null
 }
 
 const codeCharacters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -99,11 +105,18 @@ function makeCode() {
   return code
 }
 
-function prepareCargo(layout: MarketLayout, count = 3): Cargo[] {
-  return cargoFor(layout, count).map(({ position, seal, kg }, id) => ({
-    id, position, expectedSeal: seal, seal, kg, loaded: false, carrier: null,
-    alteredAt: null, checked: false,
-  }))
+/**
+ * `destinations` holds one pier per crate under manifest orders, and is empty otherwise. Under waves,
+ * only the first wave is at the Warehouse before the shift starts; beginShift() times the others.
+ */
+function prepareCargo(layout: MarketLayout, count = 3, arrival: ArrivalId = "start", destinations: readonly Pier[] = []): Cargo[] {
+  return cargoFor(layout, count).map(({ position, seal, kg }, id) => {
+    const wave = arrival === "waves" ? waveOf(id, count) : 0
+    return {
+      id, position, expectedSeal: seal, seal, kg, loaded: false, carrier: null,
+      alteredAt: null, checked: false, wave, arrived: wave === 0, arriveAt: 0, destination: destinations[id] ?? null,
+    }
+  })
 }
 
 function createPlayer(slot: number, name: string, position: Point, bot: BotController | null = null): Player {
@@ -129,6 +142,8 @@ export class MarketRoom extends Room {
   private cargoProfile: CargoProfileId = "baseline"
   private investigation: InvestigationId = "M0"
   private jobs: JobsId = "standard"
+  private arrival: ArrivalId = "start"
+  private orders: OrdersId = "any"
   /** When each pier's preparation runs out (B2). Zero when not prepared. */
   private prepared: Record<Pier, number> = { west: 0, east: 0 }
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
@@ -164,6 +179,16 @@ export class MarketRoom extends Room {
     return randomInt(playerCount)
   }
 
+  /** One ordered pier per crate: as even a split as the count allows, shuffled so routes vary between shifts. */
+  protected chooseDestinations(count: number): Pier[] {
+    const piers = Array.from({ length: count }, (_, index) => PIERS_LIST[index % PIERS_LIST.length])
+    for (let index = piers.length - 1; index > 0; index--) {
+      const other = randomInt(index + 1)
+      ;[piers[index], piers[other]] = [piers[other], piers[index]]
+    }
+    return piers
+  }
+
   onCreate(options: { version?: number }) {
     if (options.version !== VERSION) throw new ServerError(4216, "Reload to get the current game version.")
     if (reservedCodes.size >= roomLimit) throw new ServerError(4216, "All rooms are occupied. Try again shortly.")
@@ -179,6 +204,8 @@ export class MarketRoom extends Room {
     this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
     this.onMessage("investigation", (client, id: unknown) => this.configureInvestigation(client, id))
     this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
+    this.onMessage("arrival", (client, id: unknown) => this.configureArrival(client, id))
+    this.onMessage("orders", (client, id: unknown) => this.configureOrders(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -313,6 +340,22 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureArrival(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !ARRIVALS.some((variant) => variant === id) || id === this.arrival) return
+    this.arrival = id as ArrivalId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
+  private configureOrders(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !ORDERS.some((variant) => variant === id) || id === this.orders) return
+    this.orders = id as OrdersId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureInvestigation(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !INVESTIGATIONS.some((variant) => variant === id) || id === this.investigation) return
@@ -405,6 +448,9 @@ export class MarketRoom extends Room {
       cargoProfile: this.cargoProfile,
       investigation: this.investigation,
       jobs: this.jobs,
+      arrival: this.arrival,
+      orders: this.orders,
+      nextWave: this.nextWave(now),
       preparedMs: {
         west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
         east: Math.max(0, this.prepared.east - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
@@ -422,8 +468,8 @@ export class MarketRoom extends Room {
       evidence: this.evidence,
       players: [...this.players.values()].map(({ slot, name, ready, online, bot }) =>
         ({ slot, name, ready, online, bot: bot !== null })),
-      crates: this.cargo.map(({ id, position, carrier, expectedSeal, kg, loaded }) =>
-        ({ id, position, carrier, expectedSeal, kg, loaded })),
+      crates: this.cargo.map(({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination }) =>
+        ({ id, position, carrier, expectedSeal, kg, loaded, arrived, destination })),
       me: {
         slot: me.slot, role: me.role, carry: me.carry, carrySeal: held?.seal ?? null,
         verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null, vote: me.vote,
@@ -432,6 +478,16 @@ export class MarketRoom extends Room {
       },
       result: this.result,
     }
+  }
+
+  /** The next wave still to reach the Warehouse, with the time left on the departure clock's frame of reference. */
+  private nextWave(now: number): RoomView["nextWave"] {
+    if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return null
+    const waiting = this.cargo.filter((crate) => !crate.arrived)
+    if (!waiting.length) return null
+    const at = Math.min(...waiting.map((crate) => crate.arriveAt))
+    const reference = this.meeting && this.investigation === "M2" ? this.meeting.began : now
+    return { inMs: Math.max(0, at - reference), count: waiting.filter((crate) => crate.arriveAt === at).length }
   }
 
   private notice(client: Client, text: string) {
@@ -475,7 +531,9 @@ export class MarketRoom extends Room {
     }
     this.lock()
     const smuggler = roster[this.chooseSmuggler(roster.length)]
-    this.cargo = prepareCargo(this.layout, cargoCount(this.cargoProfile, roster.length))
+    const crateCount = cargoCount(this.cargoProfile, roster.length)
+    this.cargo = prepareCargo(this.layout, crateCount, this.arrival,
+      this.orders === "manifest" ? this.chooseDestinations(crateCount) : [])
     this.result = null
     this.evidence = []
     this.story = []
@@ -518,6 +576,7 @@ export class MarketRoom extends Room {
     this.roundEnd = now + ROUND_MS
     this.roundId = randomUUID()
     this.roundStartedAt = now
+    for (const crate of this.cargo) crate.arriveAt = now + WAVE_AT_MS[crate.wave]
     for (const player of roster) {
       player.mask = 0
       player.movedAt = 0
@@ -527,6 +586,7 @@ export class MarketRoom extends Room {
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
       cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs,
+      arrival: this.arrival, orders: this.orders,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -549,6 +609,7 @@ export class MarketRoom extends Room {
       this.publish()
     }
     if (this.phase === "audit" && now >= this.auditEnd) this.resolveAudit()
+    this.advanceWaves(now)
 
     for (const player of this.players.values()) {
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
@@ -578,6 +639,18 @@ export class MarketRoom extends Room {
       const observed = positions.map(({ slot, position }) => ({ slot, position: quantizedPosition(position) }))
       for (const player of positions) if (player.bot) this.advanceBot(player, observed, now)
     }
+  }
+
+  /** Brings in every wave that is due. Everyone is told, so the arrival is a shared, visible event. */
+  private advanceWaves(now: number) {
+    if (this.arrival !== "waves" || (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting")) return
+    if (this.meeting && this.investigation === "M2") return
+    const due = this.cargo.filter((crate) => !crate.arrived && now >= crate.arriveAt)
+    if (!due.length) return
+    for (const crate of due) crate.arrived = true
+    const text = due.length === 1 ? "Cargo arrived: 1 crate at the Warehouse." : "Cargo arrived: " + due.length + " crates at the Warehouse."
+    for (const client of this.clients) this.notice(client, text)
+    this.publish()
   }
 
   private advanceBot(player: Player, positions: Movement[], now: number) {
@@ -613,7 +686,7 @@ export class MarketRoom extends Room {
     if (action === "prep" && this.jobs === "prep") return this.prepare(player, reply)
     if (action === "take" && !crate) {
       const nearby = this.cargo.filter((item) =>
-        !item.loaded && item.carrier === null && within(player.position, item.position))
+        item.arrived && !item.loaded && item.carrier === null && within(player.position, item.position))
       const target = nearby.find((item) => !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
       if (!target && nearby.length) {
         return this.refuse(reply, label, "pickup_hold",
@@ -700,6 +773,10 @@ export class MarketRoom extends Room {
   private load(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     if (this.closure?.pier === pier) {
       return this.refuse(reply, "load", "pier_closed", pierLabel(pier) + " is temporarily closed.", player)
+    }
+    if (crate.destination !== null && crate.destination !== pier) {
+      return this.refuse(reply, "load", "wrong_pier",
+        "This crate is ordered to " + pierLabel(crate.destination) + ". " + pierLabel(pier) + " cannot take it.", player)
     }
     if (!crate.checked || crate.seal !== crate.expectedSeal) {
       if (crate.alteredAt) this.recordFinding(player, crate, crate.alteredAt)
@@ -954,6 +1031,7 @@ export class MarketRoom extends Room {
     const paused = this.investigation === "M2"
     if (paused) {
       this.roundEnd += elapsed
+      for (const crate of this.cargo) if (!crate.arrived) crate.arriveAt += elapsed
       for (const pier of PIERS_LIST) if (this.prepared[pier] > meeting.began) this.prepared[pier] += elapsed
     }
     for (const player of this.players.values()) {
