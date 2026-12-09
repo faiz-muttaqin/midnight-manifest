@@ -26,7 +26,7 @@ export type DeliberationSample = {
 export type Stage = "vote" | "shift" | "off"
 
 export type GoalId =
-  | "vote" | "share" | "hold" | "dispose" | "sabotage" | "weigh" | "load" | "fetch" | "prep" | "strand" | "idle"
+  | "vote" | "share" | "hold" | "dispose" | "sabotage" | "repair" | "weigh" | "load" | "jam" | "fetch" | "prep" | "strand" | "idle"
 
 type Base = {
   readonly view: RoomView
@@ -34,7 +34,13 @@ type Base = {
 }
 
 /** What the room shows this tick. A shift also knows this seat's position and the map. */
-export type ShiftContext = Base & { readonly stage: "shift"; readonly position: Point; readonly layout: MarketLayout }
+export type ShiftContext = Base & {
+  readonly stage: "shift"
+  readonly position: Point
+  readonly layout: MarketLayout
+  /** Where every other seat stands, from the same rounded snapshot a client gets. */
+  readonly others: readonly Point[]
+}
 export type Context = ShiftContext | (Base & { readonly stage: "vote" | "off" })
 
 export const inShift = (context: Context): context is ShiftContext => context.stage === "shift"

@@ -2,6 +2,7 @@ import type { Interaction, RoomView } from "../../shared/protocol"
 import { PIERS_LIST, SLOW_LOAD_MS, type Pier, type Point } from "../../shared/world"
 import type { BotMemory } from "./memory"
 import type { Pacer } from "./pacer"
+import { jam, plannedSwaps, repair } from "./sabotage"
 import type { StationFsm } from "./station"
 import {
   WAIT, inShift, type BotAction, type BotIntent, type Context, type DeliberationSample, type GoalId, type ShiftContext,
@@ -144,12 +145,12 @@ function carryGoal(id: GoalId, tier: number, applies: (context: ShiftContext, cr
 const dispose = carryGoal("dispose", TIER.dispose,
   ({ view }, crate) => view.me.role === "smuggler" &&
     (view.me.carrySeal !== crate.expectedSeal ||
-      (view.delivered === view.crates.length - 1 && view.me.sabotageLeft === 0)),
+      (view.delivered === view.crates.length - 1 && plannedSwaps(view) === 0)),
   ({ layout }) => ({ target: layout.weighhouse, action: "drop", reach: ABANDON_DISTANCE }))
 
 /** The Smuggler swaps a seal at the nearer stamp table while it has swaps left. */
 const sabotage = carryGoal("sabotage", TIER.sabotage,
-  ({ view }) => view.me.role === "smuggler" && view.me.sabotageLeft > 0,
+  ({ view }) => view.me.role === "smuggler" && plannedSwaps(view) > 0,
   ({ layout, position }) => ({
     target: distanceSquared(position, layout.stamps.west) <= distanceSquared(position, layout.stamps.east)
       ? layout.stamps.west : layout.stamps.east,
@@ -232,8 +233,8 @@ const idle: Goal = {
   },
 }
 
-/** Declared in tier order. Ties go to the earlier goal. */
-export const GOALS: readonly Goal[] = [vote, share, hold, dispose, sabotage, weigh, load, fetch, prep, strand, idle]
+/** Declared in tier order. Ties go to the earlier goal. `repair` (55 or 25) and `jam` (35) are the E2 goals in sabotage.ts. */
+export const GOALS: readonly Goal[] = [vote, share, hold, dispose, sabotage, repair, weigh, load, jam, fetch, prep, strand, idle]
 
 /** The applicable goal with the highest score, or null when every goal scores zero. */
 export function selectGoal(goals: readonly Goal[], context: Context, seat: Seat): Goal | null {

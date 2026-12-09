@@ -1,11 +1,11 @@
 import { type PlayerView, type StoryEvent } from "../../shared/protocol"
-import { pierLabel } from "../../shared/world"
+import { STATION_LABELS, pierLabel } from "../../shared/world"
 import { Icon, type IconName } from "../icons"
 import { PlayerAvatar } from "./avatar"
 import { seatColor } from "./player-color"
 
 const icons: Record<StoryEvent["kind"], IconName> = {
-  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", prepared: "lantern", audit: "bell", meeting: "players", returned: "clock",
+  swap: "stamp", found: "scale", shared: "evidence", loaded: "boat", prepared: "lantern", audit: "bell", meeting: "players", returned: "clock", jammed: "jam", repaired: "jam",
 }
 
 function clock(ms: number) {
@@ -13,7 +13,7 @@ function clock(ms: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
 }
 
-function sentence({ kind, crate, pier }: StoryEvent) {
+function sentence({ kind, crate, pier, station }: StoryEvent) {
   const box = crate === null ? "a crate" : "crate " + (crate + 1)
   switch (kind) {
     case "swap": return "swapped the seal on " + box + " at the " + (pier ? pierLabel(pier) + " " : "") + "stamp table"
@@ -21,6 +21,8 @@ function sentence({ kind, crate, pier }: StoryEvent) {
     case "shared": return "shared the finding on " + box
     case "loaded": return "loaded " + box + (pier ? " at " + pierLabel(pier) : "")
     case "prepared": return "prepared " + (pier ? pierLabel(pier) : "a pier") + " so crates load instantly"
+    case "jammed": return "jammed " + (station ? STATION_LABELS[station] : "a station")
+    case "repaired": return "repaired " + (station ? STATION_LABELS[station] : "a station")
     case "returned": return "held " + box + " too long, so it went back to the Warehouse"
     case "audit": return pier ? "The audit closed " + pierLabel(pier) + " for 20 seconds" : "The audit closed no pier"
     case "meeting": return pier ? "The Harbor Meeting closed " + pierLabel(pier) + " for 20 seconds" : "The Harbor Meeting closed no pier"

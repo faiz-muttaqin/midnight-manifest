@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  CARGO_PROFILES, INVESTIGATIONS, JOBS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type CargoProfileId, type InvestigationId, type JobsId, type LayoutId,
+  CARGO_PROFILES, INVESTIGATIONS, JOBS, MARKET_LAYOUTS, MAX_PLAYERS, SABOTAGES, cargoCount, getLayout,
+  type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type SabotageId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | SabotageId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -187,6 +187,19 @@ function Lobby({ view, notice, reconnecting, send }: {
               {view.jobs === "standard" ? "Crates load at a pier straight away."
                 : "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."}
             </p>
+            <label htmlFor="sabotage">Sabotage</label>
+            <select id="sabotage" value={view.sabotage} disabled={reconnecting} aria-describedby="sabotage-description"
+              onChange={(event) => {
+                const variant = SABOTAGES.find((id) => id === event.currentTarget.value)
+                if (variant) send("sabotage", variant)
+              }}>
+              <option value="seals">Seal swaps (current default)</option>
+              <option value="jam">Swaps and station jam (experiment)</option>
+            </select>
+            <p id="sabotage-description" className="field-hint">
+              {view.sabotage === "seals" ? "The Smuggler can swap two seals."
+                : "The Smuggler has 4 points: a swap costs 2, a jam costs 1. A jam stops one station for 20 s. Anyone can repair it in 3 s."}
+            </p>
             <label htmlFor="investigation">Investigation</label>
             <select id="investigation" value={view.investigation} disabled={reconnecting}
               aria-describedby="investigation-description"
@@ -225,6 +238,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
+        {!isHost && view.sabotage === "jam" && <p>Sabotage · Swaps and station jam: anyone can repair a jammed station in 3 s</p>}
         {!isHost && view.investigation !== "M0" &&
           <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
         {isHost ? (

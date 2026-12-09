@@ -62,7 +62,8 @@ export class BotController {
       memory.avoidCrates.set(memory.lastCarry, now + 12_000)
     }
     memory.lastCarry = view.me.carry
-    return { stage: "shift", view, now, position, layout: getLayout(view.layout) }
+    const others = positions.filter((player) => player.slot !== view.me.slot).map((player) => player.position)
+    return { stage: "shift", view, now, position, layout: getLayout(view.layout), others }
   }
 
   decide(observation: BotObservation): BotIntent {
