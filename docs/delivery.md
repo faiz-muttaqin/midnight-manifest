@@ -12,7 +12,7 @@
 ## Next playtest work
 
 - Compare audit rules and the two-swap budget for groups of four and eight. Check whether both roles can make meaningful choices throughout the round.
-- Test touch controls, legibility and result clarity on a real Android phone and an iPhone. Capture cold and warm join times.
+- Test touch controls, legibility and result clarity on a real Android phone and an iPhone, including full screen and landscape on Android, the iPhone rotate hint, and a tablet with a keyboard. Capture cold and warm join times.
 - Verify the browser switch from Wi-Fi to mobile data, return from a background tab, expired invitations, and room reset after a server restart.
 - Add localization, more maps and progression after the core loop earns rematches. Decide on WASM and a more complex transport from measured bottlenecks.
 

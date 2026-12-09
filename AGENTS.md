@@ -33,6 +33,7 @@ npm start        # production server, serves dist/ and WebSockets on :2567
 | `src/client/main.tsx` | App shell: landing, lobby, results, connection lifecycle |
 | `src/client/play.tsx`, `src/client/ui/` | Shift and practice screens, HUD, sheets, overlays |
 | `src/client/world-board.tsx` | Keyboard, D-pad and joystick input, render loop |
+| `src/client/settings.ts`, `src/client/fullscreen.ts` | Saved settings, touch and keyboard detection, full screen and landscape lock |
 | `src/client/scene.ts` | Three.js market, avatars, name tags, interaction ring |
 | `src/client/icons.tsx` | SVG icon family, seal shapes, brand mark |
 | `src/client/character.ts`, `src/client/ui/avatar.tsx` | 3D player rig and SVG portraits, both driven by the per-seat look table in `ui/player-color.ts` |

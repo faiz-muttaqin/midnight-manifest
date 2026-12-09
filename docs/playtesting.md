@@ -40,5 +40,6 @@ Definitions: first meaningful action = first server-confirmed nontrivial job/act
 
 - Existing npm run check, npm test, npm run build; add deterministic input/collision, protocol visibility, audit variants, both outcome paths, duplicate/rejected events and reconnect tests.
 - Test keyboard/touch simultaneously, pointer cancellation, focus, safe area, portrait/landscape, long text, audio off, reduced motion and color-independent cues.
+- Real devices: on an Android phone, Ready and practice enter full screen and landscape; on an Android tablet with a keyboard, the joystick and key hints both show and both move the player; on an iPhone, portrait play works and the rotate hint can be dismissed; on a touchscreen laptop, key hints stay visible. Record browser versions.
 - Test cold/warm join, cache eviction, Wi-Fi/mobile transition, background tab, expired invites and server restart. Load-test 1/5/10 rooms on separate machine; record tick p95, event loop lag, memory, egress and neighbor service latency. Check real network corrections and device thermals.
 - Roll back variants independently; document sample, date, configuration, observations, failures and decision. No broad release until privacy, moderation and performance gates are reviewed.

@@ -34,7 +34,7 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | Priority / PR | Scope | Gate |
 | --- | --- | --- |
 | A / P0 | Research documentation (this proposal) | Baseline and hypotheses clearly separated |
-| B / P0 | World-first HUD, touch input, accessible controls, movement/interaction feedback and minimal telemetry | Keyboard and phone join-to-rematch; no rule changes; measure baseline |
+| B / P0 | World-first HUD, touch input, accessible controls, movement/interaction feedback and minimal telemetry. **Built in the December 2026 alpha** (server-side telemetry only; client metrics and real-device measurements outstanding) | Keyboard and phone join-to-rematch; no rule changes; measure baseline |
 | C / P0 | Feature-flagged cargo workload, graybox, sabotage/evidence/audit variants, one factor per playtest | Meaningful participation at 4/6/8; credible choices for each role; no leaked secrets |
 | Bots / P0 | Server-side bots fill empty seats so one human can start (minimum stays 4 seats): refactor, heuristic bots, belief model and difficulty, then simulator tuning. Optional LLM advisor and RL only as flagged experiments. See [bots.md](bots.md) | One human finishes a round with 3 bots; bots see only their seat's view; role win rates 40 to 60% in simulation; bots labelled |
 | D / P1 | First authored GLB map after graybox gate; asset pack and caching | Real-device transfer/frame budget; collision alignment and rollback |
