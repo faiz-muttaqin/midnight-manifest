@@ -1,6 +1,6 @@
-import { MAX_PLAYERS, type LayoutId, type Pier, type Point, type Seal } from "./world"
+import { MAX_PLAYERS, type CargoProfileId, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 5
+export const VERSION = 6
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -65,6 +65,8 @@ export type RoomView = {
   fillWithBots: boolean
   botDifficulty: BotDifficulty
   layout: LayoutId
+  /** Fixed for the shift. The crate target is `crates.length`. */
+  cargoProfile: CargoProfileId
   delivered: number
   evidence: Evidence[]
   me: {

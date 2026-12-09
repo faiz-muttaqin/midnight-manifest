@@ -11,17 +11,17 @@ const AUTO_DISMISS_MS = 2_500
 
 const content: Record<"crew" | "smuggler", {
   title: string
-  goal: string
+  goal: (crates: number) => string
   verbs: { icon: IconName; text: string }[]
 }> = {
   crew: {
     title: "You are Crew",
-    goal: "Load three verified crates before the boat leaves.",
+    goal: (crates) => "Load all " + crates + " verified crates before the boat leaves.",
     verbs: [{ icon: "scale", text: "Inspect seals" }, { icon: "boat", text: "Load crates" }],
   },
   smuggler: {
     title: "You are the Smuggler",
-    goal: "Run out the departure clock before three verified crates are aboard.",
+    goal: (crates) => "Run out the departure clock before all " + crates + " verified crates are aboard.",
     verbs: [{ icon: "stamp", text: "Swap seals" }, { icon: "crew", text: "Blend in" }],
   },
 }
@@ -31,8 +31,9 @@ const content: Record<"crew" | "smuggler", {
  * closes it when the server starts the shift; Skip only hides the card. Opened automatically
  * at any other time (a reconnect mid-shift) it closes by itself. Escape or the button close it.
  */
-export function RoleReveal({ role, auto, onClose, startsIn }: {
+export function RoleReveal({ role, auto, onClose, startsIn, crates = 3 }: {
   role: "crew" | "smuggler"
+  crates?: number
   auto: boolean
   onClose: () => void
   startsIn?: { ms: number; receivedAt: number }
@@ -52,7 +53,7 @@ export function RoleReveal({ role, auto, onClose, startsIn }: {
         <span className="role-icon"><Icon name={role} size={44} /></span>
         <p className="eyebrow">Your role · private</p>
         <h2 id="role-title" data-autofocus tabIndex={-1}>{title}</h2>
-        <p className="role-goal">{goal}</p>
+        <p className="role-goal">{goal(crates)}</p>
         <ul className="role-verbs">
           {verbs.map((verb) => (
             <li key={verb.text}><Icon name={verb.icon} />{verb.text}</li>

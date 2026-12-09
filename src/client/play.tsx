@@ -124,7 +124,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         overlay={<>
           <TopHud
             left={<>
-              <CargoPill delivered={view.delivered} />
+              <CargoPill delivered={view.delivered} total={view.crates.length} />
               <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro"} />
             </>}
             right={<>
@@ -155,7 +155,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
-      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)}
+      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length}
         startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
       {evidenceOpen && view.phase === "shift" && (
         <EvidenceSheet view={view} reconnecting={reconnecting} send={send} onClose={() => setEvidenceOpen(false)} />
