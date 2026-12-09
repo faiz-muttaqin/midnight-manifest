@@ -712,3 +712,6 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 /* Shared role intro: when control starts. */
 .role-start { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 .banner.starting { border-style: solid; border-color: var(--gold); background: #102c30f2; color: #fff3d8; }
+/* Scaled cargo: up to eight pips in the cargo pill. */
+.pips[data-many="true"] { gap: 3px; }
+.pips[data-many="true"] .pip { width: 8px; height: 8px; border-width: 1.5px; }

@@ -20,7 +20,8 @@ Work package A3 from the [advanced gameplay plan](advanced-gameplay-plan.md#depe
 | Smuggler seat | Rotated across every seat |
 | Crew proxy | `idle`; `cooperative` (bot brain at Normal pace); `suspicious` (cooperative, and calls an audit as soon as evidence is shared) |
 | Smuggler proxy | `idle`; `cooperative` (bot Smuggler); `hoarder` (always carries a free crate, sets it down a second before the carry limit, takes another) |
-| Seeds | Paired across policies: 1 (`smoke`), 3 (`baseline`), 5 (`difficulty`) |
+| Cargo | Standard; `smoke` and `cargo` suites: Standard and Scaled |
+| Seeds | Paired across policies: 1 (`smoke`), 3 (`baseline`, `cargo`), 5 (`difficulty`) |
 
 Commands, from the repository root, at commit `0fa449a70734` on Node 24.19.0:
 
@@ -28,6 +29,7 @@ Commands, from the repository root, at commit `0fa449a70734` on Node 24.19.0:
 npx tsx experiments/bot-matrix.mts smoke > /tmp/matrix-smoke.json            # 180 rounds, 4–8 seats
 npx tsx experiments/bot-matrix.mts baseline > /tmp/matrix-baseline.json      # 324 rounds
 npx tsx experiments/bot-matrix.mts difficulty > /tmp/matrix-difficulty.json  # 180 rounds
+npx tsx experiments/bot-matrix.mts cargo > /tmp/matrix-cargo.json            # 648 rounds, both cargo profiles (B1)
 ```
 
 Each output file records the suite, the commit, the Node version and every round with its story. All three suites together run in well under a minute.
@@ -73,6 +75,23 @@ Paired with the same seeds and Smuggler seat, a suspicious proxy that called an 
 | Easy | 27.1 s | 26.1–36.2 s | 14.8 s |
 | Normal | 19.2 s | 17.9–26.9 s | 11.2 s |
 | Hard | 15.2 s | 14.1–22.8 s | 9.3 s |
+
+## B1: scaled cargo
+
+The `cargo` suite repeats the baseline suite (4, 6 and 8 seats, both layouts, Normal, 3 seeds, every Smuggler seat and proxy) with both cargo profiles, paired by seed. It ran on the B1 branch with the same harness: 648 rounds, all Crew wins, no refused actions. The `smoke` suite also passed at 5 and 7 seats, with 3 to 8 crates.
+
+Crew proxy with a bot Smuggler:
+
+| Seats | Layout | Median duration, Standard → Scaled | Seats that loaded, Standard → Scaled | Swaps per round, Standard → Scaled | Rounds without a swap, Standard → Scaled |
+| --- | --- | --- | --- | --- | --- |
+| 4 | Compact | 15.2 → 19.1 s | 2.3 → 2.7 of 4 | 0.85 → 1.15 | 4 → 0 of 27 |
+| 4 | Canal | 24.4 → 27.1 s | 2.1 → 2.7 of 4 | 0.93 → 1.19 | 2 → 0 of 27 |
+| 6 | Compact | 13.3 → 17.9 s | 2.8 → 4.7 of 6 | 0.56 → 1.11 | 20 → 0 of 45 |
+| 6 | Canal | 18.6 → 25.4 s | 2.4 → 4.7 of 6 | 0.56 → 1.11 | 20 → 0 of 45 |
+| 8 | Compact | 8.9 → 18.6 s | 2.9 → 6.7 of 8 | 0.40 → 1.06 | 38 → 0 of 63 |
+| 8 | Canal | 13.2 → 24.9 s | 2.7 → 6.7 of 8 | 0.40 → 1.08 | 38 → 0 of 63 |
+
+Scaled cargo meets its participation goal: most seats load a crate, and the Smuggler always gets a chance to swap. It does not fix pacing: rounds stay under 45 seconds and the Crew still wins every round. A hoarding Smuggler still buys only about 20 seconds (median 33.1 s with Standard, 34.2 s with Scaled). As the plan warned, more crates alone mostly add parallel trips. Keep Standard as the default until human sessions compare both profiles, and take on B2 (one optional dependency) as a separate comparison.
 
 ## What this supports
 

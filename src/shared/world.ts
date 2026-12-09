@@ -27,6 +27,29 @@ export const CRATES: ReadonlyArray<{ seal: Seal; kg: number; position: Point }> 
   { seal: "Circle", kg: 24, position: { x: 2.9, z: -3.25 } },
 ]
 
+export type CrateSpec = { seal: Seal; kg: number; position: Point }
+const SEALS: readonly Seal[] = ["Square", "Triangle", "Circle"]
+
+/**
+ * Cargo profiles. `baseline` is the original three crates. `scaled` (experiment B1) needs one
+ * crate per seat, at least three. Crate IDs are stable indices; seal shapes repeat, so players
+ * tell crates apart by number. The profile is fixed for a shift and its rematches.
+ */
+export type CargoProfileId = "baseline" | "scaled"
+export const CARGO_PROFILES: readonly CargoProfileId[] = ["baseline", "scaled"]
+export const MAX_CRATES = MAX_PLAYERS
+
+export function cargoCount(profile: CargoProfileId, seats: number) {
+  return profile === "scaled" ? Math.min(MAX_CRATES, Math.max(3, seats)) : 3
+}
+
+/** The first three slots are the baseline crates, so the baseline profile is unchanged. */
+export function cargoFor(layout: MarketLayout, count: number): CrateSpec[] {
+  return layout.cargoSlots.slice(0, count).map((position, index) => ({
+    seal: SEALS[index % SEALS.length], kg: 12 + (index % 3) * 6 + Math.floor(index / 3) * 2, position,
+  }))
+}
+
 export const WEIGHHOUSE: Point = { x: -6.15, z: -0.65 }
 export const PIERS: Record<Pier, Point> = { west: { x: -6.8, z: 4.5 }, east: { x: 6.8, z: 4.5 } }
 export const STAMPS: Record<Pier, Point> = { west: { x: -7.8, z: 1.8 }, east: { x: 7.8, z: 1.8 } }
@@ -46,6 +69,8 @@ export type MarketLayout = {
   bounds: typeof BOUNDS
   obstacles: readonly Obstacle[]
   crates: typeof CRATES
+  /** Crate positions at the Warehouse, in order. Holds MAX_CRATES slots. */
+  cargoSlots: readonly Point[]
   spawns: readonly Point[]
   warehouse: Point
   weighhouse: Point
@@ -56,6 +81,10 @@ export type MarketLayout = {
 const compact: MarketLayout = {
   id: "compact", label: "Compact market", bounds: BOUNDS, obstacles: OBSTACLES,
   crates: CRATES, spawns: SPAWNS, warehouse: { x: 0, z: -4.6 },
+  cargoSlots: [
+    ...CRATES.map((crate) => crate.position),
+    { x: -1.45, z: -4.45 }, { x: 1.45, z: -4.45 }, { x: -4.35, z: -4.45 }, { x: 4.35, z: -4.45 }, { x: 0, z: -5.1 },
+  ],
   weighhouse: WEIGHHOUSE, piers: PIERS, stamps: STAMPS,
 }
 
@@ -73,6 +102,10 @@ const canals: MarketLayout = {
   crates: CRATES.map((crate, index) => ({
     ...crate, position: { x: (index - 1) * 4.3, z: -6.4 },
   })),
+  cargoSlots: [
+    { x: -4.3, z: -6.4 }, { x: 0, z: -6.4 }, { x: 4.3, z: -6.4 },
+    { x: -2.15, z: -7.3 }, { x: 2.15, z: -7.3 }, { x: -6.45, z: -6.4 }, { x: 6.45, z: -6.4 }, { x: -8.6, z: -6.4 },
+  ],
   spawns: SPAWNS.map(({ x }) => ({ x, z: 5.9 })),
   warehouse: { x: 0, z: -7.6 },
   weighhouse: { x: -10.8, z: -.4 },

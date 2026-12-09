@@ -3,7 +3,7 @@
 // Instrumentation only: it never changes rules. Internal room access is intentional and must
 // be rechecked when MarketRoom changes. Never connect this harness to production.
 //
-//   npx tsx experiments/bot-matrix.mts [suite] > /tmp/matrix.json   (suite: smoke | baseline | difficulty)
+//   npx tsx experiments/bot-matrix.mts [suite] > /tmp/matrix.json   (suite: smoke | baseline | difficulty | cargo)
 //
 // The parent process starts one worker per seat count, because MIN_PLAYERS is read at import.
 import assert from "node:assert/strict"
@@ -16,15 +16,21 @@ type Config = {
   seats: number
   layout: "compact" | "canals"
   difficulty: "easy" | "normal" | "hard"
+  cargo: "baseline" | "scaled"
   smugglerSeat: number
   policy: Policy
   seed: number
 }
 
-const SUITES: Record<string, { seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; seeds: number }> = {
-  smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], seeds: 1 },
+type Suite = {
+  seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]; seeds: number
+}
+const SUITES: Record<string, Suite> = {
+  smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 1 },
   baseline: { seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], seeds: 3 },
   difficulty: { seats: [4], layouts: ["canals"], difficulties: ["easy", "normal", "hard"], seeds: 5 },
+  // B1: the baseline suite with both cargo profiles, paired by seed, seat count and Smuggler seat.
+  cargo: { seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 3 },
 }
 
 /** Crew proxies try every non-Smuggler policy. A Smuggler proxy is idle, plays like a bot, or hoards crates. */
@@ -39,6 +45,7 @@ if (!process.argv.includes("--worker")) {
   const commit = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim()
   const rounds: unknown[] = []
   for (const seats of suite.seats) {
+    // A worker only sees its own suite; seat count comes from MIN_PLAYERS.
     const worker = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--worker", JSON.stringify(suite)], {
       env: { ...process.env, MIN_PLAYERS: String(seats) }, encoding: "utf8", maxBuffer: 1 << 28,
     })
@@ -50,7 +57,7 @@ if (!process.argv.includes("--worker")) {
   await runWorker(JSON.parse(process.argv.at(-1)!))
 }
 
-async function runWorker(suite: (typeof SUITES)[string]) {
+async function runWorker(suite: Suite) {
   const { Server, matchMaker } = await import("@colyseus/core")
   const { Client } = await import("@colyseus/sdk")
   const { WebSocketTransport } = await import("@colyseus/ws-transport")
@@ -86,11 +93,11 @@ async function runWorker(suite: (typeof SUITES)[string]) {
 
   const results: unknown[] = []
   try {
-    for (const layout of suite.layouts) for (const difficulty of suite.difficulties) {
+    for (const layout of suite.layouts) for (const difficulty of suite.difficulties) for (const cargo of suite.cargo ?? ["baseline"]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0)) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -104,6 +111,7 @@ async function runWorker(suite: (typeof SUITES)[string]) {
   function runRound(config: Config) {
     room.configureLayout(host, config.layout)
     room.configureBotDifficulty(host, config.difficulty)
+    room.configureCargo(host, config.cargo)
     const roster = [...room.players.values()]
     assert.equal(roster.length, config.seats)
     const human = roster.find((player: any) => !player.bot)
@@ -155,6 +163,7 @@ async function runWorker(suite: (typeof SUITES)[string]) {
     const result = {
       ...config,
       winner: room.result.winner,
+      crates: room.cargo.length,
       seconds: (room.time - start) / 1000,
       delivered,
       firstDelivery,

@@ -6,7 +6,7 @@ import { Server } from "@colyseus/core"
 import { Client, type Room } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
 import { ROOM_TYPE, VERSION, decodeSnapshot, displayName, quantizedPosition, type RoomView } from "../shared/protocol"
-import { DEFAULT_LAYOUT, MARKET_LAYOUTS, TICK_MS, step, walkable, within } from "../shared/world"
+import { DEFAULT_LAYOUT, MARKET_LAYOUTS, MAX_PLAYERS, TICK_MS, cargoCount, cargoFor, step, walkable, within } from "../shared/world"
 import { BOT_REACH, headingTo } from "./bot-navigation"
 import { BotController, type DeliberationSample } from "./bot-controller"
 import { MarketRoom, activeRoomCount, setTelemetry } from "./market-room"
@@ -21,7 +21,7 @@ test("display names normalize Unicode and reject markup and overlong names", () 
 
 test("bots can navigate around the current map's obstacles using player movement", () => {
   for (const layout of MARKET_LAYOUTS) {
-    const stations = [...layout.crates.map((crate) => crate.position), ...Object.values(layout.piers),
+    const stations = [...layout.cargoSlots, ...Object.values(layout.piers),
       ...Object.values(layout.stamps), layout.weighhouse]
     for (const from of [...layout.spawns, ...stations]) {
       for (const target of stations) {
@@ -143,11 +143,19 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
       view.players.some((seat) => !seat.bot && !seat.ready), "difficulty resets readiness")
     host.send("botDifficulty", "hard")
     await hostState.waitFor((view) => view.botDifficulty === "hard", "hard difficulty")
+    // B1: scaled cargo needs one crate per seat (four here). Like other settings it resets readiness.
+    host.send("ready")
+    await hostState.waitFor((view) => view.players.every((seat) => seat.ready), "ready before cargo change")
+    host.send("cargo", "scaled")
+    await hostState.waitFor((view) => view.cargoProfile === "scaled" &&
+      view.players.some((seat) => !seat.bot && !seat.ready), "cargo resets readiness")
     host.send("ready")
     await hostState.waitFor((view) => view.players.every((seat) => seat.ready), "ready on hard")
     host.send("start")
     const intro = await hostState.waitFor((view) => view.phase === "intro", "solo intro")
     assert.equal(intro.me.role, "crew")
+    assert.equal(intro.crates.length, 4)
+    assert.deepEqual(intro.crates.map((crate) => crate.id), [0, 1, 2, 3])
     const started = await hostState.waitFor((view) => view.phase === "shift", "solo shift", 6_000)
     assert.equal(started.me.role, "crew")
     assert.ok(started.players.every((seat) => !("role" in seat)))
@@ -167,24 +175,28 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     assert.equal(audited.closedPier, reportedPier)
 
     const results = await hostState.waitFor((view) => view.phase === "results", "solo results", 22_000)
-    assert.equal(results.delivered, 3)
+    assert.equal(results.delivered, 4)
+    assert.match(results.result?.reason ?? "", /all 4 verified crates/)
     assert.equal(results.result?.winner, "crew")
     assert.equal(results.players.find((seat) => seat.name === results.result?.smuggler)?.bot, true)
     assert.equal(results.me.deliveries, 0)
     const smugglerSlot = results.players.find((seat) => seat.name === results.result?.smuggler)?.slot
     assert.ok(results.result?.story.some((line) => line.kind === "swap" && line.slot === smugglerSlot))
-    assert.equal(results.result?.story.filter((line) => line.kind === "loaded").length, 3)
+    assert.equal(results.result?.story.filter((line) => line.kind === "loaded").length, 4)
     assert.equal(events.filter(({ event }) => event === "audit_vote").length, 1)
     assert.equal(events.filter(({ event }) => event === "crate_load").length, 0)
     assert.equal(events.filter(({ event }) => event === "interaction_rejected").length, 0)
     assert.equal((events.find(({ event }) => event === "round_start")?.fields as { botSeats: number }).botSeats, 3)
     assert.equal((events.find(({ event }) => event === "round_start")?.fields as { botDifficulty: string }).botDifficulty, "hard")
+    assert.deepEqual(Object.fromEntries(Object.entries(events.find(({ event }) => event === "round_start")?.fields as object)
+      .filter(([key]) => key === "cargoProfile" || key === "crates")), { cargoProfile: "scaled", crates: 4 })
 
     host.send("again")
     const rematch = await hostState.waitFor((view) => view.phase === "lobby", "solo rematch")
     assert.equal(rematch.players.filter((seat) => seat.bot && seat.ready).length, 3)
     assert.equal(rematch.players.find((seat) => seat.slot === rematch.me.slot)?.ready, false)
     assert.equal(rematch.botDifficulty, "hard")
+    assert.equal(rematch.cargoProfile, "scaled")
     await host.leave()
     connected.delete(host)
     await until(() => activeRoomCount() === 0 ? true : undefined, "room disposal after the last human leaves")
@@ -202,7 +214,7 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", delivered: 0, evidence: [],
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg })),
     me: {
@@ -245,4 +257,20 @@ test("bots start their reaction delay on arrival, scaled by difficulty and ident
         [crew.arrived, crew.acted, crew.sample.waitedMs], "no timing tell between roles")
     }
   }
+})
+
+test("cargo profiles keep the baseline crates and scale one crate per seat", () => {
+  for (const layout of MARKET_LAYOUTS) {
+    assert.equal(layout.cargoSlots.length, MAX_PLAYERS)
+    assert.deepEqual(cargoFor(layout, 3).map((crate) => crate.position), layout.crates.map((crate) => crate.position))
+    assert.deepEqual(cargoFor(layout, 3).map((crate) => crate.seal), layout.crates.map((crate) => crate.seal))
+    for (const [index, slot] of layout.cargoSlots.entries()) {
+      assert.ok(walkable(slot.x, slot.z, layout), JSON.stringify({ layout: layout.id, slot }))
+      for (const other of layout.cargoSlots.slice(index + 1)) {
+        assert.ok(Math.hypot(slot.x - other.x, slot.z - other.z) >= 1.2, "crates stay apart")
+      }
+    }
+  }
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map((seats) => cargoCount("scaled", seats)), [3, 3, 4, 5, 6, 7, 8])
+  assert.deepEqual([4, 8].map((seats) => cargoCount("baseline", seats)), [3, 3])
 })

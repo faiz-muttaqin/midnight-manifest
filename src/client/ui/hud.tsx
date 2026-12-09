@@ -22,13 +22,13 @@ export function TopHud({ left, right, banner }: { left: ReactNode; right: ReactN
   )
 }
 
-export function CargoPill({ delivered }: { delivered: number }) {
+export function CargoPill({ delivered, total }: { delivered: number; total: number }) {
   return (
     <div className="pill">
-      <span className="pips" aria-hidden="true">
-        {[0, 1, 2].map((index) => <span key={index} className="pip" data-filled={index < delivered} />)}
+      <span className="pips" aria-hidden="true" data-many={total > 4}>
+        {Array.from({ length: total }, (_, index) => <span key={index} className="pip" data-filled={index < delivered} />)}
       </span>
-      <span><span className="narrow-hide">Cargo </span>{delivered}/3</span>
+      <span><span className="narrow-hide">Cargo </span>{delivered}/{total}</span>
     </div>
   )
 }

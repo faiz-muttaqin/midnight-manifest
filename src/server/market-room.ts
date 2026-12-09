@@ -5,7 +5,8 @@ import {
   type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
-  AUDIT_MS, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
+  AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
+  cargoCount, cargoFor, type CargoProfileId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
 import { BotController } from "./bot-controller"
@@ -93,8 +94,8 @@ function makeCode() {
   return code
 }
 
-function prepareCargo(layout: MarketLayout): Cargo[] {
-  return layout.crates.map(({ position, seal, kg }, id) => ({
+function prepareCargo(layout: MarketLayout, count = 3): Cargo[] {
+  return cargoFor(layout, count).map(({ position, seal, kg }, id) => ({
     id, position, expectedSeal: seal, seal, kg, loaded: false, carrier: null,
     alteredAt: null, checked: false,
   }))
@@ -120,6 +121,7 @@ export class MarketRoom extends Room {
   private fillOverride: boolean | null = null
   private botDifficulty: BotDifficulty = "normal"
   private layout = DEFAULT_LAYOUT
+  private cargoProfile: CargoProfileId = "baseline"
   private cargo = prepareCargo(this.layout)
   private evidence: Evidence[] = []
   private story: StoryEvent[] = []
@@ -158,6 +160,7 @@ export class MarketRoom extends Room {
     this.onMessage("bots", (client, enabled: unknown) => this.configureBots(client, enabled))
     this.onMessage("botDifficulty", (client, value: unknown) => this.configureBotDifficulty(client, value))
     this.onMessage("layout", (client, id: unknown) => this.configureLayout(client, id))
+    this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -279,6 +282,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureCargo(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !CARGO_PROFILES.some((profile) => profile === id) || id === this.cargoProfile) return
+    this.cargoProfile = id as CargoProfileId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   onDrop(client: Client) {
     this.markOffline(client)
     // During shutdown the seat is not held, so Colyseus runs onLeave straight away and shutdown can finish.
@@ -350,6 +361,7 @@ export class MarketRoom extends Room {
       fillWithBots: this.fillWithBots(),
       botDifficulty: this.botDifficulty,
       layout: this.layout.id,
+      cargoProfile: this.cargoProfile,
       delivered: this.cargo.filter((crate) => crate.loaded).length,
       evidence: this.evidence,
       players: [...this.players.values()].map(({ slot, name, ready, online, bot }) =>
@@ -406,7 +418,7 @@ export class MarketRoom extends Room {
     }
     this.lock()
     const smuggler = roster[this.chooseSmuggler(roster.length)]
-    this.cargo = prepareCargo(this.layout)
+    this.cargo = prepareCargo(this.layout, cargoCount(this.cargoProfile, roster.length))
     this.result = null
     this.evidence = []
     this.story = []
@@ -454,6 +466,7 @@ export class MarketRoom extends Room {
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
+      cargoProfile: this.cargoProfile, crates: this.cargo.length,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -641,7 +654,7 @@ export class MarketRoom extends Room {
   private releaseCargo(player: Player, backToWarehouse: boolean) {
     if (player.carry === null) return
     const crate = this.cargo[player.carry]
-    crate.position = backToWarehouse ? this.layout.crates[crate.id].position : player.position
+    crate.position = backToWarehouse ? this.layout.cargoSlots[crate.id] : player.position
     crate.carrier = null
     player.carry = null
   }
@@ -720,8 +733,8 @@ export class MarketRoom extends Room {
       winner,
       smuggler: smuggler?.name ?? "Unknown",
       reason: winner === "crew"
-        ? "The crew loaded three verified crates before the ship left."
-        : "The ship left before the crew could load all three verified crates.",
+        ? "The crew loaded all " + this.cargo.length + " verified crates before the ship left."
+        : "The ship left before the crew could load all " + this.cargo.length + " verified crates.",
       story: this.story,
     }
     if (wasActive) {

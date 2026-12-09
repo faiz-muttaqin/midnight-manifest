@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
-import { MARKET_LAYOUTS, MAX_PLAYERS, getLayout, type LayoutId } from "../shared/world"
+import { CARGO_PROFILES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout, type CargoProfileId, type LayoutId } from "../shared/world"
 import { BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type RoomView } from "../shared/protocol"
 import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
@@ -87,7 +87,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -157,6 +157,18 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               {MARKET_LAYOUTS.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
             </select>
+            <label htmlFor="cargo-profile">Cargo</label>
+            <select id="cargo-profile" value={view.cargoProfile} disabled={reconnecting} aria-describedby="cargo-description"
+              onChange={(event) => {
+                const profile = CARGO_PROFILES.find((id) => id === event.currentTarget.value)
+                if (profile) send("cargo", profile)
+              }}>
+              <option value="baseline">Standard · 3 crates</option>
+              <option value="scaled">Scaled · one crate per seat (experiment)</option>
+            </select>
+            <p id="cargo-description" className="field-hint">
+              This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.
+            </p>
             <label className="bot-option">
               <input type="checkbox" checked={view.fillWithBots} disabled={reconnecting}
                 onChange={(event) => send("bots", event.currentTarget.checked)} />
@@ -178,6 +190,7 @@ function Lobby({ view, notice, reconnecting, send }: {
           </div>
         )}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
+        {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
         {isHost ? (
           <button type="button" className="primary" disabled={!othersReady || reconnecting} onClick={start}>
             <Icon name="boat" />Start shift
@@ -211,7 +224,7 @@ function Results({ view, send, leave, reconnecting }: {
       <div className="result-mark" aria-hidden="true"><Icon name={winner === "crew" ? "boat" : "smuggler"} size={44} /></div>
       <p className="eyebrow">Shift complete</p>
       <h1 className="section-title">{winner === "crew" ? "Crew wins" : "Smuggler wins"}</h1>
-      <strong>{view.delivered} of 3 crates delivered</strong>
+      <strong>{view.delivered} of {view.crates.length} crates delivered</strong>
       <p>{reason}</p>
       <dl>
         <div><dt>Smuggler</dt><dd className="result-smuggler">

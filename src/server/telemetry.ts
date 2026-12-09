@@ -2,7 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import type { BotDifficulty, Role } from "../shared/protocol"
-import { CRATES, MAX_PLAYERS, type LayoutId, type Pier } from "../shared/world"
+import { MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type LayoutId, type Pier } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
 // (session_start, interaction_shown/attempted/confirmed, move/idle aggregates, frame, rtt and
@@ -62,7 +62,10 @@ type NoFields = Record<never, never>
 export type TelemetryFields = {
   room_create: NoFields
   room_join: { players: number }
-  round_start: { players: number; minimumPlayers: number; at: string; introMs: number; botSeats?: number; layout?: LayoutId; botDifficulty?: BotDifficulty }
+  round_start: {
+    players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
+    cargoProfile?: CargoProfileId; crates?: number; botSeats?: number; botDifficulty?: BotDifficulty
+  }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
   crate_load: { crate: number; pier: Pier }
@@ -119,7 +122,7 @@ const flag: Rule = (value) => typeof value === "boolean"
 // The only free-form string allowed: the absolute time that docs/playtesting.md asks for on round_start.
 const isoTime: Rule = (value) =>
   typeof value === "string" && ISO_TIME.test(value) && !Number.isNaN(Date.parse(value))
-const crateId = integer(0, CRATES.length - 1)
+const crateId = integer(0, MAX_CRATES - 1)
 const playerCount = integer(0, MAX_PLAYERS)
 
 // Allow-list per event. Keys not listed here, or values failing their rule, are dropped.
@@ -128,6 +131,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   room_join: { players: playerCount },
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
+    cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
@@ -143,7 +147,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   interaction_rejected: { action: oneOf(ACTION_LABELS), reason: oneOf(REJECTION_REASONS) },
   round_end: {
     winner: oneOf(["crew", "smuggler"]),
-    delivered: integer(0, CRATES.length),
+    delivered: integer(0, MAX_CRATES),
     durationMs: integer(0, DAY_MS),
   },
   rematch: {},

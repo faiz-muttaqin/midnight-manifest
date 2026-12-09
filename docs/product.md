@@ -22,6 +22,8 @@ Names allow 2–20 characters, including letters and marks from supported writin
 
 A room starts with **Canal market**, which has a bigger footprint, two crossings around a canal, and cargo stations further apart. The host can choose **Compact market** in the lobby for comparison. Changing layout resets human ready states. The layout stays fixed during an active shift. Both layouts share the same cargo, sabotage, audit and time limits.
 
+The host can choose the **Cargo** profile in the lobby. **Standard** (the default) needs three crates. **Scaled** is an experiment that needs one crate per seat, at least three and at most eight. Its extra crates wait in a second row at the Warehouse. Seal shapes repeat, so crates are told apart by number. The HUD, role card and results show the actual count. Changing the profile resets human ready states, and it stays fixed through the shift and rematch.
+
 The host can set bot difficulty to Easy, Normal or Hard in the lobby. Difficulty changes how long bots wait before actions and votes. It applies equally to both roles. Changing it resets human ready states and the selected level stays fixed through the shift and rematch.
 
 ## Screens and onboarding

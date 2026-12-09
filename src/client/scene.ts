@@ -162,11 +162,13 @@ function buildAvatar(scene: Scene, slot: number) {
 
 function buildCrate(scene: Scene, index: number) {
   const crate = new Group()
-  const accent = ["#ffd07c", "#f0a7aa", "#aaddda"][index]
+  // The seal mark on the lid follows the seal shape, which repeats every three crates.
+  const shape = index % 3
+  const accent = ["#ffd07c", "#f0a7aa", "#aaddda"][shape]
   part(crate, box, "#c29163", [0, .29, 0], [.55, .54, .48])
   part(crate, box, "#815536", [0, .32, .25], [.56, .095, .045])
-  part(crate, index === 2 ? cylinder : index === 1 ? cone : box, accent,
-    [0, .572, 0], index === 0 ? [.21, .025, .21] : [.136, .021, .136])
+  part(crate, shape === 2 ? cylinder : shape === 1 ? cone : box, accent,
+    [0, .572, 0], shape === 0 ? [.21, .025, .21] : [.136, .021, .136])
   scene.add(crate)
   return crate
 }
@@ -212,7 +214,7 @@ export class MarketScene {
 
   constructor(private container: HTMLElement, private layout = getLayout("compact")) {
     const { crates, piers, stamps, warehouse, weighhouse } = layout
-    this.wasLoaded = crates.map(() => false)
+    this.wasLoaded = []
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     this.renderer.domElement.setAttribute("aria-hidden", "true")
@@ -226,7 +228,8 @@ export class MarketScene {
     this.camera.far = 90
     this.ripples = buildDock(this.scene, layout)
     buildStations(this.scene, layout)
-    this.crates = crates.map((_, index) => buildCrate(this.scene, index))
+    // Crates are built on first sight, so a shift can carry any number of them.
+    this.crates = []
     this.marker.rotation.x = -Math.PI / 2
     this.scene.add(this.marker)
     this.focus.rotation.x = -Math.PI / 2
@@ -463,7 +466,7 @@ export class MarketScene {
     }
 
     for (const data of frame.crates) {
-      const crate = this.crates[data.id]
+      const crate = this.crates[data.id] ??= buildCrate(this.scene, data.id)
       const avatar = data.carrier === null ? null : this.avatars.get(data.carrier)
       const carrier = avatar?.figure.visible ? avatar.figure : null
 
