@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import { MARKET_LAYOUTS, MAX_PLAYERS, getLayout, type LayoutId } from "../shared/world"
-import { MAX_NAME_LENGTH, ROOM_CODE, displayName, type RoomView } from "../shared/protocol"
+import { BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type RoomView } from "../shared/protocol"
 import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
 import { initSettings } from "./settings"
@@ -86,7 +86,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -152,8 +152,22 @@ function Lobby({ view, notice, reconnecting, send }: {
                 onChange={(event) => send("bots", event.currentTarget.checked)} />
               Fill open seats with bots
             </label>
+            {view.fillWithBots && <>
+              <label htmlFor="bot-difficulty">Bot difficulty</label>
+              <select id="bot-difficulty" value={view.botDifficulty} disabled={reconnecting}
+                aria-describedby="bot-difficulty-description"
+                onChange={(event) => {
+                  const difficulty = BOT_DIFFICULTIES.find((level) => level === event.currentTarget.value)
+                  if (difficulty) send("botDifficulty", difficulty)
+                }}>
+                {BOT_DIFFICULTIES.map((level) =>
+                  <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
+              </select>
+              <p id="bot-difficulty-description" className="field-hint">Changes how quickly bots act at stations and vote.</p>
+            </>}
           </div>
         )}
+        {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         <button className="primary" type="button" disabled={reconnecting}
           onClick={() => { if (!ready) autoEnterPlayMode(); send("ready") }}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
         {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}

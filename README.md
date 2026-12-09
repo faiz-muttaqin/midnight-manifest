@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. Enter a display name, then create or join a room. If you create a room alone, bots fill the other seats. Mark yourself ready and select **Start shift**. With friends, share the invite and wait for everyone to mark ready. The host can control bot fill and switch between the larger **Canal market** and **Compact market** layouts in the lobby. **Try solo practice** opens the movement and cargo tutorial without a server connection.
+Open **http://127.0.0.1:5173**. Enter a display name, then create or join a room. If you create a room alone, bots fill the other seats. Mark yourself ready and select **Start shift**. With friends, share the invite and wait for everyone to mark ready. The host can control bot fill and difficulty and switch between **Canal market** and **Compact market** in the lobby. **Try solo practice** opens the movement and cargo tutorial without a server connection.
 
 Use **WASD** or **arrow keys** to move and **E** to interact. On touch screens (Android and iOS phones and tablets), drag anywhere in the lower-left area for a floating joystick (a D-pad is available in Settings) and tap the action button. Touch and keyboard work at the same time, for example a tablet with a keyboard: key hints appear once a key is pressed. On phones and tablets, tapping Ready, Start shift or Try solo practice switches to full screen and locks landscape where the browser allows it (Android Chrome); iPhone browsers cannot, so the game suggests turning the phone sideways and still works in portrait. A HUD button toggles full screen and Settings can turn the automatic switch off. Settings also cover reduced motion and larger text. WebGL 2 is required for the 3D map.
 

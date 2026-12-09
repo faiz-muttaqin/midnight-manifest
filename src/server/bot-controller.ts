@@ -1,4 +1,4 @@
-import type { Interaction, Movement, RoomView } from "../shared/protocol"
+import type { BotDifficulty, Interaction, Movement, RoomView } from "../shared/protocol"
 import {
   PIERS_LIST, getLayout, within, type MarketLayout, type Pier, type Point,
 } from "../shared/world"
@@ -10,6 +10,11 @@ type BotAction = { type: "interact"; interaction: Interaction } |
   { type: "share" } | { type: "vote"; pier: Pier }
 export type BotIntent = { mask: number; action?: BotAction }
 const WAIT: BotIntent = { mask: 0 }
+const reactionTimes: Record<BotDifficulty, { minimum: number; spread: number }> = {
+  easy: { minimum: 1600, spread: 1000 },
+  normal: { minimum: 600, spread: 700 },
+  hard: { minimum: 230, spread: 430 },
+}
 
 function distanceSquared(a: Point, b: Point) {
   return (a.x - b.x) ** 2 + (a.z - b.z) ** 2
@@ -22,9 +27,10 @@ export class BotController {
   private voteAt: number | null = null
   private lastCarry: number | null = null
 
-  constructor(private seed: number) {}
+  constructor(private seed: number, private difficulty: BotDifficulty = "normal") {}
 
-  reset(now: number) {
+  reset(now: number, difficulty: BotDifficulty = "normal") {
+    this.difficulty = difficulty
     this.nextActionAt = now + this.reactionDelay()
     this.targetCrate = null
     this.avoidCrates.clear()
@@ -32,7 +38,8 @@ export class BotController {
     this.lastCarry = null
   }
 
-  private reactionDelay(minimum = 230, spread = 430) {
+  private reactionDelay() {
+    const { minimum, spread } = reactionTimes[this.difficulty]
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
     return minimum + this.seed % spread
   }
@@ -51,7 +58,7 @@ export class BotController {
 
   decide({ view, positions, now }: BotObservation): BotIntent {
     if (view.phase === "audit") {
-      this.voteAt ??= now + this.reactionDelay(900, 1800)
+      this.voteAt ??= now + this.reactionDelay()
       if (view.me.voted || now < this.voteAt) return WAIT
       const evidencePier = view.evidence.at(-1)?.pier ?? "west"
       const pier = view.me.role === "smuggler"

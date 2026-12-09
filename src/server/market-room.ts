@@ -1,8 +1,8 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
-  MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  type Evidence, type Movement, type Phase, type Role, type RoomView,
+  BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
+  type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView,
 } from "../shared/protocol"
 import {
   AUDIT_MS, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
@@ -115,6 +115,7 @@ export class MarketRoom extends Room {
   private players = new Map<string, Player>()
   private host: number | null = null
   private fillOverride: boolean | null = null
+  private botDifficulty: BotDifficulty = "normal"
   private layout = DEFAULT_LAYOUT
   private cargo = prepareCargo(this.layout)
   private evidence: Evidence[] = []
@@ -150,6 +151,7 @@ export class MarketRoom extends Room {
     this.onMessage("start", (client) => this.startRound(client))
     this.onMessage("again", (client) => this.rematch(client))
     this.onMessage("bots", (client, enabled: unknown) => this.configureBots(client, enabled))
+    this.onMessage("botDifficulty", (client, value: unknown) => this.configureBotDifficulty(client, value))
     this.onMessage("layout", (client, id: unknown) => this.configureLayout(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
@@ -252,6 +254,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureBotDifficulty(client: Client, value: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !BOT_DIFFICULTIES.some((level) => level === value) || value === this.botDifficulty) return
+    this.botDifficulty = value as BotDifficulty
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureLayout(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       (id !== "compact" && id !== "canals") || id === this.layout.id) return
@@ -332,6 +342,7 @@ export class MarketRoom extends Room {
       host: this.host,
       minimumPlayers,
       fillWithBots: this.fillWithBots(),
+      botDifficulty: this.botDifficulty,
       layout: this.layout.id,
       delivered: this.cargo.filter((crate) => crate.loaded).length,
       evidence: this.evidence,
@@ -415,12 +426,12 @@ export class MarketRoom extends Room {
       player.pickupHold = null
       player.deliveries = 0
       player.sharedFindings = 0
-      player.bot?.reset(this.roundStartedAt)
+      player.bot?.reset(this.roundStartedAt, this.botDifficulty)
     }
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), layout: this.layout.id,
-      ...(botSeats > 0 && { botSeats }),
+      ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
     this.setSimulationInterval(() => this.tick(), TICK_MS)

@@ -6,7 +6,7 @@
 | Playable build | One 3D map, private invites, ready lobby, roles, cargo work, sabotage, audit, results, reconnect and rematch | Four clients complete a real round and see the correct private and public state |
 | Private playtest | Short sessions with coworkers across ASEAN markets and separate tests with families or school groups | Players join and understand the first action without coaching, and can explain why the winning team won |
 | Hosted alpha | TLS, load tests, real phone coverage, resource caps, deployment and rollback | The selected room cap is backed by measured latency and resource usage while other services are running |
-| Bots | Seat filling and Crew/Smuggler heuristics implemented. Difficulty and simulator tuning are planned. | The solo integration test completes a shift with three labelled bots using per-seat observations. |
+| Bots | Seat filling, Crew/Smuggler heuristics and reaction-time difficulty implemented. Simulator tuning is planned. | The solo integration test completes a shift with three labelled bots using per-seat observations. |
 | Map graybox | Canal market with two crossings and a lobby choice to compare it with Compact market | Automated paths and end-to-end shifts pass on both layouts. Check route choice, pace, and rematches with human groups. |
 | Asset packs and optional voice | Versioned authored maps and, separately, opt-in audio trials | Warm starts reuse unchanged files. An audio failure leaves the game playable. |
 

@@ -101,6 +101,7 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
 
     const solo = await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 3, "solo roster")
     assert.equal(solo.fillWithBots, true)
+    assert.equal(solo.botDifficulty, "normal")
     assert.ok(solo.players.filter((seat) => seat.bot).every((seat) => seat.ready && seat.online))
     assert.equal(solo.host, solo.me.slot)
     assert.equal(solo.layout, "canals")
@@ -116,10 +117,12 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
 
     guest.send("bots", true)
     guest.send("layout", "compact")
+    guest.send("botDifficulty", "hard")
     const updates = guestState.updates
     guest.send("sync")
     await guestState.waitFor((view) =>
-      guestState.updates > updates && !view.fillWithBots && view.layout === "canals", "host-only settings")
+      guestState.updates > updates && !view.fillWithBots && view.layout === "canals" &&
+      view.botDifficulty === "normal", "host-only settings")
 
     host.send("bots", true)
     await hostState.waitFor((view) => view.players.filter((seat) => seat.bot).length === 2, "host-enabled fill")
@@ -134,16 +137,25 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
 
     host.send("ready")
     await hostState.waitFor((view) => view.players.every((seat) => seat.ready), "host ready")
+    host.send("botDifficulty", "easy")
+    await hostState.waitFor((view) => view.botDifficulty === "easy" &&
+      view.players.some((seat) => !seat.bot && !seat.ready), "difficulty resets readiness")
+    host.send("botDifficulty", "hard")
+    await hostState.waitFor((view) => view.botDifficulty === "hard", "hard difficulty")
+    host.send("ready")
+    await hostState.waitFor((view) => view.players.every((seat) => seat.ready), "ready on hard")
     host.send("start")
     const started = await hostState.waitFor((view) => view.phase === "shift", "solo shift")
     assert.equal(started.me.role, "crew")
     assert.ok(started.players.every((seat) => !("role" in seat)))
     assert.equal(started.result, null)
     host.send("layout", "compact")
+    host.send("botDifficulty", "easy")
 
     const evidence = await hostState.waitFor((view) => view.evidence.length > 0, "bot sabotage and evidence", 18_000)
     assert.equal(changedPosition, true)
     assert.equal(evidence.layout, "canals")
+    assert.equal(evidence.botDifficulty, "hard")
     const reportedPier = evidence.evidence[0].pier
     host.send("audit")
     await hostState.waitFor((view) => view.phase === "audit", "solo audit")
@@ -160,11 +172,13 @@ test("a solo host can finish and rematch with bots, and humans have lobby priori
     assert.equal(events.filter(({ event }) => event === "crate_load").length, 0)
     assert.equal(events.filter(({ event }) => event === "interaction_rejected").length, 0)
     assert.equal((events.find(({ event }) => event === "round_start")?.fields as { botSeats: number }).botSeats, 3)
+    assert.equal((events.find(({ event }) => event === "round_start")?.fields as { botDifficulty: string }).botDifficulty, "hard")
 
     host.send("again")
     const rematch = await hostState.waitFor((view) => view.phase === "lobby", "solo rematch")
     assert.equal(rematch.players.filter((seat) => seat.bot && seat.ready).length, 3)
     assert.equal(rematch.players.find((seat) => seat.slot === rematch.me.slot)?.ready, false)
+    assert.equal(rematch.botDifficulty, "hard")
     await host.leave()
     connected.delete(host)
     await until(() => activeRoomCount() === 0 ? true : undefined, "room disposal after the last human leaves")

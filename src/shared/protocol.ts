@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 2
+export const VERSION = 3
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -17,6 +17,8 @@ export function displayName(value: unknown) {
 }
 export type Phase = "lobby" | "shift" | "audit" | "results"
 export type Role = "crew" | "smuggler"
+export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
+export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
 export type Interaction = "take" | "weigh" | "stamp" | "load" | "drop"
 
 export type PlayerView = {
@@ -52,6 +54,7 @@ export type RoomView = {
   host: number | null
   minimumPlayers: number
   fillWithBots: boolean
+  botDifficulty: BotDifficulty
   layout: LayoutId
   delivered: number
   evidence: Evidence[]

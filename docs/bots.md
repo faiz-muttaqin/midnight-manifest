@@ -2,7 +2,7 @@
 
 **Current build.** The room can seat and label bots, fill a solo lobby to the minimum, and keep its fill preference for rematches. A full integration test runs one human and three bots through a Canal market shift with sabotage, a finding, an audit, delivery, and a rematch. The bots use the same projected seat view, rounded positions, collision, and action validation as humans. They route through cached flow fields on both layouts, use the two roles, share evidence when playing Crew, and vote when a player calls an audit.
 
-The remaining sections record the December 2026 research and proposed improvements. Difficulty levels, belief modelling, a headless simulator, bot timing targets, and policy tuning still need implementation or evaluation. [Product rules](product.md) and [engineering](engineering.md) describe the running game.
+The host can choose Easy, Normal or Hard. These settings change reaction time for both roles, including audit votes. They share the same movement speed and game information. The remaining sections record the December 2026 research and proposed improvements. Belief modelling, a headless simulator, bot timing targets, and policy tuning still need implementation or evaluation. [Product rules](product.md) and [engineering](engineering.md) describe the running game.
 
 ## Goals and non-goals
 
@@ -28,7 +28,7 @@ Keep 4 total seats as the minimum. The rules (one Smuggler, three crates, two sw
 | Item | Proposal |
 | --- | --- |
 | Start rule | `humans + bots >= minimumPlayers` (default 4, unchanged). `MIN_PLAYERS` keeps its meaning as total seats. |
-| Host controls | The lobby has a "Fill open seats with bots" toggle. Automatic fill is on for a solo host and off when a second human joins unless the host has chosen a setting. Difficulty choices are planned. |
+| Host controls | The lobby has a "Fill open seats with bots" toggle and an Easy, Normal or Hard reaction setting. Automatic fill is on for a solo host and off when a second human joins unless the host has chosen a setting. |
 | Seat rules | Humans have priority. A joining human replaces the last-added bot. Total seats never exceed `MAX_PLAYERS` (8). Bots never hold the host seat. |
 | Ready | Bots are ready as soon as they are seated, so "everyone ready" depends on humans only. |
 | Rematch | Bots stay seated with the same difficulty. Roles are re-rolled across all seats, so a human is the Smuggler about 1 in 4 rounds in a 1 human, 3 bot room. |

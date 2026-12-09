@@ -6,7 +6,7 @@ Midnight Manifest is a browser social-deduction game for 4 to 8 players: Vite, T
 
 - A local knowledge graph lives in `graphify-out/` (gitignored, so it exists only on machines where it was built). Read `graphify-out/GRAPH_REPORT.md` first for god nodes, communities and cross-file links, or query it with `graphify query "<question>"`.
 - Refresh after code changes with `graphify update .` (AST only, no LLM cost). A full rebuild that re-reads the docs is `/graphify .` in Claude Code.
-- Bot implementation and roadmap: [docs/bots.md](docs/bots.md). Seat filling and basic heuristics are implemented. Difficulty, belief modelling and tuning remain proposals.
+- Bot implementation and roadmap: [docs/bots.md](docs/bots.md). Seat filling, basic heuristics and reaction-time difficulty are implemented. Belief modelling and tuning remain proposals.
 - Product rules: [docs/product.md](docs/product.md). Next-iteration proposals: [docs/design-blueprint.md](docs/design-blueprint.md). Treat blueprint values as hypotheses, not current rules.
 
 ## Commands
