@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #27 (G0 queued). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #26 (E1B). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -26,6 +26,7 @@ Status values:
 | B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | #23 | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
 | D1 | Utility and FSM bot refactor: goal tiers, one pacer, one station FSM in `src/server/bots/`. No behaviour change and no new bot information. | Done | #25 | `parity` suite, 5,184 rounds: every round identical before (`c1557f76beb2`) and after, including the per-intent trace digest, wait samples and stuck seconds. Reproduced independently by the integrator. 60-round solo evaluation identical. 25 tests pass. See [simulation baseline](simulation-baseline.md). |
 | F0 | Directional readability for the procedural 3D character: nose, ears, hair, pack, belt, ground wedge, eased turning that keeps the last facing. Same for both roles, no collider, scale or movement change. | Done | #24 | `src/client/character.ts` and `scene.ts` only. 25 tests pass, build passes. Worker checked all eight directions with and without crates, and solo practice on desktop, phone portrait and phone landscape. Not verified: a second human tab, real Android or iPhone, p95 frame time, the 80% facing-recognition hypothesis. At desktop zoom avatars are about 25 px tall, so the wedge carries side facing until E1B. |
+| E1B | Natural elevated follow camera on every screen: about 41 degree orthographic pitch, dead zone, eased and clamped follow, snap on respawn. New **Camera** setting, Standard (default) or Perspective. Station labels and name tags stay clear of the HUD and each other. Camera only: no server, shared or rule change, and not a secrecy boundary. | Done | #26 | Client only (`scene.ts`, `settings.ts`, `settings-dialog.tsx`). 25 tests, check and build pass after merging `main`. Reviewed in a one-human, three-bot Canal shift at 740 x 360, 375 x 812 and 800 x 500: no label or name tag under the HUD, overlapping or clipped. At desktop avatars are about twice their old size. Not verified: real Android or iPhone, p95 frame time, comfort and navigation testing, a matched-seed comparison with the old camera. Foreground occluder fading is not implemented. All tuning values are hypotheses. |
 
 ## Queue
 
@@ -39,9 +40,8 @@ Status values:
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
 | D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1 (done), C0b (done); authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
 | E1A | P1 | Geometry-only graybox comparison (Twin Loops) | Not started | A3 | |
-| E1B | P1 | Natural elevated full-viewport bounded follow camera; optional mild perspective | Not started | A3 | Today: portrait and short landscape follow; desktop fits the whole dock. |
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
-| E1D | P1 | Combined social topology | Not started | E1A, E1B, E1C | |
+| E1D | P1 | Combined social topology | Not started | E1A, E1B (done), E1C | |
 | E2 | P1 | One alternate sabotage and a budget comparison | Not started | B2 (done), A3 | The next rules lever for Smuggler win chances, which are 0 in every simulated round so far. |
 | E3 | P2 | Active Smuggler win condition | Not started | E2, human comprehension gate | |
 | F | P1 | Game feel and authored assets | Not started | Core-loop and graybox gates | |
