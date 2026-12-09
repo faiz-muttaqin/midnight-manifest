@@ -2,11 +2,12 @@ import {
   BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial,
   SphereGeometry, TorusGeometry, type BufferGeometry,
 } from "three"
-import { dockworkerLook as look } from "./ui/player-color"
+import { playerLook, type Headwear, type PlayerLook } from "./ui/player-color"
 
 /**
- * Procedural low-poly market worker. All seats share the same model and outfit,
- * matching the public SVG portrait in ui/avatar.tsx.
+ * Procedural low-poly market worker. Same silhouette and animations for Crew and
+ * Smuggler, so the model never reveals a role. Seats differ by colour and headwear,
+ * matching the SVG portraits in ui/avatar.tsx.
  */
 
 // Shared geometry: every avatar reuses these, so eight players add meshes, not buffers.
@@ -21,6 +22,7 @@ const geometry = {
   dome: new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
   ball: new SphereGeometry(1, 10, 8),
   cone: new ConeGeometry(1, 1, 16),
+  disc: new CylinderGeometry(1, 1, 1, 20),
   ring: new TorusGeometry(1, .14, 6, 20),
   box: new BoxGeometry(1, 1, 1),
 }
@@ -71,12 +73,13 @@ function limb(parent: Group, x: number, y: number) {
   return pivot
 }
 
-export function buildCharacter(): CharacterRig {
+export function buildCharacter(slot: number): CharacterRig {
+  const look = playerLook(slot)
   const body = new Group()
 
   // Flat wedge on the ground ahead of the feet. A shape cue that survives small sizes, where the
   // face is a few pixels wide. Same for every seat and role; purely cosmetic, no collider or reach.
-  const wedge = add(body, geometry.cone, "#e2ddcb", [0, .045, .38], [.12, .24, .012])
+  const wedge = add(body, geometry.cone, "#ffe7b0", [0, .045, .38], [.12, .24, .012])
   wedge.rotation.x = Math.PI / 2
 
   const legs = [-1, 1].map((side) => {
@@ -112,13 +115,60 @@ export function buildCharacter(): CharacterRig {
   add(body, geometry.ball, shade(look.skin, .9), [0, .788, .176], [.04, .036, .046])
   add(body, geometry.eye, EYES, [-.062, .822, .148], [1.3, 1.5, 1.3])
   add(body, geometry.eye, EYES, [.062, .822, .148], [1.3, 1.5, 1.3])
-  // Hair wraps the back and sides of the head, so the face shows only from the front.
-  add(body, geometry.head, look.hair, [0, .81, -.028], [1.05, 1.01, 1.05])
-  add(body, geometry.dome, look.hair, [0, .815, -.01], [.176, .15, .176])
-  add(body, geometry.cone, look.hat, [0, 1.0, 0], [.37, .2, .37])
-  add(body, geometry.ring, "#b8974f", [0, .915, 0], [.3, .3, .3]).rotation.x = Math.PI / 2
+  // Hair (or scarf) wraps the back and sides of the head, so the face shows only from the front.
+  add(body, geometry.head, look.headwear === "headscarf" ? look.hat : look.hair, [0, .81, -.028], [1.05, 1.01, 1.05])
+  buildHeadwear(body, look)
 
   return { body, torso, legs, arms }
+}
+
+function buildHeadwear(head: Group, look: PlayerLook) {
+  const hair = () => add(head, geometry.dome, look.hair, [0, .815, -.01], [.176, .15, .176])
+  const builders: Record<Headwear, () => void> = {
+    conical: () => {
+      hair()
+      add(head, geometry.cone, look.hat, [0, 1.0, 0], [.37, .2, .37])
+      add(head, geometry.ring, "#b8974f", [0, .915, 0], [.3, .3, .3]).rotation.x = Math.PI / 2
+    },
+    headscarf: () => {
+      add(head, geometry.dome, look.hat, [0, .8, -.01], [.188, .19, .192])
+      add(head, geometry.ball, look.hat, [0, .84, -.18], [.06, .055, .05])
+      add(head, geometry.box, look.hat, [.03, .74, -.19], [.05, .12, .02]).rotation.z = .25
+    },
+    cap: () => {
+      hair()
+      add(head, geometry.dome, look.hat, [0, .86, 0], [.18, .12, .18])
+      add(head, geometry.box, "#22324f", [0, .865, .17], [.2, .022, .16])
+      add(head, geometry.ball, "#ffd58b", [0, .985, 0], [.022, .022, .022])
+    },
+    bun: () => {
+      add(head, geometry.dome, look.hair, [0, .815, -.01], [.18, .16, .18])
+      add(head, geometry.ball, look.hair, [0, 1.0, -.03], [.075, .07, .075])
+      add(head, geometry.ring, "#ffd58b", [0, .955, -.03], [.06, .06, .06]).rotation.x = Math.PI / 2
+    },
+    bucket: () => {
+      hair()
+      add(head, geometry.disc, look.hat, [0, .9, 0], [.27, .02, .27])
+      add(head, geometry.disc, look.hat, [0, .95, 0], [.16, .12, .16])
+      add(head, geometry.disc, "#2f4a2c", [0, .925, 0], [.163, .03, .163])
+    },
+    headband: () => {
+      add(head, geometry.dome, look.hair, [0, .815, -.01], [.18, .16, .18])
+      add(head, geometry.ring, look.hat, [0, .87, 0], [.172, .172, .172]).rotation.x = Math.PI / 2
+    },
+    beanie: () => {
+      add(head, geometry.dome, look.hat, [0, .84, 0], [.182, .17, .182])
+      add(head, geometry.disc, look.hat, [0, .845, 0], [.186, .055, .186])
+      add(head, geometry.ball, "#fff3d8", [0, 1.02, 0], [.045, .045, .045])
+    },
+    sunhat: () => {
+      hair()
+      add(head, geometry.disc, look.hat, [0, .905, 0], [.33, .018, .33])
+      add(head, geometry.disc, look.hat, [0, .95, 0], [.14, .1, .14])
+      add(head, geometry.disc, "#a33d62", [0, .925, 0], [.143, .03, .143])
+    },
+  }
+  builders[look.headwear]()
 }
 
 /**
