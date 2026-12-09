@@ -26,6 +26,8 @@ The image was generated on 2026-12-09 UTC with the built-in OpenAI ImageGen tool
 
 The existing varied appearances accompany the HUD redesign. A skin selector is a distinct later feature with optional player choice, preview, a shared default and a way to restore it. It affects presentation only and uses the same visibility and gameplay rules for every skin.
 
+The owner clarified that the current multiplayer game is the primary product. The [harbor task plan](../harbor-task-variety.md) adds varied work to that game and describes how later levels can reuse it.
+
 ## Delivery order
 
 | When work starts | Deliverable | Completion check |
