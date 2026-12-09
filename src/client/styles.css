@@ -722,3 +722,15 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .meeting-roster { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .meeting-roster li { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
 .meeting-sheet h3 { margin: 0 0 6px; }
+/* C0b quick claims: player statements, visibly separate from verified facts. */
+.claims { display: flex; flex-direction: column; gap: 6px; }
+.claim-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 30dvh; overflow: auto; }
+.claim-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 8px; border: 1px dashed var(--border); border-radius: var(--r1); }
+.claim-tag { color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-size: .72rem; }
+.mute-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mute-button { min-height: 44px; font-size: .85rem; }
+.mute-button[aria-pressed="true"] { border-color: var(--gold); }
+.claim-composer { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.claim-composer label { width: 100%; font-weight: 700; }
+.claim-composer select { flex: 1 1 140px; min-height: 44px; }
+.claim-composer button { flex: 0 0 auto; min-height: 44px; }

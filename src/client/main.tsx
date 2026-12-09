@@ -6,7 +6,9 @@ import {
   CARGO_PROFILES, INVESTIGATIONS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
   type CargoProfileId, type InvestigationId, type LayoutId,
 } from "../shared/world"
-import { BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type RoomView } from "../shared/protocol"
+import {
+  BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
+} from "../shared/protocol"
 import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
 import { initSettings } from "./settings"
@@ -323,6 +325,13 @@ function App() {
         if (session.current?.room === room) setNotice({ text: value, id: ++noticeId.current })
       })
       room.onMessage("movement", (bytes: Uint8Array) => movement.receive(bytes))
+      room.onMessage("claimAck", (ack: ClaimAck) => {
+        if (session.current?.room !== room || !ack || ack.ok) return
+        const text = ack.reason === "rate_limited" ? "Wait a moment before sending another claim."
+          : ack.reason === "limit" ? "You have reached the claim limit for this meeting."
+            : ack.reason === "closed" ? "Claims are closed for this meeting." : "That claim could not be sent."
+        setNotice({ text, id: ++noticeId.current })
+      })
       room.onDrop(() => {
         if (session.current?.room !== room) return
         movement.setOnline(false)

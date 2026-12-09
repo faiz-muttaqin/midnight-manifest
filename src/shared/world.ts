@@ -22,6 +22,27 @@ export const MEETING_DISCUSSION_MS = 45_000
 export const MEETING_VOTE_MS = 15_000
 export const MEETING_RESULT_MS = 2_000
 export const MEETING_MS = MEETING_DISCUSSION_MS + MEETING_VOTE_MS + MEETING_RESULT_MS
+
+/** Static places a quick claim can name (C0b). Live positions are never offered. */
+export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
+  "north_crossing" | "canal_walk"
+const PLACE_LABELS: Record<PlaceId, string> = {
+  warehouse: "the Warehouse", weighhouse: "the Weighhouse", west_pier: "West Pier", east_pier: "East Pier",
+  west_stamp: "the West stamp table", east_stamp: "the East stamp table",
+  north_crossing: "North Crossing", canal_walk: "Canal Walk",
+}
+export function placesFor(layout: LayoutId): PlaceId[] {
+  const common: PlaceId[] = ["warehouse", "weighhouse", "west_stamp", "west_pier", "east_stamp", "east_pier"]
+  return layout === "canals" ? [...common, "north_crossing", "canal_walk"] : common
+}
+export function placeLabel(place: PlaceId) {
+  return PLACE_LABELS[place]
+}
+/** Quick-claim limits: a burst of 3, then one every 1.25 s; at most 20 per seat and 50 shown per meeting. */
+export const CLAIM_BURST = 3
+export const CLAIM_REFILL_MS = 1_250
+export const CLAIMS_PER_SEAT = 20
+export const CLAIM_HISTORY = 50
 export const INTERACT_RANGE = 1.55
 export const SPAWNS: Point[] = Array.from({ length: MAX_PLAYERS }, (_, slot) => ({
   x: (slot - 3.5) * 1.1,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { type CrateView, type Interaction, type RoomView } from "../shared/protocol"
+import { type ClaimRequest, type CrateView, type Interaction, type RoomView } from "../shared/protocol"
 import {
   CRATES, PIERS_LIST, WEIGHHOUSE, getLayout, pierLabel, step, within, type Pier, type Point,
 } from "../shared/world"
@@ -77,7 +77,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   reconnecting: boolean
   /** True while the settings dialog is open. */
   paused: boolean
-  send: (action: string, payload?: Interaction | Pier) => void
+  send: (action: string, payload?: Interaction | Pier | ClaimRequest) => void
   openSettings: () => void
   leave: () => void
 }) {

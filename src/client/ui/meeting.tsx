@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
-import { type RoomView } from "../../shared/protocol"
+import { type ClaimRequest, type RoomView } from "../../shared/protocol"
 import { CLOSURE_MS, MEETING_DISCUSSION_MS, PIERS_LIST, pierLabel, type Pier } from "../../shared/world"
 import { Icon } from "../icons"
+import { ClaimComposer, ClaimList } from "./claims"
 import { PlayerAvatar } from "./avatar"
 import { Countdown } from "./countdown"
 import { Modal } from "./modal"
 import { seatColor } from "./player-color"
 
-type Send = (action: string, payload?: Pier) => void
+type Send = (action: string, payload?: Pier | ClaimRequest) => void
 
 const stageTitle = { discussion: "Discuss", voting: "Vote", result: "Result" } as const
 
@@ -23,6 +24,13 @@ export function MeetingSheet({ view, receivedAt, reconnecting, send }: {
 }) {
   const meeting = view.meeting
   const [choice, setChoice] = useState<Pier | null>(null)
+  // Muting is local to this device and lasts for this meeting screen.
+  const [muted, setMuted] = useState<ReadonlySet<number>>(new Set())
+  const toggleMute = (slot: number) => setMuted((current) => {
+    const next = new Set(current)
+    if (!next.delete(slot)) next.add(slot)
+    return next
+  })
   const voted = view.me.vote !== null
   const submitting = choice !== null && !voted
   useEffect(() => {
@@ -70,8 +78,13 @@ export function MeetingSheet({ view, receivedAt, reconnecting, send }: {
         {meeting.stage === "discussion" && (
           <p>
             Say where you were and what you saw. Voting opens when the {MEETING_DISCUSSION_MS / 1_000}-second
-            discussion ends. Use voice or chat outside the game if your group has one.
+            discussion ends. Claims can be false, including yours.
           </p>
+        )}
+
+        <ClaimList view={view} muted={muted} toggleMute={toggleMute} />
+        {meeting.stage !== "result" && (
+          <ClaimComposer view={view} disabled={reconnecting} send={(request) => send("claim", request)} />
         )}
 
         <ul className="meeting-roster" aria-label="Seats at the meeting">
