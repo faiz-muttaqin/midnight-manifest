@@ -31,6 +31,8 @@ type Config = {
   scale: "single" | "shared"
   /** Bot teammate etiquette (G0). The pre-G0 behaviour is `false`. */
   etiquette: boolean
+  /** Bounded bot share (G0 PR A). The earlier behaviour is `false`. */
+  share: boolean
   smugglerSeat: number
   policy: Policy
   seed: number
@@ -39,7 +41,7 @@ type Config = {
 type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; seeds: number
-  arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
+  arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; shares?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
 }
 const SUITES: Record<string, Suite> = {
   smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 1 },
@@ -62,6 +64,11 @@ const SUITES: Record<string, Suite> = {
   },
   // G0: cargo waves (O1) and manifest orders (O2) alone and combined, with bot etiquette off and on, against the
   // default. Idle and cooperative human proxies, human Crew and human Smuggler, both cargo profiles.
+  // G0 PR A: etiquette and bounded share, alone and together, on the default rules and with waves, against the pre-G0 bots.
+  "g0-share": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
+    arrivals: ["start", "waves"], etiquette: [false, true], shares: [false, true], policies: ["idle", "cooperative"], seeds: 3,
+  },
   // G0 card P3, step B1: the shared scale (capacity only) alone and with waves, orders and pier prep, against the default Weighhouse.
   "g0-scale": {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
@@ -163,7 +170,7 @@ function summarise(rounds: any[]) {
 function summariseG0(rounds: any[]) {
   const rows = new Map<string, any[]>()
   for (const round of rounds) {
-    const key = [round.arrival, round.orders, round.scale + (round.etiquette ? "" : "-no-etiquette"), round.cargo, round.seats, round.layout,
+    const key = [round.arrival, round.orders, round.scale + (round.etiquette ? "" : "-no-etiquette") + (round.share ? "+share" : ""), round.cargo, round.seats, round.layout,
       round.smugglerSeat === 0 ? "human-smuggler" : "human-crew", round.policy].join("|")
     rows.set(key, [...(rows.get(key) ?? []), round])
   }
@@ -190,6 +197,11 @@ function summariseG0(rounds: any[]) {
       firstLoad: mean(defined(group.map((round) => round.firstDelivery))),
       lastLoad: mean(defined(group.map((round) => round.lastLoadS))),
       proxyMeaningful: group.filter((round) => round.proxySteps > 0).length,
+      // T2: the proxy's share of team work, and rounds where it reached at least half of 1/seats. T4: pre-emption.
+      t2Median: Math.round((percentile(group.map((round) => round.proxyWorkShare), .5) ?? 0) * 100) / 100,
+      t2Ok: group.filter((round) => round.proxyWorkShare >= .5 / round.seats).length,
+      approachEvents: group.reduce((sum, round) => sum + round.approachEvents, 0),
+      preempted: group.reduce((sum, round) => sum + round.preempted, 0),
       proxyFirstAction: round1(percentile(defined(group.map((round) => round.proxyFirstS)), .5)),
       proxySteps: mean(group.map((round) => round.proxySteps)),
       botFirstAction: round1(percentile(defined(group.map((round) => round.botFirstS)), .5)),
@@ -207,7 +219,7 @@ function summariseG0(rounds: any[]) {
     }
   })
   // Verified timing breakdown of the default (arrival start, orders any, no etiquette), from the round events.
-  const base = rounds.filter((round) => round.arrival === "start" && round.orders === "any" && round.scale === "single" && !round.etiquette)
+  const base = rounds.filter((round) => round.arrival === "start" && round.orders === "any" && round.scale === "single" && !round.etiquette && !round.share)
   const gaps = { start_to_first_take: [] as number[], take_to_weigh: [] as number[], weigh_to_load: [] as number[], start_to_first_load: [] as number[] }
   for (const round of base) {
     const events = round.events as [number, string, number][]
@@ -317,11 +329,11 @@ async function runWorker(suite: Suite) {
     for (const layout of suite.layouts) for (const difficulty of suite.difficulties) for (const cargo of suite.cargo ?? ["baseline"])
       for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
       for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
-      for (const etiquette of suite.etiquette ?? [false]) for (const scale of suite.scales ?? ["single"]) {
+      for (const etiquette of suite.etiquette ?? [false]) for (const share of suite.shares ?? [false]) for (const scale of suite.scales ?? ["single"]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, etiquette, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, etiquette, share, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -360,7 +372,7 @@ async function runWorker(suite: Suite) {
       return bot
     }
     for (const player of roster) {
-      if (player.bot) player.bot = instrument(new BotController(config.seed * 1000 + player.slot, "normal", config.etiquette), player.slot)
+      if (player.bot) player.bot = instrument(new BotController(config.seed * 1000 + player.slot, "normal", config.etiquette, config.share), player.slot)
     }
     room.selected = config.smugglerSeat
     if (!human.ready) room.toggleReady(host)
@@ -372,7 +384,7 @@ async function runWorker(suite: Suite) {
 
     // The proxy seat borrows a bot brain for cooperative and suspicious play, at Normal pace.
     const proxy = config.policy === "cooperative" || config.policy === "suspicious"
-      ? instrument(new BotController(config.seed * 1000 + 99, "normal", config.etiquette), human.slot) : null
+      ? instrument(new BotController(config.seed * 1000 + 99, "normal", config.etiquette, config.share), human.slot) : null
     if (proxy) {
       proxy.reset(room.time, "normal")
       human.bot = proxy
@@ -402,6 +414,11 @@ async function runWorker(suite: Suite) {
     const idleTicks = new Map<number, number>()
     const activeTicks = new Map<number, number>()
     const lastAt = new Map<number, { x: number; z: number }>()
+    // T4: an approach event is the proxy closing on a free crate for a second; it is pre-empted when a bot takes that crate.
+    const previousDistance = new Map<number, number>()
+    const open = new Map<number, number>()
+    let approachEvents = 0
+    let preempted = 0
     for (let index = 0; index < 9_000 && room.phase !== "results"; index++) {
       if (room.phase === "meeting" || room.phase === "audit") meetingMs += TICK_MS
       room.time += TICK_MS
@@ -432,6 +449,24 @@ async function runWorker(suite: Suite) {
           lastAt.set(player.slot, { x: player.position.x, z: player.position.z })
           const table = moved || player.job || actedTick.has(player.slot) ? activeTicks : idleTicks
           table.set(player.slot, (table.get(player.slot) ?? 0) + 1)
+        }
+      }
+      if (index % 20 === 19 && room.phase === "shift" && config.policy !== "idle") {
+        for (const crate of room.cargo) {
+          const free = crate.arrived && !crate.loaded && crate.carrier === null
+          const distance = Math.hypot(human.position.x - crate.position.x, human.position.z - crate.position.z)
+          const before = previousDistance.get(crate.id)
+          const approaching = free && before !== undefined && distance < 4.5 && before - distance >= .5
+          if (approaching && !open.has(crate.id)) { open.set(crate.id, 0); approachEvents++ }
+          else if (open.has(crate.id) && free && !approaching) {
+            const lapse = (open.get(crate.id) ?? 0) + 1
+            if (lapse >= 2) open.delete(crate.id); else open.set(crate.id, lapse)
+          }
+          if (open.has(crate.id) && !free && (crate.loaded || crate.carrier !== null)) {
+            if (crate.carrier !== human.slot) preempted++
+            open.delete(crate.id)
+          }
+          previousDistance.set(crate.id, distance)
         }
       }
       if (index % 20 === 19) {
@@ -504,6 +539,9 @@ async function runWorker(suite: Suite) {
       botIdleShare: idleShare(botSlots),
       topSeatShare: totalWork ? Math.max(...workBySeat.values()) / totalWork : 0,
       seatsThatWorked: workBySeat.size,
+      proxyWorkShare: totalWork ? (workBySeat.get(human.slot) ?? 0) / totalWork : 0,
+      approachEvents,
+      preempted,
       smugglerTakes,
       smugglerAttempts,
       wrongPier,

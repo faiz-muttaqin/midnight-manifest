@@ -168,6 +168,8 @@ In D1 every score is a constant tier, so selection equals the old priority order
 
 G0 changes to the goals, with no reaction-time change: bots never target a crate that has not arrived (cargo waves); a bot carrying a verified crate with a manifest order goes to its ordered pier, and waits there while an audit has closed it instead of trying to load; and **teammate etiquette** makes `fetch` skip a free crate that a human seat is nearer to and walking towards (nearer than the bot, and closer than on the previous decision, and not already carrying). Etiquette reads only which seats are bots and the rounded positions, applies to both roles so it is no tell, and is a constructor argument (`etiquette`, default on) so the simulator can measure it. See the [G0 pacing report](g0-pacing-report.md).
 
+**Bounded share** (`bots/share.ts`, PR A) holds crates back for a working human and caps a bot's share of the team's chains, as described in the [G0 pacing report](g0-pacing-report.md#pr-a-bounded-bot-share-bot-policy-default-on-candidate). It reads the same view a human has, adds memory of who carried which crate, and changes no delay.
+
 At the **shared scale** (G0 card P3, B1) a bot waits beside a busy scale instead of trying it and inspects as usual when it is free, using the same public state a human sees. Details in the [G0 pacing report](g0-pacing-report.md#pr-b1-shared-scale-capacity-only-rule-experiment-card-p3-step-1).
 
 Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).

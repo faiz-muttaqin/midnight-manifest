@@ -2,6 +2,7 @@ import type { Interaction, RoomView } from "../../shared/protocol"
 import { headingTo } from "../bot-navigation"
 import { PIERS_LIST, SLOW_LOAD_MS, type Pier, type Point } from "../../shared/world"
 import type { BotMemory } from "./memory"
+import { mayStartChain } from "./share"
 import type { Pacer } from "./pacer"
 import type { StationFsm } from "./station"
 import {
@@ -22,6 +23,8 @@ export type Seat = {
   station: StationFsm
   /** Teammate etiquette: leave a free crate to a human seat that is nearer and walking towards it. */
   etiquette: boolean
+  /** Bounded share: while a human is working, leave it crates and do not take more than a fair share. */
+  share: boolean
   /** Reports one decision to the offline measurement hook. */
   sample: (kind: DeliberationSample["kind"], since: number, now: number) => void
 }
@@ -88,11 +91,13 @@ function humanApproaching({ view, position, positions, previous }: ShiftContext,
 }
 
 /** Crates this seat may walk to: arrived, free, unloaded, not one it just set down, not one a human is going for. */
-function availableCrates(context: ShiftContext, { memory, etiquette }: Seat) {
+function availableCrates(context: ShiftContext, { memory, etiquette, share }: Seat) {
   const { view, now } = context
-  return view.crates.filter((crate) =>
+  const free = view.crates.filter((crate) =>
     crate.arrived && !crate.loaded && crate.carrier === null && (memory.avoidCrates.get(crate.id) ?? 0) <= now &&
     !(etiquette && humanApproaching(context, crate)))
+  // Over its share while a human works: no new chain. The bot prepares a pier or waits instead.
+  return share && free.length && !mayStartChain(context, memory, free.length) ? [] : free
 }
 
 function unpreparedPiers({ view }: ShiftContext) {
