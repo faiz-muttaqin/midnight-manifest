@@ -2,7 +2,7 @@ import {
   MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
 } from "./world"
 
-export const VERSION = 11
+export const VERSION = 12
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
