@@ -7,6 +7,7 @@ import { type CrateView, type Movement } from "../shared/protocol"
 import {
   CRATES, OBSTACLES, PIERS, PIERS_LIST, STAMPS, WEIGHHOUSE, within, type Pier, type Point,
 } from "../shared/world"
+import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { seatColor } from "./ui/player-color"
 
 export const playerColor = seatColor
@@ -128,24 +129,18 @@ function buildStations(scene: Scene) {
   lantern(scene, 3.9, -4.35)
 }
 
-type Avatar = { figure: Group; body: Group; tag: HTMLSpanElement; phase: number; last: Point }
+type Avatar = { figure: Group; rig: CharacterRig; tag: HTMLSpanElement; phase: number; last: Point }
 
 function buildAvatar(scene: Scene, slot: number) {
   const figure = new Group()
   const shadow = new Mesh(new SphereGeometry(1, 12, 6), new MeshBasicMaterial({ color: "#583b32" }))
   shadow.position.y = .025
-  shadow.scale.set(.35, .025, .27)
+  shadow.scale.set(.32, .025, .25)
   figure.add(shadow)
-  // The body has its own group so walking can bob and turn it without moving the shadow.
-  const body = new Group()
-  const color = playerColor(slot)
-  part(body, cylinder, color, [0, .42, 0], [.235, .53, .195])
-  part(body, sphere, "#eac298", [0, .79, .015], [.19, .19, .17])
-  part(body, cone, "#eece80", [0, .98, 0], [.315, .22, .275])
-  part(body, box, "#efe5c3", [0, .53, .194], [.29, .1, .035])
-  figure.add(body)
+  const rig = buildCharacter(slot)
+  figure.add(rig.body)
   scene.add(figure)
-  return { figure, body }
+  return { figure, rig }
 }
 
 function buildCrate(scene: Scene, index: number) {
@@ -294,14 +289,14 @@ export class MarketScene {
   private avatar(slot: number, position: Point) {
     let avatar = this.avatars.get(slot)
     if (avatar) return avatar
-    const { figure, body } = buildAvatar(this.scene, slot)
+    const { figure, rig } = buildAvatar(this.scene, slot)
     figure.position.set(position.x, 0, position.z)
     const tag = document.createElement("span")
     tag.className = "name-tag"
     tag.setAttribute("aria-hidden", "true")
     tag.style.setProperty("--player", playerColor(slot))
     this.container.append(tag)
-    avatar = { figure, body, tag, phase: 0, last: { ...position } }
+    avatar = { figure, rig, tag, phase: 0, last: { ...position } }
     this.avatars.set(slot, avatar)
     return avatar
   }
@@ -333,19 +328,20 @@ export class MarketScene {
 
     for (const { slot, position } of frame.players) {
       const avatar = this.avatar(slot, position)
-      const { figure, body } = avatar
+      const { figure, rig } = avatar
       figure.visible = true
       const amount = slot === frame.ownSlot ? 1 : smoothing
       figure.position.x += (position.x - figure.position.x) * amount
       figure.position.z += (position.z - figure.position.z) * amount
 
-      // Face the direction of travel and bob while walking.
+      // Face the direction of travel, swing arms and legs while walking, hold crates in front.
       const dx = figure.position.x - avatar.last.x
       const dz = figure.position.z - avatar.last.z
       const moving = Math.hypot(dx, dz) > .002
-      if (moving) body.rotation.y = Math.atan2(dx, dz)
+      if (moving) rig.body.rotation.y = Math.atan2(dx, dz)
       avatar.phase = moving && !still ? avatar.phase + elapsedMs * .018 : 0
-      body.position.y = still ? 0 : Math.abs(Math.sin(avatar.phase)) * .06
+      const carrying = frame.crates.some((crate) => crate.carrier === slot)
+      poseCharacter(rig, avatar.phase, moving, carrying, still, this.clock)
       avatar.last = { x: figure.position.x, z: figure.position.z }
 
       if (slot === frame.ownSlot) {
@@ -399,11 +395,17 @@ export class MarketScene {
 
       crate.visible = !data.loaded && (data.carrier === null || carrier !== null)
       if (!crate.visible) continue
-      if (carrier) {
-        const lift = still ? 0 : Math.abs(Math.sin(avatar?.phase ?? 0)) * .05
-        crate.position.set(carrier.position.x, .47 + lift, carrier.position.z + .36)
+      if (carrier && avatar) {
+        // Held in both hands in front of the chest, turned with the carrier.
+        const facing = avatar.rig.body.rotation.y
+        crate.position.set(carrier.position.x + Math.sin(facing) * .3, .26 + avatar.rig.body.position.y,
+          carrier.position.z + Math.cos(facing) * .3)
+        crate.rotation.y = facing
+        crate.scale.setScalar(.78)
       } else {
         crate.position.set(data.position.x, 0, data.position.z)
+        crate.rotation.y = 0
+        crate.scale.setScalar(1)
       }
     }
 
@@ -427,7 +429,7 @@ export class MarketScene {
     this.resize.disconnect()
     this.scene.traverse((object) => {
       if (object instanceof Mesh) {
-        if (![box, cylinder, sphere, cone].includes(object.geometry)) object.geometry.dispose()
+        if (![box, cylinder, sphere, cone, ...characterGeometries].includes(object.geometry)) object.geometry.dispose()
         object.material.dispose()
       }
     })
