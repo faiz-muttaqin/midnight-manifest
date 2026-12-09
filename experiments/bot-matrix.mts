@@ -5,6 +5,7 @@
 //
 //   npx tsx experiments/bot-matrix.mts [suite] > /tmp/matrix.json   (suite: smoke | baseline | difficulty | cargo | meeting | jobs | parity | jam)
 //   npx tsx experiments/bot-matrix.mts jam --jam-tier=28 --jam-table   (E2 ablation: Smuggler bot jams below fetching, default 35 above it)
+//   npx tsx experiments/bot-matrix.mts jam-g0 --jam-cooldown=45000 --jam-table   (E2 ablation: cooldown and --jam-ms= duration, in ms)
 //   npx tsx experiments/bot-matrix.mts jam --jam-table                (E2 evidence tables in Markdown instead of every round)
 //   npx tsx experiments/bot-matrix.mts parity --summary              (aggregate parity table instead of every round)
 //   npx tsx experiments/bot-matrix.mts g0 --summary                  (G0 pacing rows: waves, orders and bot etiquette, one row per cell)
@@ -59,6 +60,16 @@ const SUITES: Record<string, Suite> = {
   jam: {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], sabotage: ["seals", "jam"], seeds: 5,
   },
+  // E2 with G0: the jam against seal swaps under cargo waves, alone and with manifest orders.
+  "jam-g0": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], arrivals: ["waves"], orders: ["any", "manifest"],
+    sabotage: ["seals", "jam"], policies: ["idle", "cooperative"], seeds: 5,
+  },
+  // The same with bot teammate etiquette on, as the live game plays it.
+  "jam-g0e": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], arrivals: ["waves"], orders: ["any"], etiquette: [true],
+    sabotage: ["seals", "jam"], policies: ["idle", "cooperative"], seeds: 5,
+  },
   // D1: bot refactor parity. Every difficulty, both cargo profiles and the pier-prep variant, which
   // together exercise every goal (take, weigh, stamp, drop, load, prep, share, vote).
   parity: {
@@ -94,10 +105,12 @@ if (!process.argv.includes("--worker")) {
   const commit = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim()
   const rounds: unknown[] = []
   const jamTier = process.argv.find((argument) => argument.startsWith("--jam-tier="))?.split("=")[1]
+  const jamCooldown = process.argv.find((argument) => argument.startsWith("--jam-cooldown="))?.split("=")[1]
+  const jamLength = process.argv.find((argument) => argument.startsWith("--jam-ms="))?.split("=")[1]
   for (const seats of suite.seats) {
     // A worker only sees its own suite; seat count comes from MIN_PLAYERS.
     const worker = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--worker", JSON.stringify(suite)], {
-      env: { ...process.env, MIN_PLAYERS: String(seats), ...(jamTier && { E2_JAM_TIER: jamTier }) }, encoding: "utf8", maxBuffer: 1 << 28,
+      env: { ...process.env, MIN_PLAYERS: String(seats), ...(jamTier && { E2_JAM_TIER: jamTier }), ...(jamCooldown && { E2_JAM_COOLDOWN_MS: jamCooldown }), ...(jamLength && { E2_JAM_MS: jamLength }) }, encoding: "utf8", maxBuffer: 1 << 28,
     })
     if (worker.status !== 0) throw new Error(worker.stderr)
     rounds.push(...JSON.parse(worker.stdout))
@@ -160,8 +173,15 @@ function summarise(rounds: any[]) {
   return { rounds: rounds.length, traceDigest: digest.toString(16), byDifficulty }
 }
 
-/** E2 evidence tables. Rounds are paired by seats, layout, Smuggler seat, proxy policy and seed. */
+/** E2 evidence tables, one set per cargo arrival and orders profile. */
 function jamTables(rounds: any[]) {
+  const variants = [...new Set(rounds.map((round) => round.arrival + " arrival, " + round.orders + " orders"))]
+  return variants.map((variant) => "## " + variant + "\n\n" +
+    jamTablesFor(rounds.filter((round) => round.arrival + " arrival, " + round.orders + " orders" === variant))).join("\n\n")
+}
+
+/** Rounds are paired by seats, layout, Smuggler seat, proxy policy and seed. */
+function jamTablesFor(rounds: any[]) {
   const median = (values: number[]) => percentile(values, .5)
   const f = (value: number | null, digits = 1) => value === null ? "n/a" : value.toFixed(digits)
   const mean = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
@@ -217,8 +237,18 @@ function jamTables(rounds: any[]) {
     const [seats, layout, role, policy, mode] = name.split("|")
     out.push(`| ${seats} | ${layout} | ${role} | ${policy} | ${mode} | ${f(mean(list.map((round) => round.swaps)), 2)} | ${f(mean(list.map((round) => round.swapOpportunities)), 2)} | ${list.filter((round) => round.swaps > 0).length} of ${list.length} |`)
   }
+  // R-LEARN T13: disruptive Smuggler opportunities (jam or swap) per round, and how many were taken.
+  out.push("", "### Smuggler windows per round (R-LEARN T13: at least 2 disruptive opportunities in 80% of rounds)", "", "Opportunities are episodes where the Smuggler seat could jam or swap. Taken is jams plus swaps made. Second jam: rounds with at least 2 jams.", "",
+    "| Seats | Layout | Proxy role | Policy | Mode | Rounds | Rounds with 2+ opportunities | Rounds with 2+ taken | Rounds with a 2nd jam | Opportunities / round | Taken / round |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+  for (const [name, list] of groups((round) => [round.seats, round.layout, rolesOf(round), round.policy, round.sabotage].join("|"), rounds.filter((round) => round.policy === "cooperative"))) {
+    const [seats, layout, role, policy, mode] = name.split("|")
+    const opps = (round: any) => round.jamOpportunities + round.swapOpportunities
+    const taken = (round: any) => round.jams + round.swaps
+    out.push(`| ${seats} | ${layout} | ${role} | ${policy} | ${mode} | ${list.length} | ${pct(list.filter((round) => opps(round) >= 2).length, list.length)} | ${pct(list.filter((round) => taken(round) >= 2).length, list.length)} | ${list.filter((round) => round.jams >= 2).length} of ${list.length} | ${f(mean(list.map(opps)), 2)} | ${f(mean(list.map(taken)), 2)} |`)
+  }
   out.push("", `Rounds: ${rounds.length}. Refused actions (all reasons): ${rounds.reduce((sum, round) => sum + round.rejected, 0)}.`)
   return out.join("\n")
+}
 
 /** G0 pacing rows: one per arrival, orders, etiquette, cargo, seats, layout, human role and proxy policy. */
 function summariseG0(rounds: any[]) {
@@ -302,6 +332,12 @@ async function runWorker(suite: Suite) {
     proxySlot: number | null = null
     protected now() { return this.time }
     protected chooseSmuggler() { return this.selected }
+    // E2 ablation: --jam-cooldown=<ms> and --jam-ms=<ms> reach the worker through the environment.
+    constructor() {
+      super()
+      if (process.env.E2_JAM_COOLDOWN_MS) this.jamCooldownMs = Number(process.env.E2_JAM_COOLDOWN_MS)
+      if (process.env.E2_JAM_MS) this.jamMs = Number(process.env.E2_JAM_MS)
+    }
     protected chooseDestinations(count: number) {
       const piers = Array.from({ length: count }, (_, index) => (index % 2 === 0 ? "west" : "east") as "west" | "east")
       let seed = this.destinationSeed
@@ -332,7 +368,6 @@ async function runWorker(suite: Suite) {
   host.send = () => {}
   host.sendBytes = () => {}
   let rejected = 0
-  const refusals: Record<string, number> = {}
   const refuse = room.refuse.bind(room)
   let wrongPier = 0
   const refusals: Record<string, number> = {}

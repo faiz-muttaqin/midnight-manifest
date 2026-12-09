@@ -149,6 +149,9 @@ export class MarketRoom extends Room {
   private sabotage: SabotageId = "seals"
   /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
   private jams: Record<StationId, { from: number; until: number } | null> = { weighhouse: null, west_pier: null, east_pier: null }
+  /** Jam length and cooldown. Fields, not constants, so the research harness can compare values. */
+  protected jamMs = JAM_MS
+  protected jamCooldownMs = JAM_COOLDOWN_MS
   /** The Smuggler may not jam again before this time. */
   private jamReadyAt = 0
   /** Station log (E2): each jam as a window on the departure clock. It names the station and times, never the actor. */
@@ -923,7 +926,7 @@ export class MarketRoom extends Room {
     for (const station of STATIONS) {
       const jam = this.jams[station]
       if (jam && now >= jam.until) {
-        this.closeJam(station, jam.from + JAM_MS)
+        this.closeJam(station, jam.from + this.jamMs)
         this.publish()
       }
     }
@@ -958,9 +961,9 @@ export class MarketRoom extends Room {
       return
     }
     player.charges -= plan.jamCost
-    this.jamReadyAt = now + JAM_COOLDOWN_MS
+    this.jamReadyAt = now + this.jamCooldownMs
     const from = this.gameMs(now)
-    this.jams[station] = { from, until: now + JAM_MS }
+    this.jams[station] = { from, until: now + this.jamMs }
     this.stationLog.push({ station, from, to: null })
     this.track("station_jam", { station }, player)
     this.tell("jammed", player, null, stationPier(station), station)
@@ -982,7 +985,7 @@ export class MarketRoom extends Room {
     const jam = this.jams[station]
     if (!jam || jam.until <= now) return
     this.closeJam(station, this.gameMs(now))
-    this.track("station_repair", { station, ms: Math.max(0, Math.round(JAM_MS - (jam.until - now))) }, player)
+    this.track("station_repair", { station, ms: Math.max(0, Math.round(this.jamMs - (jam.until - now))) }, player)
     this.tell("repaired", player, null, stationPier(station), station)
     reply(capital(STATION_LABELS[station]) + " works again.")
     this.publish()
