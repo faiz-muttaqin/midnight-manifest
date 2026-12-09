@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with the C0a pull request. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #21 (C0a). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -21,7 +21,7 @@ Status values:
 | A2 | Arrival-based bot deliberation | Done | #16 | p50 after arrival: Easy 2.2 s, Normal 1.1 s, Hard 0.5 s. No role timing difference. ([solo bot evaluation](solo-bot-evaluation.md#arrival-deliberation-a2)) |
 | A3 (harness) | Simulation matrix: seats, layouts, Smuggler seats, human proxies | Done | #17 | `experiments/bot-matrix.mts`, [simulation baseline](simulation-baseline.md). |
 | B1 | Seat-scaled cargo ("Scaled" profile) | Done (experiment) | #18 | Participation up (8 seats: 2.9 → 6.7 seats load). Pacing unchanged, Crew wins every simulated round. |
-| C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | C0a PR | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
+| C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
 
 ## Queue
 
