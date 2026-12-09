@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import crewArt from "../assets/art/role-crew.webp"
 import smugglerArt from "../assets/art/role-smuggler.webp"
 import { Icon, type IconName } from "../icons"
+import { Countdown } from "./countdown"
 import { Modal } from "./modal"
 
 const art = { crew: crewArt, smuggler: smugglerArt }
@@ -25,14 +26,24 @@ const content: Record<"crew" | "smuggler", {
   },
 }
 
-/** Private role card. Closes by itself when opened automatically, or on Escape or the button. */
-export function RoleReveal({ role, auto, onClose }: { role: "crew" | "smuggler"; auto: boolean; onClose: () => void }) {
+/**
+ * Private role card. During the shared intro it shows when the shift starts and the screen
+ * closes it when the server starts the shift; Skip only hides the card. Opened automatically
+ * at any other time (a reconnect mid-shift) it closes by itself. Escape or the button close it.
+ */
+export function RoleReveal({ role, auto, onClose, startsIn }: {
+  role: "crew" | "smuggler"
+  auto: boolean
+  onClose: () => void
+  startsIn?: { ms: number; receivedAt: number }
+}) {
   const { title, goal, verbs } = content[role]
+  const intro = startsIn !== undefined
   useEffect(() => {
-    if (!auto) return
+    if (!auto || intro) return
     const timer = window.setTimeout(onClose, AUTO_DISMISS_MS)
     return () => window.clearTimeout(timer)
-  }, [auto])
+  }, [auto, intro])
 
   return (
     <Modal className="role-dialog" labelledBy="role-title" onClose={onClose}>
@@ -47,6 +58,9 @@ export function RoleReveal({ role, auto, onClose }: { role: "crew" | "smuggler";
             <li key={verb.text}><Icon name={verb.icon} />{verb.text}</li>
           ))}
         </ul>
+        {startsIn && <p className="role-start" role="status">
+          Shift starts in <Countdown ms={startsIn.ms} receivedAt={startsIn.receivedAt} />
+        </p>}
         <button type="button" className="primary" onClick={onClose}>{auto ? "Skip" : "Close"}</button>
       </div>
     </Modal>

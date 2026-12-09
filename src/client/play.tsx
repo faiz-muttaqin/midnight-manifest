@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, ClosedPierBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, ClosedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -33,6 +33,7 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
 }
 
 function objectiveFor(view: RoomView, sharedFinding: boolean) {
+  if (view.phase === "intro") return "Read your role. Everyone starts moving together"
   if (view.phase === "audit") return "Vote for the pier to check"
   const { carry, verified, role, sabotageLeft, found } = view.me
   if (carry === null) return "Pick up a crate at the Warehouse"
@@ -79,7 +80,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   leave: () => void
 }) {
   const [position, setPosition] = useState<Point>({ x: 0, z: 0 })
-  const [reveal, setReveal] = useState<"auto" | "manual" | null>(view.phase === "shift" ? "auto" : null)
+  const [reveal, setReveal] = useState<"auto" | "manual" | null>(
+    view.phase === "intro" || view.phase === "shift" ? "auto" : null)
   const [evidenceOpen, setEvidenceOpen] = useState(false)
   const { pending, guard, begin } = usePending(view, notice)
   const names = useMemo(
@@ -90,6 +92,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
 
   useEffect(() => {
     if (view.phase !== "shift") setEvidenceOpen(false)
+    // The intro card closes itself when the server starts the shift for everyone.
+    if (view.phase === "shift") setReveal((current) => current === "auto" ? null : current)
   }, [view.phase])
 
   const action = nearbyAction(view, position)
@@ -121,7 +125,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <TopHud
             left={<>
               <CargoPill delivered={view.delivered} />
-              <ClockPill ms={view.clockMs} receivedAt={receivedAt} />
+              <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro"} />
             </>}
             right={<>
               {reconnecting && <ConnectionPill />}
@@ -130,6 +134,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               <SettingsButton onPress={openSettings} />
             </>}
             banner={<>
+              {view.phase === "intro" && <StartingBanner ms={view.introMs} receivedAt={receivedAt} />}
               {view.closedPier && (
                 <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
               )}
@@ -150,7 +155,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
-      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)} />}
+      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)}
+        startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
       {evidenceOpen && view.phase === "shift" && (
         <EvidenceSheet view={view} reconnecting={reconnecting} send={send} onClose={() => setEvidenceOpen(false)} />
       )}

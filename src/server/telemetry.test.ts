@@ -34,7 +34,7 @@ test("telemetry is a no-op when no directory is configured", async () => {
     const sink = createTelemetry({ dir, build: "test" })
     assert.equal(sink.enabled, false)
     sink.event("room_create")
-    sink.event("round_start", { players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z" }, scope)
+    sink.event("round_start", { players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z", introMs: 3000 }, scope)
     await sink.flush()
     await sink.close()
     assert.deepEqual(sink.stats(), { enabled: false, buffered: 0, written: 0, dropped: 0, failed: 0 })
@@ -45,7 +45,7 @@ test("writes one JSON line per event with the documented envelope", () => withDi
   const sink = createTelemetry({ dir, build: "build-7" })
   assert.equal(sink.enabled, true)
   sink.event("room_create")
-  sink.event("round_start", { players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z" }, { room, round, t: 0 })
+  sink.event("round_start", { players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z", introMs: 3000 }, { room, round, t: 0 })
   sink.event("crate_inspect", { crate: 1, outcome: "mismatch" }, scope)
   await sink.close()
 
@@ -53,7 +53,7 @@ test("writes one JSON line per event with the documented envelope", () => withDi
     { e: "room_create", build: "build-7", room: null, round: null, t: null },
     {
       e: "round_start", build: "build-7", room, round, t: 0,
-      players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z",
+      players: 4, minimumPlayers: 4, at: "2026-12-09T08:00:00.000Z", introMs: 3000,
     },
     { e: "crate_inspect", build: "build-7", room, round, t: 1500, crate: 1, outcome: "mismatch" },
   ])

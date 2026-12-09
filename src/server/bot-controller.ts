@@ -16,8 +16,6 @@ const reactionTimes: Record<BotDifficulty, { minimum: number; spread: number }> 
   hard: { minimum: 230, spread: 430 },
 }
 
-/** Bots stand still while players read their private role card (2.5 s on the client). */
-export const BOT_START_DELAY_MS = 2_500
 /** A bot carrying a crate it will not load sets it down once it is this close to the Weighhouse. */
 const ABANDON_DISTANCE = 3.2
 
@@ -31,7 +29,6 @@ export class BotController {
   private avoidCrates = new Map<number, number>()
   private voteAt: number | null = null
   private lastCarry: number | null = null
-  private startAt = 0
   /** The station the bot last reached. The reaction delay starts when it arrives somewhere new. */
   private arrivedAt: string | null = null
 
@@ -39,8 +36,7 @@ export class BotController {
 
   reset(now: number, difficulty: BotDifficulty = "normal") {
     this.difficulty = difficulty
-    this.startAt = now + BOT_START_DELAY_MS
-    this.nextActionAt = this.startAt + this.reactionDelay()
+    this.nextActionAt = now + this.reactionDelay()
     this.arrivedAt = null
     this.targetCrate = null
     this.avoidCrates.clear()
@@ -86,7 +82,7 @@ export class BotController {
     }
 
     this.voteAt = null
-    if (view.phase !== "shift" || now < this.startAt) return WAIT
+    if (view.phase !== "shift") return WAIT
     const layout = getLayout(view.layout)
     const position = positions.find((player) => player.slot === view.me.slot)?.position
     if (!position) return WAIT

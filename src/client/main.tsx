@@ -315,7 +315,7 @@ function App() {
   }
 
   const received = view?.value
-  const inShift = received?.phase === "shift" || received?.phase === "audit"
+  const inShift = received?.phase === "intro" || received?.phase === "shift" || received?.phase === "audit"
   const immersive = practice || inShift
   const openSettings = () => setSettingsOpen(true)
   return (

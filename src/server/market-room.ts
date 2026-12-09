@@ -5,7 +5,7 @@ import {
   type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
-  AUDIT_MS, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
+  AUDIT_MS, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
 import { BotController } from "./bot-controller"
@@ -124,6 +124,7 @@ export class MarketRoom extends Room {
   private evidence: Evidence[] = []
   private story: StoryEvent[] = []
   private roundEnd = 0
+  private introEnd = 0
   private auditEnd = 0
   private auditBegan = 0
   private auditUsed = false
@@ -337,7 +338,8 @@ export class MarketRoom extends Room {
     return {
       code: this.roomId,
       phase: this.phase,
-      clockMs: Math.max(0, this.roundEnd - now),
+      clockMs: this.phase === "intro" ? ROUND_MS : Math.max(0, this.roundEnd - now),
+      introMs: this.phase === "intro" ? Math.max(0, this.introEnd - now) : 0,
       auditMs: Math.max(0, this.auditEnd - now),
       closedPier: this.closure?.pier ?? null,
       remainingClosureMs: Math.max(0, (this.closure?.until ?? 0) - now),
@@ -413,10 +415,11 @@ export class MarketRoom extends Room {
     this.auditReport = null
     this.auditUsed = false
     this.sealLog = { west: new Set(), east: new Set() }
-    this.roundEnd = this.now() + ROUND_MS
-    this.roundId = randomUUID()
-    this.roundStartedAt = this.now()
-    this.phase = "shift"
+    // Everyone reads their role during a shared intro. Nobody can move or act, and the
+    // departure clock has not started. beginShift() starts all of it for every seat at once.
+    this.roundEnd = 0
+    this.introEnd = this.now() + INTRO_MS
+    this.phase = "intro"
     for (const player of roster) {
       player.role = player === smuggler ? "smuggler" : "crew"
       player.position = this.layout.spawns[player.slot]
@@ -431,19 +434,37 @@ export class MarketRoom extends Room {
       player.pickupHold = null
       player.deliveries = 0
       player.sharedFindings = 0
-      player.bot?.reset(this.roundStartedAt, this.botDifficulty)
     }
-    const botSeats = roster.filter((player) => player.bot).length
-    this.track("round_start", {
-      players: roster.length, minimumPlayers, at: new Date().toISOString(), layout: this.layout.id,
-      ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
-    })
     this.publish()
     this.setSimulationInterval(() => this.tick(), TICK_MS)
   }
 
+  private beginShift() {
+    const now = this.now()
+    const roster = [...this.players.values()]
+    this.phase = "shift"
+    this.roundEnd = now + ROUND_MS
+    this.roundId = randomUUID()
+    this.roundStartedAt = now
+    for (const player of roster) {
+      player.mask = 0
+      player.movedAt = 0
+      player.bot?.reset(now, this.botDifficulty)
+    }
+    const botSeats = roster.filter((player) => player.bot).length
+    this.track("round_start", {
+      players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
+      ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
+    })
+    this.publish()
+  }
+
   private tick() {
     const now = this.now()
+    if (this.phase === "intro") {
+      if (now < this.introEnd) return
+      this.beginShift()
+    }
     if (now >= this.roundEnd) {
       this.finishRound("smuggler")
       return

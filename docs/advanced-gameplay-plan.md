@@ -32,7 +32,7 @@ IDs below are proposed work packages, not GitHub PR numbers. Each is separately 
 
 | ID | Priority | Scope | Depends on | Gate |
 | --- | --- | --- | --- | --- |
-| A1 | P0 | Server-synchronized role_intro | None | Same start clock, no actor input/action advantage, reconnect and rematch tests |
+| A1 | P0 | Server-synchronized role_intro. **Implemented** as phase `intro` (3 s, protocol version 5). | None | Same start clock, no actor input/action advantage, reconnect and rematch tests |
 | A2 | P0 | Arrival-based bot deliberation | None; compare on same intro policy | Paired seeds show distinct post-arrival reaction distributions without speed or role tell |
 | A3 | P0 | Experiment harness, telemetry and first active human baseline | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
 | B1 | P0 | Seat-scaled cargo count only | A1, A3; fixed A2 policy in assisted comparison | Dynamic HUD/protocol/scene, 4/6/8 completion and participation |

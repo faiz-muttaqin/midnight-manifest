@@ -708,3 +708,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .map-label[data-edge="right"]::after { content: " →"; }
 .map-label[data-edge="up"]::before { content: "↑ "; }
 .map-label[data-edge="down"]::after { content: " ↓"; }
+
+/* Shared role intro: when control starts. */
+.role-start { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.banner.starting { border-style: solid; border-color: var(--gold); background: #102c30f2; color: #fff3d8; }
