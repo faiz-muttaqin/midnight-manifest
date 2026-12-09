@@ -35,6 +35,13 @@ const originalSendBytes = host.sendBytes.bind(host)
 host.send = () => {}
 host.sendBytes = () => {}
 
+// D1 parity: FNV-1a digest of every bot intent with its timestamp, in order, per round.
+function fold(state: number, text: string) {
+  for (let index = 0; index < text.length; index++) state = Math.imul(state ^ text.charCodeAt(index), 16777619) >>> 0
+  return state
+}
+let trace = 2166136261
+
 // Count refused actions (bots get the same validation as humans).
 let rejected = 0
 const refuse = room.refuse.bind(room)
@@ -53,6 +60,13 @@ try {
           for (const player of room.players.values()) {
             if (player.bot) {
               player.bot = new BotController(seed * 1000 + player.slot)
+              const bot = player.bot
+              const decide = bot.decide.bind(bot)
+              bot.decide = (observation: Parameters<typeof decide>[0]) => {
+                const intent = decide(observation)
+                trace = fold(trace, player.slot + "|" + observation.now + "|" + intent.mask + "|" + JSON.stringify(intent.action ?? null))
+                return intent
+              }
               player.bot.onDeliberation = (sample: DeliberationSample) => deliberation.push({ ...sample, layout, seed })
             }
           }
@@ -65,6 +79,7 @@ try {
           assert.equal(room.phase, "shift")
           const start = room.time
           rejected = 0
+          trace = 2166136261
           let firstDelivery: number | null = null
           let firstEvidence: number | null = null
           for (let index = 0; index < 7201 && room.phase !== "results"; index++) {
@@ -81,7 +96,7 @@ try {
             seconds: (room.time - start) / 1000, firstDelivery, firstEvidence,
             delivered: room.cargo.filter((crate: any) => crate.loaded).length,
             sabotage: 2 - [...room.players.values()].find((player: any) => player.role === "smuggler").charges,
-            rejected,
+            rejected, trace: trace.toString(16),
           })
           room.rematch(host)
           assert.equal(room.phase, "lobby")
