@@ -5,8 +5,8 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | ID | Lead / scope | State | Depends on | Output / gate |
 | --- | --- | --- | --- | --- |
 | R0 | Orchestrator: scope/budget, owner selection | Assigned (orchestrator session, 2026-12-09) | This handoff reviewed | Approved packet scope and priority; no runtime approval. First batch chosen for G0d: R-BENCH, R-LEARN, R-OPS-01 |
-| R-BENCH | Benchmark + documented development lineage | Submitted ([report](reports/R-BENCH.md), PR #30, base a91aa43); review R-QA-01 pending | R0 | Transfer matrix and five prototype questions delivered. Not done: footage timestamps, first-hand play, casual versus simulator loading comparison |
-| R-LEARN | Difficulty/flow/learning, 4% verification | Submitted ([report](reports/R-LEARN.md), PR #31, base a91aa43); review R-QA-01 pending | R0 | 4% unsupported; targets T1 to T15 and test protocol delivered |
+| R-BENCH | Benchmark + documented development lineage | Reviewed, accepted with corrections ([report](reports/R-BENCH.md), PR #30; [R-QA-01](reports/R-QA-01.md)); executive order superseded by G0; corrections assigned to the author | R0 | Transfer matrix and five prototype questions delivered. Not done: footage timestamps, first-hand play, casual versus simulator loading comparison |
+| R-LEARN | Difficulty/flow/learning, 4% verification | Reviewed, accepted with corrections ([report](reports/R-LEARN.md), PR #31; [R-QA-01](reports/R-QA-01.md)); corrections assigned to the author | R0 | 4% unsupported; targets T1 to T15 and test protocol delivered |
 | R-HIST-SEA | Nusantara, Melaka, Singapore | Queued | R0 | Dated case/timeline/visual records |
 | R-HIST-IO | Swahili, Arabia, South Asia | Queued | R0 | Regional case cards, independent evidence |
 | R-HIST-EA | East Asian ports | Queued | R0 | Regional evidence |
@@ -14,11 +14,11 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | R-HIST-AM | Americas/Caribbean | Queued | R0 | Regional evidence and sensitive histories |
 | R-HIST-OC | Oceania/Pacific | Queued | R0 | Regional evidence |
 | R-HIST-TECH | Cross-region steam/mechanization/container timeline | Queued | R0 | Adoption/overlap, avoid linear universal claims |
-| R-OPS-01 | CH01–02 local/fishing/coastal | Submitted ([report](reports/R-OPS-01.md), PR #32, base a91aa43); review R-QA-01 pending | R0; align date with history | Eight problem cards; top three P1, P3, P6 for G0d. Gaps: tally and queue evidence (F30, F31) |
+| R-OPS-01 | CH01–02 local/fishing/coastal | Reviewed, accepted with corrections ([report](reports/R-OPS-01.md), PR #32; [R-QA-01](reports/R-QA-01.md)); P1 bases must be located before lot-tag work; corrections assigned to the author | R0; align date with history | Eight problem cards; top three P1, P3, P6 for G0d. Gaps: tally and queue evidence (F30, F31) |
 | R-OPS-02 | CH03–04 merchant/quay | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-03 | CH05–06 industrial/general cargo | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-04 | CH07–08 container/automation | Queued | R0 | Real workflow and problem cards |
-| R-SYS | Shared verbs and two mode rulesets | Partial: [task library and interaction contract](reports/R-SYS-task-interactions.md) merged (PR #36), review R-QA-01 pending; full packet still queued | Initial R-BENCH, R-LEARN and relevant ops findings | Alternatives, prototype mechanics and costs |
+| R-SYS | Shared verbs and two mode rulesets | Partial: [task library and interaction contract](reports/R-SYS-task-interactions.md) merged (PR #36), reviewed and accepted with corrections (applied by the orchestrator); full packet still queued | Initial R-BENCH, R-LEARN and relevant ops findings | Alternatives, prototype mechanics and costs |
 | R-LEVEL | Curriculum, map, matrix, prototype 3 levels | Queued | R-SYS, R-LEARN, CH01 case cards | 3-level spec and chapter candidate matrix |
 | R-ART | Visual bible, moodboards, original designs | Queued | Initial historical/ops cases | Per-era asset brief, references and rights |
 | R-TECHART | Asset production and budgets | Queued | R-ART; current stack audit | Modular pipeline and measured prototype plan |
@@ -26,7 +26,7 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | R-UX | Mode, progression, touch and teaching UX | Queued | R-SYS/R-LEVEL initial | Wireframes and user tests |
 | R-NARR | Educational notes, terminology, context | Queued | R-HIST/R-OPS, R-LEVEL | Fact/fiction-tagged content |
 | R-AUDIO | Ambience and feedback | Queued | R-ART/R-HIST | Source/rights and accessible sound plan |
-| R-QA | Independent research + test gates | Assigned: R-QA-01 (review of R-BENCH, R-LEARN, R-OPS-01, R-SYS task library), started 2026-12-09 | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
+| R-QA | Independent research + test gates | R-QA-01 done ([review](reports/R-QA-01.md), PR #39): four reports accepted with corrections | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
 | R-RIGHTS | IP, source rights, naming/culture review | Queued | R0; review reports/art | No blocked source reuse; name options not clearance |
 | R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
 
@@ -63,6 +63,8 @@ For each packet score 1–5 with rationale: decision impact, uncertainty reducti
 | DEC-012 | Arrival waves alone are not a pacing fix | Accepted | G0 suite: about 90% idle |
 | DEC-013 | Phase 1 order: bounded bot share, shared scale with check modes, tide window, lot tags, then a combined profile | Accepted for planning | [Integrated plan v0](integrated-plan.md) |
 | DEC-014 | Any change to how the Smuggler wins needs owner approval | Proposed | Owner G0d, package E3 |
+| DEC-015 | Relabel "bounded bot share" as a proposal, not evidence | Accepted | R-QA-01 |
+| DEC-016 | Lot tags (R-INT 1f) blocked until R-OPS-01 P1 bases are located and wrong-pier loads are reconciled with R-SYS | Accepted | R-QA-01 |
 
 Next integration PR should record actual owner, assignment date, report paths and statuses. Do not change other agents' statuses without evidence; explicit blocked reason and next step.
 
