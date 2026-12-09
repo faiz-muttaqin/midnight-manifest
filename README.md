@@ -43,6 +43,7 @@ Integration tests cover a four-human shift on the Compact market and an assisted
 | [Deployment](docs/deploy.md) | systemd service, nginx with WebSocket upgrades, deploy and rollback script |
 | [Solo bot evaluation](docs/solo-bot-evaluation.md) | Automated pacing results and next priorities |
 | [Simulation baseline](docs/simulation-baseline.md) | A3 matrix harness: seats, layouts, Smuggler seats and human proxies |
+| [Tracker](docs/tracker.md) | What is done and not done for each plan work package |
 | [UI and gameplay review](docs/review-2026-12-09.md) | December 2026 review findings and the current plan |
 | [Bots](docs/bots.md) | Current seat-filling bots and the difficulty and tuning roadmap |
 | [Art provenance](src/client/assets/art/README.md) | Prompts, tools and checks for the generated illustrations and app icons |

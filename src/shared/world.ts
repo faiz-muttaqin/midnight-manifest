@@ -10,6 +10,18 @@ export const ROUND_MS = 6 * 60 * 1_000
 export const INTRO_MS = 3_000
 export const AUDIT_MS = 25_000
 export const CLOSURE_MS = 20_000
+
+/**
+ * Investigation variants (experiment C0). M0 is the current pier audit and the default.
+ * M1 is a Harbor Meeting while the departure clock keeps running; M2 pauses every gameplay
+ * timer for the meeting. Each round allows one audit or one meeting, never both.
+ */
+export type InvestigationId = "M0" | "M1" | "M2"
+export const INVESTIGATIONS: readonly InvestigationId[] = ["M0", "M1", "M2"]
+export const MEETING_DISCUSSION_MS = 45_000
+export const MEETING_VOTE_MS = 15_000
+export const MEETING_RESULT_MS = 2_000
+export const MEETING_MS = MEETING_DISCUSSION_MS + MEETING_VOTE_MS + MEETING_RESULT_MS
 export const INTERACT_RANGE = 1.55
 export const SPAWNS: Point[] = Array.from({ length: MAX_PLAYERS }, (_, slot) => ({
   x: (slot - 3.5) * 1.1,

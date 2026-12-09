@@ -1,6 +1,6 @@
-import { MAX_PLAYERS, type CargoProfileId, type LayoutId, type Pier, type Point, type Seal } from "./world"
+import { MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier, type Point, type Seal } from "./world"
 
-export const VERSION = 6
+export const VERSION = 7
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -15,7 +15,7 @@ export function displayName(value: unknown) {
   }
   return name
 }
-export type Phase = "lobby" | "intro" | "shift" | "audit" | "results"
+export type Phase = "lobby" | "intro" | "shift" | "audit" | "meeting" | "results"
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
@@ -44,7 +44,7 @@ export type Evidence = { crate: number; pier: Pier; reporter: string }
  * One line of the round story, revealed only on the results screen. Times are relative to the
  * round start. `slot` is the acting seat. For "audit", `pier` is the closed pier or null.
  */
-export type StoryKind = "swap" | "found" | "shared" | "loaded" | "audit" | "returned"
+export type StoryKind = "swap" | "found" | "shared" | "loaded" | "audit" | "meeting" | "returned"
 export type StoryEvent = { atMs: number; kind: StoryKind; slot: number | null; crate: number | null; pier: Pier | null }
 
 export type RoomView = {
@@ -67,6 +67,10 @@ export type RoomView = {
   layout: LayoutId
   /** Fixed for the shift. The crate target is `crates.length`. */
   cargoProfile: CargoProfileId
+  /** Fixed for the shift: M0 pier audit, M1 meeting with the clock running, M2 meeting with gameplay paused. */
+  investigation: InvestigationId
+  /** The Harbor Meeting in progress. Shows how many seats voted, never who voted for what. */
+  meeting: MeetingView | null
   delivered: number
   evidence: Evidence[]
   me: {
@@ -78,10 +82,21 @@ export type RoomView = {
     sabotageLeft: number
     found: Evidence | null
     voted: boolean
+    /** Your own ballot, for your screen only. */
+    vote: Pier | null
     deliveries: number
     sharedFindings: number
   }
   result: { winner: Role; smuggler: string; reason: string; story: StoryEvent[] } | null
+}
+
+export type MeetingStage = "discussion" | "voting" | "result"
+export type MeetingView = {
+  id: string
+  stage: MeetingStage
+  stageMs: number
+  eligible: number
+  submitted: number
 }
 
 export type Movement = { slot: number; position: Point }

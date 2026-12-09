@@ -2,11 +2,12 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  type BotDifficulty, type Evidence, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
+  type BotDifficulty, type Evidence, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
-  AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, MAX_PLAYERS, PIERS_LIST, ROUND_MS,
-  cargoCount, cargoFor, type CargoProfileId,
+  AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
+  MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, ROUND_MS,
+  cargoCount, cargoFor, type CargoProfileId, type InvestigationId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
 import { BotController } from "./bot-controller"
@@ -122,6 +123,11 @@ export class MarketRoom extends Room {
   private botDifficulty: BotDifficulty = "normal"
   private layout = DEFAULT_LAYOUT
   private cargoProfile: CargoProfileId = "baseline"
+  private investigation: InvestigationId = "M0"
+  /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
+  private meeting: {
+    id: string; stage: MeetingStage; began: number; stageEnd: number; eligible: Set<number>; pier: Pier | null
+  } | null = null
   private cargo = prepareCargo(this.layout)
   private evidence: Evidence[] = []
   private story: StoryEvent[] = []
@@ -161,6 +167,7 @@ export class MarketRoom extends Room {
     this.onMessage("botDifficulty", (client, value: unknown) => this.configureBotDifficulty(client, value))
     this.onMessage("layout", (client, id: unknown) => this.configureLayout(client, id))
     this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
+    this.onMessage("investigation", (client, id: unknown) => this.configureInvestigation(client, id))
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -175,7 +182,7 @@ export class MarketRoom extends Room {
     })
     this.onMessage("vote", (client, pier: unknown) => {
       const player = this.players.get(client.sessionId)
-      if (player && this.vote(player, pier) && this.phase === "audit") this.sendView(client)
+      if (player && this.vote(player, pier) && (this.phase === "audit" || this.phase === "meeting")) this.sendView(client)
     })
     this.onMessageBytes("input", (client, bytes: Uint8Array) => this.input(client, bytes))
     this.track("room_create")
@@ -282,6 +289,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureInvestigation(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !INVESTIGATIONS.some((variant) => variant === id) || id === this.investigation) return
+    this.investigation = id as InvestigationId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureCargo(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !CARGO_PROFILES.some((profile) => profile === id) || id === this.cargoProfile) return
@@ -349,7 +364,9 @@ export class MarketRoom extends Room {
     return {
       code: this.roomId,
       phase: this.phase,
-      clockMs: this.phase === "intro" ? ROUND_MS : Math.max(0, this.roundEnd - now),
+      // The departure clock is full during the intro and frozen during a paused meeting (M2).
+      clockMs: this.phase === "intro" ? ROUND_MS
+        : Math.max(0, this.roundEnd - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
       introMs: this.phase === "intro" ? Math.max(0, this.introEnd - now) : 0,
       auditMs: Math.max(0, this.auditEnd - now),
       closedPier: this.closure?.pier ?? null,
@@ -362,6 +379,15 @@ export class MarketRoom extends Room {
       botDifficulty: this.botDifficulty,
       layout: this.layout.id,
       cargoProfile: this.cargoProfile,
+      investigation: this.investigation,
+      meeting: this.meeting && {
+        id: this.meeting.id,
+        stage: this.meeting.stage,
+        stageMs: Math.max(0, this.meeting.stageEnd - now),
+        eligible: this.meeting.eligible.size,
+        submitted: [...this.players.values()].filter((player) =>
+          this.meeting?.eligible.has(player.slot) && player.vote !== null).length,
+      },
       delivered: this.cargo.filter((crate) => crate.loaded).length,
       evidence: this.evidence,
       players: [...this.players.values()].map(({ slot, name, ready, online, bot }) =>
@@ -370,7 +396,7 @@ export class MarketRoom extends Room {
         ({ id, position, carrier, expectedSeal, kg, loaded })),
       me: {
         slot: me.slot, role: me.role, carry: me.carry, carrySeal: held?.seal ?? null,
-        verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null,
+        verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null, vote: me.vote,
         deliveries: me.deliveries, sharedFindings: me.sharedFindings,
       },
       result: this.result,
@@ -426,6 +452,7 @@ export class MarketRoom extends Room {
     this.auditEnd = 0
     this.auditReport = null
     this.auditUsed = false
+    this.meeting = null
     this.sealLog = { west: new Set(), east: new Set() }
     // Everyone reads their role during a shared intro. Nobody can move or act, and the
     // departure clock has not started. beginShift() starts all of it for every seat at once.
@@ -466,7 +493,7 @@ export class MarketRoom extends Room {
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
-      cargoProfile: this.cargoProfile, crates: this.cargo.length,
+      cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
     this.publish()
@@ -478,7 +505,9 @@ export class MarketRoom extends Room {
       if (now < this.introEnd) return
       this.beginShift()
     }
-    if (now >= this.roundEnd) {
+    if (this.phase === "meeting") this.advanceMeeting(now)
+    // A paused meeting (M2) stops the departure clock; it is moved on when the shift resumes.
+    if (now >= this.roundEnd && !(this.phase === "meeting" && this.investigation === "M2")) {
       this.finishRound("smuggler")
       return
     }
@@ -610,7 +639,7 @@ export class MarketRoom extends Room {
 
   /** Adds a line to the round story. It stays on the server until the results screen. */
   private tell(kind: StoryEvent["kind"], player: Player | null, crate: number | null, pier: Pier | null) {
-    if (this.phase !== "shift" && this.phase !== "audit") return
+    if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return
     this.story.push({ atMs: Math.max(0, Math.round(this.now() - this.roundStartedAt)), kind, slot: player?.slot ?? null, crate, pier })
   }
 
@@ -672,6 +701,7 @@ export class MarketRoom extends Room {
 
   private startAudit(reply: Reply) {
     if (this.phase !== "shift" || this.auditUsed || !this.evidence.length) return
+    if (this.investigation !== "M0") return this.startMeeting(reply)
     if (this.roundEnd - this.now() <= AUDIT_MS) {
       return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
     }
@@ -680,19 +710,113 @@ export class MarketRoom extends Room {
     this.auditBegan = this.now()
     this.auditEnd = this.auditBegan + AUDIT_MS
     for (const player of this.players.values()) player.mask = 0
-    this.track("audit_called")
+    this.track("audit_called", { variant: "M0" })
     this.publish()
   }
 
   private vote(player: Player, pier: unknown) {
-    if (this.phase !== "audit" || player.vote || this.now() >= this.auditEnd) return false
-    if (pier !== "west" && pier !== "east") return false
+    if (pier !== "west" && pier !== "east" || player.vote) return false
+    if (this.phase === "meeting") {
+      if (this.meeting?.stage !== "voting" || !this.meeting.eligible.has(player.slot)) return false
+      player.vote = pier
+      this.track("audit_vote", undefined, player)
+      this.advanceMeeting(this.now())
+      return true
+    }
+    if (this.phase !== "audit" || this.now() >= this.auditEnd) return false
     player.vote = pier
     this.track("audit_vote", undefined, player)
     if ([...this.players.values()].every((candidate) => !candidate.online || candidate.vote)) {
       this.resolveAudit()
     }
     return true
+  }
+
+  // C0 Harbor Meeting: discussion, then voting, then a short result, then the shift resumes.
+  private startMeeting(reply: Reply) {
+    const now = this.now()
+    // With the clock running (M1) the whole meeting must fit before departure.
+    if (this.investigation === "M1" && this.roundEnd - now <= MEETING_MS) {
+      return this.refuse(reply, "audit", "no_time_for_audit", "There is not enough time left for a Harbor Meeting.")
+    }
+    this.auditUsed = true
+    this.phase = "meeting"
+    this.meeting = {
+      id: randomUUID(), stage: "discussion", began: now, stageEnd: now + MEETING_DISCUSSION_MS, pier: null,
+      eligible: new Set([...this.players.values()].filter((player) => !player.departed).map((player) => player.slot)),
+    }
+    for (const player of this.players.values()) {
+      player.mask = 0
+      player.vote = null
+    }
+    this.track("audit_called", { variant: this.investigation })
+    this.publish()
+  }
+
+  private advanceMeeting(now: number) {
+    const meeting = this.meeting
+    if (!meeting) return
+    if (meeting.stage === "discussion" && now >= meeting.stageEnd) {
+      meeting.stage = "voting"
+      meeting.stageEnd = now + MEETING_VOTE_MS
+      this.publish()
+    } else if (meeting.stage === "voting") {
+      // Early finish once every connected eligible seat has voted. Disconnected seats abstain.
+      const waiting = [...this.players.values()].some((player) =>
+        meeting.eligible.has(player.slot) && player.online && !player.departed && player.vote === null)
+      if (now < meeting.stageEnd && waiting) return
+      const ballots = [...this.players.values()].filter((player) => meeting.eligible.has(player.slot)).map((player) => player.vote)
+      const { pier, outcome, logHit, report } = this.tally(ballots)
+      meeting.pier = pier
+      this.auditReport = report
+      this.track("audit_resolved", { outcome, logHit, variant: this.investigation })
+      meeting.stage = "result"
+      meeting.stageEnd = now + MEETING_RESULT_MS
+      this.publish()
+    } else if (meeting.stage === "result" && now >= meeting.stageEnd) {
+      this.resumeAfterMeeting(now)
+    }
+  }
+
+  /** Back to work from the same positions. Deadlines move once, by the meeting's length. */
+  private resumeAfterMeeting(now: number) {
+    const meeting = this.meeting!
+    const elapsed = now - meeting.began
+    const paused = this.investigation === "M2"
+    if (paused) this.roundEnd += elapsed
+    for (const player of this.players.values()) {
+      // Carry time is protected in both variants, as in the pier audit.
+      if (player.carry !== null) player.carryUntil += elapsed
+      if (paused && player.pickupHold) player.pickupHold.until += elapsed
+      if (paused) player.bot?.postpone(elapsed)
+      player.mask = 0
+      player.movedAt = 0
+    }
+    // The closure starts when work resumes, not while players read the result.
+    if (meeting.pier) this.closure = { pier: meeting.pier, until: now + CLOSURE_MS }
+    this.tell("meeting", null, null, meeting.pier)
+    this.meeting = null
+    this.phase = "shift"
+    this.publish()
+  }
+
+  private tally(ballots: (Pier | null)[]) {
+    const west = ballots.filter((pier) => pier === "west").length
+    const east = ballots.filter((pier) => pier === "east").length
+    if (west === east) {
+      return {
+        pier: null, outcome: west === 0 ? "none" as const : "tie" as const, logHit: false,
+        report: west === 0 ? "No votes were cast. Both piers remain open." : "The vote tied. Both piers remain open.",
+      }
+    }
+    const pier: Pier = west > east ? "west" : "east"
+    const found = [...this.sealLog[pier]]
+    return {
+      pier, outcome: "closed" as const, logHit: found.length > 0,
+      report: found.length
+        ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
+        : pierLabel(pier) + " log shows no seal changes.",
+    }
   }
 
   private resolveAudit() {
@@ -718,7 +842,7 @@ export class MarketRoom extends Room {
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
         : pierLabel(pier) + " log shows no seal changes."
     }
-    this.track("audit_resolved", { outcome, logHit })
+    this.track("audit_resolved", { outcome, logHit, variant: "M0" })
     this.tell("audit", null, null, this.closure && outcome === "closed" ? this.closure.pier : null)
     this.auditEnd = 0
     this.phase = "shift"
@@ -727,7 +851,7 @@ export class MarketRoom extends Room {
 
   private finishRound(winner: Role) {
     const smuggler = [...this.players.values()].find((player) => player.role === "smuggler")
-    const wasActive = this.phase === "shift" || this.phase === "audit"
+    const wasActive = this.phase === "shift" || this.phase === "audit" || this.phase === "meeting"
     this.phase = "results"
     this.result = {
       winner,
@@ -764,6 +888,7 @@ export class MarketRoom extends Room {
     this.evidence = []
     this.story = []
     this.auditUsed = false
+    this.meeting = null
     this.auditReport = null
     this.closure = null
     this.result = null

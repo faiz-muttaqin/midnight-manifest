@@ -2,7 +2,10 @@ import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
-import { CARGO_PROFILES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout, type CargoProfileId, type LayoutId } from "../shared/world"
+import {
+  CARGO_PROFILES, INVESTIGATIONS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type CargoProfileId, type InvestigationId, type LayoutId,
+} from "../shared/world"
 import { BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type RoomView } from "../shared/protocol"
 import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
@@ -87,7 +90,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -169,6 +172,21 @@ function Lobby({ view, notice, reconnecting, send }: {
             <p id="cargo-description" className="field-hint">
               This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.
             </p>
+            <label htmlFor="investigation">Investigation</label>
+            <select id="investigation" value={view.investigation} disabled={reconnecting}
+              aria-describedby="investigation-description"
+              onChange={(event) => {
+                const variant = INVESTIGATIONS.find((id) => id === event.currentTarget.value)
+                if (variant) send("investigation", variant)
+              }}>
+              <option value="M0">Pier audit · 25-second vote</option>
+              <option value="M1">Harbor Meeting · clock keeps running (experiment)</option>
+              <option value="M2">Harbor Meeting · clock paused (experiment)</option>
+            </select>
+            <p id="investigation-description" className="field-hint">
+              {view.investigation === "M0" ? "Once evidence is shared, anyone can call one pier vote."
+                : "Once evidence is shared, anyone can call one meeting: 45 s discussion, 15 s vote."}
+            </p>
             <label className="bot-option">
               <input type="checkbox" checked={view.fillWithBots} disabled={reconnecting}
                 onChange={(event) => send("bots", event.currentTarget.checked)} />
@@ -191,6 +209,8 @@ function Lobby({ view, notice, reconnecting, send }: {
         )}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
+        {!isHost && view.investigation !== "M0" &&
+          <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
         {isHost ? (
           <button type="button" className="primary" disabled={!othersReady || reconnecting} onClick={start}>
             <Icon name="boat" />Start shift
@@ -328,7 +348,8 @@ function App() {
   }
 
   const received = view?.value
-  const inShift = received?.phase === "intro" || received?.phase === "shift" || received?.phase === "audit"
+  const inShift = received?.phase === "intro" || received?.phase === "shift" || received?.phase === "audit" ||
+    received?.phase === "meeting"
   const immersive = practice || inShift
   const openSettings = () => setSettingsOpen(true)
   return (

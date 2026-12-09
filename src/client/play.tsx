@@ -10,6 +10,7 @@ import {
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
+import { MeetingSheet } from "./ui/meeting"
 import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
@@ -35,6 +36,7 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
 function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (view.phase === "intro") return "Read your role. Everyone starts moving together"
   if (view.phase === "audit") return "Vote for the pier to check"
+  if (view.phase === "meeting") return "Harbor Meeting. Work resumes from the same spot when it ends"
   const { carry, verified, role, sabotageLeft, found } = view.me
   if (carry === null) return "Pick up a crate at the Warehouse"
   const stamp = role === "smuggler" && sabotageLeft > 0 ? ", or swap its seal at a stamp table by a pier" : ""
@@ -125,7 +127,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <TopHud
             left={<>
               <CargoPill delivered={view.delivered} total={view.crates.length} />
-              <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro"} />
+              <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro" || view.phase === "meeting" && view.investigation === "M2"} />
             </>}
             right={<>
               {reconnecting && <ConnectionPill />}
@@ -162,6 +164,9 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
       )}
       {view.phase === "audit" && (
         <AuditSheet view={view} receivedAt={receivedAt} reconnecting={reconnecting} send={send} />
+      )}
+      {view.phase === "meeting" && (
+        <MeetingSheet view={view} receivedAt={receivedAt} reconnecting={reconnecting} send={send} />
       )}
       {reconnecting && <ReconnectOverlay onLeave={leave} />}
     </div>
