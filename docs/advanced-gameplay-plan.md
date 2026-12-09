@@ -1,0 +1,103 @@
+# Advanced gameplay and social deduction — iteration 2
+
+Research synthesis and design review, 2026-12-09. Reviewed baseline: [main at 3e854a5](https://github.com/faiz-muttaqin/midnight-manifest/commit/3e854a5a87c3d5abac5fead1b6aa6d874ae5ea84). This is the **next-iteration decision and experiment plan**, not a report of implemented mechanics. [Product](product.md) and [engineering](engineering.md) remain the current playable contract. [Delivery](delivery.md) sets release gates. No new simulations, builds, live visual inspection or human sessions were performed for this documentation PR.
+
+## Product decision and evidence
+
+Midnight Manifest is a cooperative logistics mystery in an original fictional Southeast Asian lantern market. Work, movement, observation and conflicting claims create social deduction. Keep short browser sessions, private invitations, 4–8 total seats, one hidden Smuggler, no elimination, optional voice and server authority. Retain TypeScript, React, Vite, Three.js/WebGL2 and Colyseus/WebSocket. Do not migrate engines or require LLMs to solve a rules problem.
+
+Every core activity SHOULD provide at least one of: dependency between players, meaningful tradeoff, useful incomplete information, or believable opportunity for deception. Never add a mechanic merely to consume round time. Prefer voluntary rematch and memorable social interactions over artificial retention pressure.
+
+**Verified baseline:** the 60-round [idle-human evaluation](solo-bot-evaluation.md) found 60 Crew wins, 7.1–21.4s duration, no audit; in all 30 bot-Smuggler rounds one swap was used. Both layouts, three difficulty settings, two idle human roles, five seeds per combination. This is not active-human balance evidence or a fun measurement. Server starts shift and departure clock immediately, while the client auto-dismisses role reveal after 2.5s. Bot reaction timing can expire during travel; current bot can share and vote but cannot call audit. Cargo HUD and several code paths assume exactly three crates. Positions of all online players are currently sent to clients; per-seat private role/carry data is already filtered.
+
+**Design hypotheses:** parallel independent crate pipelines permit an objective race; scaled workload and soft cooperation may improve participation; visible/risky route tradeoffs and partial evidence may generate richer deduction. Neither the six-minute cap nor a 40–60% win band is an established ideal. Measure both roles, active humans and real devices.
+
+**Review adjustments to research:** synchronize starts and repair bot pacing as isolated changes; put instrumentation and reproducible comparisons before major experiments; first test cargo count alone then optional preparation as a different variable. Keep timeout win rules while testing these. Corrupted cargo is a distinct, later rule experiment: current server rejects unverified/wrong seals at load, so it cannot be implemented by simply adding a second win condition. Audit alternatives and role complexity must not hide unresolved workload problems. Use the new plan's dependency ordering rather than the report's late instrumentation step.
+
+## Mechanics → dynamics → experience
+
+| Mechanic | Intended dynamic | Desired experience | Failure signal |
+| --- | --- | --- | --- |
+| Independent jobs with optional preparation | Voluntary help, delegation, witnesses | Teamwork and agency | One player does everything or waits |
+| Visible long route vs concealed shortcut | Speed/safety choice, encounters | Tension, believable alibi | Shortcut always optimal |
+| Bounded sabotage with repair | Disruption, response, suspicion | Fair surprise | Unavoidable stall or obvious role tell |
+| Partial logs and claims | Competing explanations, revised beliefs | Discovery and bluffing | Database lookup or random guessing |
+| Shared start and clear feedback | Equal opportunity to act | Comfort and fairness | Bots finish during role reveal |
+
+MDA is an analytical framework, not empirical proof of these outcomes. See [research sources](research-sources.md#stage-two-advanced-game-design-and-ai).
+
+## Dependency-aware implementation queue
+
+IDs below are proposed work packages, not GitHub PR numbers. Each is separately reviewable; update product rules and tests whenever actual behavior changes. Keep versioned room configs fixed during a shift; default remains baseline until promoted after review.
+
+| ID | Priority | Scope | Depends on | Gate |
+| --- | --- | --- | --- | --- |
+| A1 | P0 | Server-synchronized role_intro | None | Same start clock, no actor input/action advantage, reconnect and rematch tests |
+| A2 | P0 | Arrival-based bot deliberation | None; compare on same intro policy | Paired seeds show distinct post-arrival reaction distributions without speed or role tell |
+| A3 | P0 | Experiment harness, telemetry and first active human baseline | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
+| B1 | P0 | Seat-scaled cargo count only | A1, A3; fixed A2 policy in assisted comparison | Dynamic HUD/protocol/scene, 4/6/8 completion and participation |
+| B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | B1 comparison | Meaningful help and solo fallback, no mandatory partner bottleneck |
+| C1 | P1 | Structured claims | A3; stable job baseline | Authored claims distinct from facts, rate limits and mute, mobile usability |
+| C2 | P1 | Harbor Office partial audit vs baseline | A3, C1 for evaluating deduction; use same rules across comparison | No global freeze/forced closure in variant, useful information without identifying culprit |
+| D1 | P1 | Utility/FSM extraction with behavior parity | A2, A3 | Same observations, action trace parity where intended, bounded CPU |
+| D2 | P1 | Bounded memory, audit initiation and decision difficulty | D1; C1/C2 for claim/office goals | No hidden data, both roles can initiate or decline audit, reproducible goal decisions |
+| E1 | P1 | Social topology: open vs occluded graybox | A3; compare with stable jobs/claims | Recipient-filtered snapshots and all derived state, meaningful encounters, fair routes |
+| E2 | P1 | One alternate sabotage and budget comparison | B2, A3 | Trace, counterplay, bounded impact, no role tell |
+| E3 | P2 / conditional | Active Smuggler win experiment | E2 and human comprehension gate | Explicit provisional/commit rules, recovery, no ambiguous result |
+| F | P1 | Game feel and authored asset pass | Core-loop and graybox gates for expensive art | Device FPS, legibility, motion/audio accessibility, collider alignment |
+| Later | P2 | Additional maps/roles, voice, cosmetics, progression | Voluntary rematch and release gates | Separate moderation/privacy/performance evaluation |
+
+Basic input fixes, accessibility and confirmed action feedback can happen throughout; don't defer bugs until F. A3 recruitment can run in parallel, and human baseline is required before changing default rules. D1 can be developed in parallel with B/C if it is truly parity-only. Keep feature flags independently reversible. No major GLB art production before core-loop and map gates.
+
+## A1 — synchronized pre-shift
+
+Propose phase lobby → role_intro → shift → audit (optional) → shift → results. Initial duration 3000ms (compare 3–4s); server owns deadline, private roles and shared transition. Assign role and spawn, send authorized role, lock movement, interactions, audit, bot goal advancement and round timer during intro. At transition reset masks/sequence as appropriate, start departure clock once, reset bot timers at the same transition; all seats gain control together. Local Skip may dismiss art but cannot start the clock or unlock movement early. Do not require every client acknowledgement (background/stalled clients could deadlock a room); reconnect receives current phase and remaining intro/shift time. Accessible persistent role card remains available; respect reduced motion.
+
+Touch points: src/shared/protocol.ts (Phase, RoomView, VERSION compatibility), src/shared/world.ts (duration), src/server/market-room.ts (phase timer, handlers, tick), src/client/main.tsx, play.tsx, ui/role-reveal.tsx, world-board.tsx (mount/state and input gating), src/server/market-room.test.ts, bots.test.ts, telemetry.ts/test and docs/product.md. Test delayed/reconnecting clients, intro skip, queued movement packets, host departure, both roles, bot-assisted and all-human, rematch and clock expiry. Record intro separately from round duration and first-action latency.
+
+## A2 — arrival deliberation
+
+Current action cooldown can be consumed while traveling. Use goal identity (action + target) and state travelling → considering → action; start sampled reaction on arrival, reset on meaningful target invalidation or departure beyond hysteresis. Do not resample every tick or indefinitely postpone a moving target. Preserve action cooldown where needed; apply the maximum of cooldown and arrival deadline rather than unintentionally stacking delays. Share/vote are separate non-spatial actions. Keep seed stream reproducible, same movement speed and validation for both roles. Compare Easy/Normal/Hard post-arrival delay p50/p95, rejected actions, first human meaningful action and duration. Do not require a minimum round time by deliberately preventing legitimate wins.
+
+Touch points: bot-controller.ts, bot-navigation.ts, bots.test.ts, experiments/solo-bot-evaluation.mts; [bot plan](bots.md) has broader design.
+
+## B1/B2 — cooperative cargo
+
+Separate baseline cargo count from a proposed scaled profile:
+
+| Seats | Baseline | Candidate order equivalents | Concurrent job opportunities |
+| --- | --- | --- | --- |
+| 4 | 3 | 4 | 2 |
+| 6 | 3 | 5–6 | 3 |
+| 8 | 3 | 7–8 | 4 |
+
+For odd seat counts define and test an explicit profile rather than silently rounding; initial candidate 5→5, 7→7. These are hypotheses, not production requirements. First choose one exact count per seat for a reproducible scaled variant. Preserve shared six-minute limit and two swaps for first comparison; balance sabotage separately. Count alone may merely add repetitive work. Measure job distribution and meaningful choices, not just duration.
+
+Make CargoProfile versioned and immutable per round; maintain stable crate IDs and separate identity from array index, deterministic spawn points with collision checks on both layouts, dynamic target/delivered count on HUD, objective, role reveal, results, practice/scene and server win condition. Inventory/wire/view, crate meshes, evidence keys, bots, load logic, telemetry and tests must not assume three unique seal shapes or exactly three IDs. Repeated seal shapes need distinct cargo IDs/labels. Validate 4–8 seats, both win paths, carry timeout, drop, reconnect and duplicate deliveries. Existing baseline remains selectable. Relevant files: shared/world.ts, shared/protocol.ts, server/market-room.ts, server/bot-controller.ts, client/scene.ts, play.tsx, ui/hud.tsx, ui/role-reveal.tsx, main.tsx and tests.
+
+Then compare one optional dependency: prep pier as a time-limited shared bonus to loading, or read manifest as a useful inspection assist. Both roles can perform the legitimate action; solo progress remains possible, with no hard requirement for another player. Server owns reservation, completion, expiry and cooldown. If physical cooperation is unhelpful or frustrating, revert. Do not add a job solely to occupy idle players.
+
+## C1/C2 — information and audit
+
+Separate three categories visibly, in the protocol and in memory:
+- System fact: immutable authenticated event with authorized fields, e.g. seal mismatch verified.
+- Private observation: only authorized observer, e.g. player seen near station during a window.
+- Player claim: intentionally unverified statement, may be false; never stamp as verified merely because server accepted its syntax.
+
+Start with mobile-accessible structured claims: Saw PLAYER near PLACE; I was at PLACE; Cargo ID looked wrong; I verified CARGO; Need help at PLACE; Follow me; Suspect PLAYER. Start smaller if usability requires. Select from validated room entities/places, not arbitrary text; server assigns author slot, timestamp, event ID and audience, validates phase, limits rate and retained count, prevents spoofing, allows local mute/report as appropriate. Do not auto-check claim truth against hidden data or expose privileged autocomplete. Make author/claim type clear with text and symbols; no required voice/free-text. Private and shared observations remain distinct. Use existing per-seat views. Add protocol types and tests, server handler, proposed client/ui/claims.tsx, evidence sheet and mobile control layout; document UX in [UI/UX](game-ui-ux.md).
+
+Compare current 25s voting/20s pier closure against Harbor Office interaction (candidate 8–12s, one authorized player, once per round, no global freeze or forced closure). Log returns a partial time window/station, not actor identity. A system fact can be exact within its authorized scope; don't fabricate misleading facts merely to make evidence ambiguous. Define cancellation if actor leaves range, disconnects or phase changes; no duplicate token/commit on retries. Both roles may investigate when eligible. Compare evidence-to-claim latency, audit use and decisions, repair opportunity and whether Crew is penalized for investigation. Later compare team token separately. Retain original audit as baseline. No elimination or unavoidable punishment.
+
+## E2/E3 — proactive Smuggler
+
+Keep legitimate work available to both roles; reward timing, opportunity and deception rather than obvious station camping. Test one new sabotage (manifest smudge, temporary pier jam, or misleading route marker), then a budget comparison (candidate 4 points, swap 2, alternate 1). Each requires opportunity, bounded duration, partial trace, recovery, cooldown and server authorization. Preserve neutral public animations. Check dominant strategies, intentional stalling, accidental role tells, and clarity of counterplay. Do not introduce all four abilities at once.
+
+Conditional later hybrid win variant: timeout OR two unresolved corruption strikes. Define a provisional loaded state, a visible 15s candidate verification window with inspection/recovery, committed valid vs corrupted cargo, strike cap and mutually exclusive outcome precedence. Current load rule blocks invalid seals; deliberately specify revised validation, target count, recovery and atomic commit before implementing. Do not allow unverified cargo to count toward Crew victory; resolve simultaneous timeout/delivery/strike deterministically. Show why result occurred, test both wins, ties/edge timing, disconnect and replay. Reject variant if it makes onboarding or fairness worse. Not a P0 requirement.
+
+## Example round (illustrative, not current gameplay)
+
+After shared intro, Ayu fetches a crate while Bima reads manifest and Noor prepares a pier. Ayu takes a short route and sees Noor near a stamp. A later inspection exposes a mismatch, not a culprit. Ayu claims she saw Noor; Noor states she was preparing the pier. Bima spends time at Harbor Office and finds a station time window, not an identity. The group decides whether to shadow a suspect or continue cargo. Sari, actually Smuggler, did legitimate work earlier and used a quieter route for sabotage. Sari may make a false claim or support an audit that directs attention elsewhere. Both teams keep meaningful actions after suspicion arises; no player is eliminated. This example assumes multiple candidate variants together for explaining the experience, not for initial A/B tests.
+
+## Release boundaries
+
+See [playtesting](playtesting.md#stage-two-experiment-protocol), [bot plan](bots.md#stage-two-implementation-gates), [level design](level-design.md#stage-two-information-topology). Promote only measured improvements; retain original controls and settings, mobile targets, reconnect/role privacy, resource caps and rollbacks. No engine rewrite, WebGPU/WASM rewrite, LLM/RL production bots, mandatory voice, many new roles or large map packs absent a measured need.

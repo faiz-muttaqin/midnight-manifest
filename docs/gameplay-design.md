@@ -37,3 +37,7 @@ Test roughly 4–5, 5–7, 7–8 minute conditions as workload experiments, not 
 ## Invariants and test cases
 
 Server owns job progress, cargo ownership, proximity, valid role, charges, time, votes, evidence and outcomes. No duplicate loads or negative charges; reconnect restores current phase and held cargo; timeouts release abandoned jobs. Filter hidden data by recipient; results reveal roles only after round. Validate 4/6/8-player configurations, both win paths, ties, no-vote, disconnection, malicious or duplicate action and late action. Do not infer balance from one group or win rate alone. Compare baseline and one variation using [playtesting.md](playtesting.md).
+
+## Stage-two design decisions
+
+See [advanced gameplay plan](advanced-gameplay-plan.md) for the current sequence, concrete variants, failure modes and test dependencies. Keep existing round rules as baseline. Use shared pre-shift intro, then separately compare seat-scaled cargo count and optional job assistance. Keep timeout-only Smuggler win during these tests. The hybrid corrupted cargo condition is a later conditional experiment, requiring explicit provisional load/recovery/commit states because current load rejects invalid seals. Prefer Harbor Office partial audit as the first audit candidate, compared against existing vote/closure. Claims are unverified; system facts are accurate within authorized scope. No new behavior is established by this plan.

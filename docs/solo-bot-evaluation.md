@@ -46,3 +46,7 @@ The larger Canal layout increased the time to the first delivery in this scenari
 5. **P1 — Compare a cargo workload variant.** After pacing and an all-human baseline are measured, test one feature-flagged workload change at a time on each map. Preserve the existing layout and rules as a comparison.
 
 The wider release checklist, network/load measurements, and optional voice roadmap remain in [playtesting](playtesting.md) and [delivery](delivery.md).
+
+## Stage-two follow-up (proposal; historical results unchanged)
+
+The [advanced gameplay plan](advanced-gameplay-plan.md) extends the decisions above: synchronize role intro before clock starts, compare arrival-based reaction timing separately, and expand the measurement harness before scaling cargo count or optional job dependencies. The original 60-round idle-human result remains a regression fixture, not an estimate of active human role balance. Record paired seeds, per-seat active policies and post-arrival timing; keep human and bot metrics separate. Do not label the issue fixed just because the simulated duration increases.
