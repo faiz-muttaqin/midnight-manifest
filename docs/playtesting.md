@@ -88,3 +88,7 @@ F0: evaluate 3D avatar front/side/back/diagonal recognition at actual play zoom 
 ## Owner feedback regression case
 
 [OWNER-PLAY-001](review-owner-gameplay-2026-12-09.md) is a 15s displayed final delivery with a human Smuggler and reported bot Crew. Config unknown. G0d adds a role-specific meaningful opportunity and real-workflow review to G0 pacing. Record first/last deliveries, route/work/idle split, station queues, opportunity to act/sabotage/witness/recover, actual actions and outcomes for each role. Separate human Smuggler from Crew proxy and all-human cohorts, compare one factor with baseline, quantify early <30s finishes. Human fun/agency and comprehension are gates; no duration-only success or forced waiting. A3 baseline remains outstanding.
+
+## G0d task-depth comparisons
+
+Use [TL-X0–X7](research/maritime/reports/R-SYS-task-interactions.md): pin current defaults and exact bot/arrival/order/jobs/investigation/sabotage profiles, distinguish #33 etiquette, direct manifest vs optional staging, verify, cart, and later separate disruptions. Record meaningful alternatives, understanding, correction/recovery, human agency in both roles, work/walk/wait (do not count observing as boredom), voluntary replay and device/input/performance. Human A3 required; branch simulator durations and win rates do not establish fun. No production load testing without approval.

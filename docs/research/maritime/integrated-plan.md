@@ -1,13 +1,13 @@
 # Integrated development plan v0 (R-INT)
 
-Orchestrator synthesis, 2026-12-09. Base: `main` at `5d80fae`. Inputs: owner review [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md), orchestrator review [G0](../../review-ui-gameplay-2026-12-09.md), research reports [R-BENCH](reports/R-BENCH.md), [R-LEARN](reports/R-LEARN.md), [R-OPS-01](reports/R-OPS-01.md) (submitted, independent review R-QA-01 queued), G0 evidence (PR #33, 3,456 simulated rounds, `docs/g0-pacing-report.md` once merged), E2 evidence (PR #34, 1,080 simulated rounds), and an independent orchestrator re-run plus browser play. Everything below is a plan with screening hypotheses, not shipped rules. Defaults change only with owner approval after evidence.
+Orchestrator synthesis, 2026-12-09. Base: `main` at `5d80fae`, revised at `0421b07` (v0.1) after the [R-SYS task library](reports/R-SYS-task-interactions.md) and at `6448eb1` (v0.2) after [R-QA-01](reports/R-QA-01.md). Inputs: owner review [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md), orchestrator review [G0](../../review-ui-gameplay-2026-12-09.md), research reports [R-BENCH](reports/R-BENCH.md), [R-LEARN](reports/R-LEARN.md), [R-OPS-01](reports/R-OPS-01.md) (submitted, independent review R-QA-01 queued), G0 evidence (PR #33, 3,456 simulated rounds, `docs/g0-pacing-report.md` once merged), E2 evidence (PR #34, 1,080 simulated rounds), and an independent orchestrator re-run plus browser play. Everything below is a plan with screening hypotheses, not shipped rules. Defaults change only with owner approval after evidence.
 
 ## 1. Diagnosis (what the evidence says)
 
 | Finding | Evidence | Strength |
 | --- | --- | --- |
 | The default shift ends in seconds: median 15 to 24 s, almost every round under 30 s | G0 suite (432 default rounds), orchestrator re-run, owner screenshot (0:15), orchestrator browser play as Smuggler (0:14) | Strong for simulation and solo play; no all-human data |
-| The cause is work content: three independent fetch, inspect and load chains run in parallel; any pier accepts any crate; about 40 seat-seconds of work per shift | Code, G0 timing breakdown, R-BENCH C.3 | Strong |
+| The cause is work content: three independent fetch, inspect and load chains run in parallel; any pier accepts any crate; about 40 seat-seconds of work per shift | Code, G0 timing breakdown, R-BENCH C.3 | Strong for the code and simulation; untested with people |
 | Bot etiquette (yield to a nearer human) gives a cooperative human Crew 3 to 4 meaningful steps instead of 0 to 2, but does not help a human who is not already nearest | G0 suite, orchestrator re-run and browser play | Medium (proxy is a bot brain) |
 | Arrival waves lengthen rounds to about 170 s but leave every seat about 90% idle | G0 suite, orchestrator re-run | Strong (simulation) |
 | Destination orders add 1 to 3 s because bots never mis-route | G0 suite | Medium |
@@ -17,15 +17,17 @@ Orchestrator synthesis, 2026-12-09. Base: `main` at `5d80fae`. Inputs: owner rev
 
 Conclusion: the short round is a **work-content and agency failure**, not a timing or difficulty problem. Slowing bots, adding waiting or multiplying crates would hide it.
 
+Review status: [R-QA-01](reports/R-QA-01.md) accepted all four reports with corrections. Two corrections change this plan. R-BENCH's executive order put demand waves first; the G0 evidence above supersedes that step, so waves are not the first change. "Bounded bot share" is a proposal without a source. Open question from the review: R-BENCH places shared capacity (O3) last while R-OPS-01 ranks the shared scale (P3) second; PR #42 now shows capacity alone adds queueing but no choice, which favours R-BENCH's caution.
+
 ## 2. Design principles (decisions with evidence)
 
 | ID | Principle | Evidence | Consequence |
 | --- | --- | --- | --- |
 | DP1 | Change the work, not the duration. Duration is an outcome, not a target. | R-BENCH executive decision, C.2 anti-patterns 1 to 3; owner G0d rules | Waves alone are rejected as a fix. No minimum-duration timers. |
-| DP2 | Agency before difficulty. Bots yield to a nearer human and take a bounded share while a human can work. | R-LEARN 3, 6.2 rules 1 and 2, targets T2, T4 | Etiquette ships on by default (PR #33). Bounded share is the next bot change. |
+| DP2 | Agency before difficulty. Bots yield to a nearer human (one preprint, S27) and, as a proposal without a source, take a bounded share while a human can work. | R-LEARN 3 and 6.2 (yield); bounded share is R-LEARN hypothesis H3 and target T4, not evidence (R-QA-01) | Etiquette ships on by default (PR #33). Bounded share is tested as a proposal (PR #38). |
 | DP3 | Make the chains meet at one shared constraint that offers a real choice. | R-OPS-01 card P3; R-BENCH P-03, P-08 | Shared scale with quick or full check is the first rule experiment. |
 | DP4 | Crates must differ so the right trip is a decision. | R-OPS-01 card P1; R-BENCH P-07 | Lot tags and destinations build on G0 orders. |
-| DP5 | One warned, recoverable outside problem per shift; never constant crisis. | R-OPS-01 card P6; R-BENCH P-04, P-14 | Tide window experiment, kept separate from sabotage. |
+| DP5 | One recoverable outside problem per shift; never constant crisis. The warning is a design choice to test, not a sourced finding. | R-OPS-01 card P6 (one SEA case plus non-SEA analogues); R-BENCH P-04, P-14 ("not constant crisis" is supported) | Tide window experiment, kept separate from sabotage. |
 | DP6 | The Smuggler needs several plausible windows and a consequence that Crew choices create; suspicion rests on evidence, not demeanour. | R-LEARN 4.4 and section 5; R-BENCH P-13; R-OPS-01 P3 Smuggler row | A skipped full check is the Smuggler's main opportunity. Target T13. |
 | DP7 | Calibrate by measured outcomes. No fixed ladder rate. | R-LEARN section 1 and 6.1 | Difficulty vector, one dimension per change, T1 to T15. |
 | DP8 | Keep originality and cultural care: transfer principles, not layouts or art; fictional lots and timings, labelled as such. | R-BENCH Part C; R-OPS-01 caveats; research guidelines | No copied mechanics wholesale; no era claims in game text. |
@@ -53,9 +55,11 @@ Each item is its own PR and lobby toggle, measured against the default with pair
 | 1a | G0 foundation: etiquette (default on), waves and orders (experiments) | d1-bots | PR #33 approved, merging |
 | 1b | E2 station jam, re-measured with waves; tune cooldown and duration | smuggler-agency | PR #34 on hold for combined evidence |
 | 1c | Bounded bot share (bot policy, default-on candidate) | d1-bots | Assigned |
-| 1d | Shared scale with quick or full check, with a consequence for smuggled crates (touches the win condition, owner decision) | d1-bots | Assigned |
+| 1d | Shared scale capacity only (one crate at a time, today's seal rules kept) | d1-bots | Assigned |
+| 1d2 | Quick or full check with a written scoring and goal contract (changes verification and how the Smuggler wins; owner decision before any default) | d1-bots | After 1d |
 | 1e | Tide window pier closure | visuals session | Assigned |
-| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Queued after 1d |
+| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Blocked until R-OPS-01 locates the P1 bases (F07 to F09) and reconciles wrong-pier loads with the R-SYS rule (no incorrect final dispatch without a scoring contract) |
+| 1f2 | Recoverable staging at the piers (R-SYS T05) and a bounded verify panel that keeps today's seal rules (R-SYS T03); shared handcart (T09) only if tests show walking dominates | next | Queued, conditional |
 | 1g | Port shift profile: the best combination of 1a to 1f, proposed to the owner as the new default | orchestrator | After 1a to 1f evidence |
 
 Screening targets for 1g (from R-LEARN section 7 and R-BENCH Q1 to Q5; hypotheses, not proof of fun):
@@ -68,7 +72,7 @@ Screening targets for 1g (from R-LEARN section 7 and R-BENCH Q1 to Q5; hypothese
 
 ### Phase 2: human evidence (A3)
 
-Run the R-LEARN protocol (section 8): 4 to 6 person sessions, both roles, desktop, Android and iPhone; record T1 to T11 and T13, three PXI mastery and three autonomy items, and the owner's G0d questions. Compare the default with the Port shift profile. Promote a default only with owner approval. Real-device checks (full screen, landscape, touch) and the production load test (owner approval, idle window) run in this phase.
+Start the A3 human baseline as early as people are available, in parallel with Phase 1, so the default and each experiment can be compared with real players (R-SYS validation section). Run the R-LEARN protocol (section 8): 4 to 6 person sessions, both roles, desktop, Android and iPhone; record T1 to T11 and T13, three PXI mastery and three autonomy items, and the owner's G0d questions. Compare the default with the Port shift profile. Promote a default only with owner approval. Real-device checks (full screen, landscape, touch) and the production load test (owner approval, idle window) run in this phase.
 
 ### Phase 3: campaign pre-production (S0 to S2)
 

@@ -59,3 +59,7 @@ Owner visual/timing preferences: initial C0 candidate 45s discussion / 15s vote 
 ## Maritime research and campaign handoff
 
 Read [maritime research program](docs/research/maritime/README.md) for owner-directed global port history, gameplay/asset and difficulty research, candidate two-mode campaign, specialist briefs, report templates, source catalog and separate research tracker. Research agents write scoped reports, not runtime changes; orchestrator owns integration and prioritization after owner selection. The 80–120 level idea and The Manifest name are proposals, not commitments or a rename. Preserve existing gameplay queue, implementation tracker and release gates. Do not claim agents assigned, sources examined, assets cleared or gameplay implemented without evidence.
+
+## Task-depth research handoff
+
+Read [reviewed core-loop and task library](docs/research/maritime/reports/R-SYS-task-interactions.md) before G0d implementation. Check concurrent PRs and current protocol; reuse existing manifest experiment if accepted, isolate staging/verify/cart, preserve controls and human gates. Do not lengthen rounds with idle waits or force every task into a minigame. Research proposals are not shipped rules.

@@ -60,3 +60,7 @@ These are not code packages, but releases and promotions depend on them.
 ## Parallel research (not shipped work)
 
 [Maritime research tracker](research/maritime/tracker.md) tracks the owner-directed campaign/port-history/asset research separately. Draft, catalog and role briefs are seeded; specialist work is unassigned. No new gameplay packages are authorized by that draft. Keep the existing queue and verification gates; orchestrator integrates accepted findings and owner-approved prototype scope in later PRs.
+
+## G0d task interaction research (proposal)
+
+[Core-loop and Task Design Library](research/maritime/reports/R-SYS-task-interactions.md) reviews both recent Deep Research directions, merged specialist reports #30–32, G0 v1 #33 and open E2 #34. At cfa05cf, R-INT #35 is merged and owns canonical ordering and research assignments. G0d remains a review/prototype hypothesis, not shipped behaviour. Validate manifest orders rather than implement again; isolate optional staging, verification, shared capacity, cart, waves and disruption. No promotion based only on duration; A3 human evidence remains required. See latest reconciliation in the report. No status promotion here.
