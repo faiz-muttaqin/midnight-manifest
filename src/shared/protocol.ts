@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 13
+export const VERSION = 14
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -57,9 +57,10 @@ export type Evidence = { crate: number; pier: Pier; reporter: string }
 
 /**
  * One line of the round story, revealed only on the results screen. Times are relative to the
- * round start. `slot` is the acting seat. For "audit", `pier` is the closed pier or null.
+ * round start. `slot` is the acting seat. For "audit", `pier` is the closed pier or null. "tide" (the tide
+ * closed `pier`) and "reopened" (the tide window ended) have no seat: the event belongs to the harbour.
  */
-export type StoryKind = "swap" | "found" | "shared" | "loaded" | "prepared" | "audit" | "meeting" | "returned" | "recalled" | "jammed" | "repaired"
+export type StoryKind = "swap" | "found" | "shared" | "loaded" | "prepared" | "audit" | "meeting" | "returned" | "recalled" | "jammed" | "repaired" | "tide" | "reopened"
 export type StoryEvent = {
   atMs: number; kind: StoryKind; slot: number | null; crate: number | null; pier: Pier | null
   /** The station of a jam or repair (E2). */
@@ -94,6 +95,13 @@ export type RoomView = {
   arrival: ArrivalId
   /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */
   orders: OrdersId
+  /** Fixed for the shift: no harbour event, or one seeded tide window that closes a pier (experiment P6). */
+  harbour: HarbourId
+  /**
+   * The tide window, public to every seat. "warning": the pier will close in `ms`. "closed": it reopens in `ms`.
+   * The closure itself also shows in `closedPier` and `remainingClosureMs`. Null before the warning and after reopening.
+   */
+  tide: { pier: Pier; stage: "warning" | "closed"; ms: number } | null
   /** Fixed for the shift: the default Weighhouse, or a shared scale that serves one crate at a time (experiment G0). */
   scale: ScaleId
   scaleState: ScaleState

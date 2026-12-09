@@ -107,6 +107,20 @@ export type OrdersId = "any" | "manifest"
 export const ORDERS: readonly OrdersId[] = ["any", "manifest"]
 
 /**
+ * Harbour events (experiment P6, option O5). `none` is the default. `tide` adds one public, seeded tide
+ * window per shift: a warning, then one pier is closed for a short time. The server owns the schedule, so
+ * no seat can trigger or delay it. Crates in hand stay valid and the pier reopens by itself.
+ */
+export type HarbourId = "none" | "tide"
+export const HARBOURS: readonly HarbourId[] = ["none", "tide"]
+/** How far ahead the HUD warns, and how long the pier stays closed. */
+export const TIDE_WARN_MS = 20_000
+export const TIDE_CLOSE_MS = 15_000
+/** The closure starts between these times after the shift begins, so never in the first 30 s and never near departure. */
+export const TIDE_EARLIEST_MS = 30_000
+export const TIDE_LATEST_MS = 120_000
+
+/**
  * Weighhouse variants (experiment G0, card P3, step B1). `single` is the default: an instant inspection with no
  * limit on how many seats use the Weighhouse at once. `shared` serves one crate at a time: an inspection is a
  * timed job at the scale (fictional duration), seats wait for a free scale, and the result is the same as before.

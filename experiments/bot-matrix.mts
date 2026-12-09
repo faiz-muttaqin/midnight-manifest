@@ -9,6 +9,7 @@
 //   npx tsx experiments/bot-matrix.mts jam --jam-table                (E2 evidence tables in Markdown instead of every round)
 //   npx tsx experiments/bot-matrix.mts parity --summary              (aggregate parity table instead of every round)
 //   npx tsx experiments/bot-matrix.mts g0 --summary                  (G0 pacing rows: waves, orders and bot etiquette, one row per cell)
+//   npx tsx experiments/bot-matrix.mts p6 --summary                  (P6 tide window rows, paired by seed against the same cell without it)
 //
 // D1 parity output: every round carries `trace` (an FNV-1a digest of every bot intent, in order, with its
 // timestamp), `waits` (arrival-to-action samples) and `stuckSeconds` (seconds a bot held a movement mask
@@ -31,6 +32,8 @@ type Config = {
   sabotage: "seals" | "jam"
   arrival: "start" | "waves"
   orders: "any" | "manifest"
+  /** Harbour event (P6). `none` is the default. Paired seeds give the same cargo, orders and bots, with and without the tide. */
+  harbour: "none" | "tide"
   /** Weighhouse variant (G0 card P3). The default is `single`. */
   scale: "single" | "shared" | "checks"
   /** Bot teammate etiquette (G0). The pre-G0 behaviour is `false`. */
@@ -46,6 +49,9 @@ type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; sabotage?: Config["sabotage"][]; seeds: number
   arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; shares?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
+  harbours?: Config["harbour"][]
+  /** P6 probe only: when the closure starts, in seconds after the shift begins. The rule is 30 to 120. Probes label themselves in the output. */
+  tideWindowS?: [number, number]
 }
 const SUITES: Record<string, Suite> = {
   smoke: { seats: [4, 5, 6, 7, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], seeds: 1 },
@@ -108,6 +114,27 @@ const SUITES: Record<string, Suite> = {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"], jobs: ["standard", "prep"],
     arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [true], policies: ["cooperative"], seeds: 3,
   },
+  // P6: the tide window alone and combined with waves and orders, against the same cell without it.
+  "p6-smoke": {
+    seats: [4], layouts: ["canals"], difficulties: ["normal"], cargo: ["baseline"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], harbours: ["none", "tide"], etiquette: [true], policies: ["cooperative"], seeds: 1,
+  },
+  p6: {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"],
+    arrivals: ["start", "waves"], orders: ["any", "manifest"], harbours: ["none", "tide"], etiquette: [true], policies: ["idle", "cooperative"], seeds: 3,
+  },
+  // P6 probes, outside the rule's 30 to 120 s window, to show what the closure does when it lands during work.
+  // Default rounds end by about 25 s and wave rounds are busy only around each wave, so the rule's window often misses the work.
+  "p6-probe-start": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"],
+    arrivals: ["start"], orders: ["any", "manifest"], harbours: ["none", "tide"], etiquette: [true], policies: ["idle", "cooperative"], seeds: 3,
+    tideWindowS: [20, 35],
+  },
+  "p6-probe-waves": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"],
+    arrivals: ["waves"], orders: ["any", "manifest"], harbours: ["none", "tide"], etiquette: [true], policies: ["idle", "cooperative"], seeds: 3,
+    tideWindowS: [65, 100],
+  },
   g0: {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline", "scaled"],
     arrivals: ["start", "waves"], orders: ["any", "manifest"], etiquette: [false, true], policies: ["idle", "cooperative"], seeds: 3,
@@ -138,8 +165,10 @@ if (!process.argv.includes("--worker")) {
   }
   if (process.argv.includes("--jam-table")) console.log(jamTables(rounds as any[]))
   else if (process.argv.includes("--summary")) {
-    const summary = suiteName.startsWith("g0") ? summariseG0(rounds as any[]) : summarise(rounds as any[])
-    console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, ...summary }, null, 1))
+    const summary = suiteName.startsWith("g0") ? summariseG0(rounds as any[])
+      : suiteName.startsWith("p6") ? summariseP6(rounds as any[]) : summarise(rounds as any[])
+    const window = suiteName.startsWith("p6") ? { tideWindowS: suite.tideWindowS ?? "rule: 30 to 120" } : {}
+    console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, ...window, ...summary }, null, 1))
   }
   else console.log(JSON.stringify({ suite: suiteName, commit, node: process.version, rounds }, null, 1))
 } else {
@@ -350,6 +379,88 @@ function summariseG0(rounds: any[]) {
   return { rounds: rounds.length, breakdown, rows: out }
 }
 
+/**
+ * P6 rows: one per harbour, arrival, orders, seats, layout, human role and proxy policy. Every tide round is paired with
+ * the same cell and seed without the tide, so the round-length delta compares identical cargo, orders and bots.
+ */
+function summariseP6(rounds: any[]) {
+  const cell = (round: any) => [round.arrival, round.orders, round.cargo, round.seats, round.layout,
+    round.smugglerSeat === 0 ? "human-smuggler" : "human-crew", round.policy].join("|")
+  const baseline = new Map<string, any>()
+  for (const round of rounds) if (round.harbour === "none") baseline.set(cell(round) + "|" + round.seed + "|" + round.smugglerSeat, round)
+  const rows = new Map<string, any[]>()
+  for (const round of rounds) rows.set(round.harbour + "|" + cell(round), [...(rows.get(round.harbour + "|" + cell(round)) ?? []), round])
+  const round1 = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
+  const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null
+  const sum = (group: any[], key: string) => group.reduce((total, round) => total + (round[key] ?? 0), 0)
+  const out = [...rows.entries()].map(([key, group]) => {
+    const [harbour, arrival, orders, cargo, seats, layout, humanRole, policy] = key.split("|")
+    const seconds = group.map((round) => round.seconds as number)
+    const fired = group.filter((round) => round.tideFired)
+    const paired = (list: any[]) => list.flatMap((round) => {
+      const other = baseline.get(cell(round) + "|" + round.seed + "|" + round.smugglerSeat)
+      return other ? [round.seconds - other.seconds] : []
+    })
+    const deltas = paired(group)
+    const firedDeltas = paired(fired)
+    return {
+      harbour, arrival, orders, cargo, seats: Number(seats), layout, humanRole, policy, rounds: group.length,
+      crewWins: group.filter((round) => round.winner === "crew").length,
+      p10: round1(percentile(seconds, .1)), median: round1(percentile(seconds, .5)), p90: round1(percentile(seconds, .9)),
+      under30: group.filter((round) => round.seconds < 30).length,
+      fired: fired.length,
+      firedAtS: mean(fired.map((round) => round.tideAtS)),
+      deltaMedianS: harbour === "tide" ? round1(percentile(deltas, .5)) : null,
+      deltaMeanS: harbour === "tide" ? mean(deltas) : null,
+      firedDeltaMedianS: harbour === "tide" ? round1(percentile(firedDeltas, .5)) : null,
+      firedDeltaMeanS: harbour === "tide" ? mean(firedDeltas) : null,
+      firedDeltaMaxS: harbour === "tide" && firedDeltas.length ? round1(Math.max(...firedDeltas)) : null,
+      // Verified crates held at some point while the pier was shut, and what each seat-and-crate did next.
+      decisions: sum(fired, "tideReroutes") + sum(fired, "tideHolds") + sum(fired, "tideForcedHolds"),
+      reroutes: sum(fired, "tideReroutes"), holds: sum(fired, "tideHolds"), forcedHolds: sum(fired, "tideForcedHolds"),
+      roundsWithDecision: fired.filter((round) => round.tideReroutes + round.tideHolds + round.tideForcedHolds > 0).length,
+      seatSecondsWaiting: round1(sum(fired, "tideSeatWaitS")),
+      closureWithSwap: fired.filter((round) => round.tideSwaps > 0).length,
+      closureWithAudit: fired.filter((round) => round.tideAudit).length,
+      lostCrates: sum(fired, "tideLostCrates"),
+      roundEndedInClosure: fired.filter((round) => round.tideEndedOpen === false).length,
+      stuckSeconds: sum(group, "stuckSeconds"),
+    }
+  })
+  // Pooled over layouts, human roles and proxy policies: one row per harbour, arrival, orders and seat count, then without the seat split.
+  const pool = (keyOf: (round: any) => string) => {
+    const groups = new Map<string, any[]>()
+    for (const round of rounds) groups.set(keyOf(round), [...(groups.get(keyOf(round)) ?? []), round])
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, group]) => {
+      const seconds = group.map((round) => round.seconds as number)
+      const fired = group.filter((round) => round.tideFired)
+      const firedDeltas = fired.flatMap((round) => {
+        const other = baseline.get(cell(round) + "|" + round.seed + "|" + round.smugglerSeat)
+        return other ? [round.seconds - other.seconds] : []
+      })
+      return {
+        key, rounds: group.length, crewWins: group.filter((round) => round.winner === "crew").length,
+        p10: round1(percentile(seconds, .1)), median: round1(percentile(seconds, .5)), p90: round1(percentile(seconds, .9)),
+        under30: group.filter((round) => round.seconds < 30).length,
+        fired: fired.length,
+        firedWithDecision: fired.filter((round) => round.tideReroutes + round.tideHolds + round.tideForcedHolds > 0).length,
+        firedDeltaMeanS: mean(firedDeltas), firedDeltaMedianS: round1(percentile(firedDeltas, .5)),
+        firedDeltaP90S: round1(percentile(firedDeltas, .9)), firedDeltaMaxS: firedDeltas.length ? round1(Math.max(...firedDeltas)) : null,
+        reroutes: sum(fired, "tideReroutes"), holds: sum(fired, "tideHolds"), forcedHolds: sum(fired, "tideForcedHolds"),
+        seatSecondsWaiting: round1(sum(fired, "tideSeatWaitS")),
+        closureWithSwap: fired.filter((round) => round.tideSwaps > 0).length,
+        closureWithAudit: fired.filter((round) => round.tideAudit).length,
+        lostCrates: sum(fired, "tideLostCrates"),
+        roundEndedInClosure: fired.filter((round) => round.tideEndedOpen === false).length,
+      }
+    })
+  }
+  const pooled = pool((round) => [round.harbour, round.arrival, round.orders, round.seats].join("|"))
+  const pooledAll = pool((round) => [round.harbour, round.arrival, round.orders].join("|"))
+  const pooledLayout = pool((round) => [round.harbour, round.arrival, round.orders, round.layout].join("|"))
+  return { rounds: rounds.length, pooledAll, pooled, pooledLayout, rows: out }
+}
+
 async function runWorker(suite: Suite) {
   const { Server, matchMaker } = await import("@colyseus/core")
   const { Client } = await import("@colyseus/sdk")
@@ -367,6 +478,9 @@ async function runWorker(suite: Suite) {
     time = 10_000
     selected = 0
     destinationSeed = 1
+    /** Seeds the tide window (P6), apart from the destination seed so a tide round shares its cargo with its baseline. */
+    tideSeed = 1
+    tideWindowS: [number, number] = [30, 120]
     /** The seat that stands in for a human with a bot brain. Other seats' views must still show it as a human. */
     proxySlot: number | null = null
     protected now() { return this.time }
@@ -386,6 +500,11 @@ async function runWorker(suite: Suite) {
         ;[piers[index], piers[other]] = [piers[other], piers[index]]
       }
       return piers
+    }
+    protected chooseTide() {
+      const seed = (Math.imul(this.tideSeed, 1664525) + 1013904223) >>> 0
+      const [from, to] = this.tideWindowS
+      return { pier: ((seed >>> 8) % 2 === 0 ? "west" : "east") as "west" | "east", startMs: (from + (seed >>> 4) % (to - from + 1)) * 1_000 }
     }
     protected viewFor(me: any) {
       const view = super.viewFor(me)
@@ -450,11 +569,12 @@ async function runWorker(suite: Suite) {
     for (const layout of suite.layouts) for (const difficulty of suite.difficulties) for (const cargo of suite.cargo ?? ["baseline"])
       for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
       for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
-      for (const etiquette of suite.etiquette ?? [false]) for (const share of suite.shares ?? [false]) for (const scale of suite.scales ?? ["single"]) for (const sabotage of suite.sabotage ?? ["seals"]) {
+      for (const etiquette of suite.etiquette ?? [false]) for (const share of suite.shares ?? [false]) for (const scale of suite.scales ?? ["single"]) for (const sabotage of suite.sabotage ?? ["seals"])
+      for (const harbour of suite.harbours ?? ["none"] as Config["harbour"][]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, etiquette, share, sabotage, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, harbour, etiquette, share, sabotage, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -473,9 +593,12 @@ async function runWorker(suite: Suite) {
     room.configureJobs(host, config.jobs)
     room.configureArrival(host, config.arrival)
     room.configureOrders(host, config.orders)
+    room.configureHarbour(host, config.harbour)
     room.configureSabotage(host, config.sabotage)
     room.configureScale(host, config.scale)
     room.destinationSeed = config.seed * 7919 + config.smugglerSeat
+    room.tideSeed = config.seed * 104729 + config.smugglerSeat
+    room.tideWindowS = suite.tideWindowS ?? [30, 120]
     const roster = [...room.players.values()]
     assert.equal(roster.length, config.seats)
     const human = roster.find((player: any) => !player.bot)
@@ -544,6 +667,9 @@ async function runWorker(suite: Suite) {
     smugglerTakes = 0
     smugglerAttempts = 0
     tracking = true
+    // P6: verified crates held while the tide kept a pier shut, with what the crate's order allowed, and seat time spent waiting.
+    const tideSeen = new Map<number, { destination: string | null }>()
+    let tideWaitMs = 0
     const idleTicks = new Map<number, number>()
     const activeTicks = new Map<number, number>()
     const lastAt = new Map<number, { x: number; z: number }>()
@@ -561,6 +687,14 @@ async function runWorker(suite: Suite) {
       if (config.policy === "hoarder" && room.phase === "shift") hoard(human, level)
       actedTick.clear()
       room.tick()
+      if (room.tide?.stage === "closed" && room.closure && room.phase === "shift") {
+        for (const player of room.players.values()) {
+          const crate = player.carry === null ? null : room.cargo[player.carry]
+          if (!crate || !crate.checked || crate.seal !== crate.expectedSeal) continue
+          if (!tideSeen.has(crate.id)) tideSeen.set(crate.id, { destination: crate.destination })
+          if (within(player.position, level.piers[room.tide.pier])) tideWaitMs += TICK_MS
+        }
+      }
       if (config.scale !== "single" && room.phase === "shift") {
         const using = [...room.players.values()].find((player: any) => player.job &&
           (player.job.action === "check" || player.job.action === "quick" || player.job.action === "full"))
@@ -665,8 +799,37 @@ async function runWorker(suite: Suite) {
     }
     const botSlots = roster.filter((player: any) => player.slot !== human.slot).map((player: any) => player.slot as number)
     const botFirst = botSlots.map((slot: number) => firstBySeat.get(slot)).filter((value: number | undefined): value is number => value !== undefined)
+    // P6: what the tide did this round, read from the round story and the per-tick record above.
+    const tideLine = story.find((line) => line.kind === "tide") as { atMs: number; pier: string } | undefined
+    const reopenLine = story.find((line) => line.kind === "reopened") as { atMs: number } | undefined
+    const tideFrom = tideLine ? tideLine.atMs : null
+    const tideTo = tideLine ? (reopenLine ? reopenLine.atMs : room.time - start) : null
+    let tideReroutes = 0, tideHolds = 0, tideForcedHolds = 0, tideLostCrates = 0
+    if (tideLine && tideFrom !== null && tideTo !== null) {
+      for (const [id, seen] of tideSeen) {
+        const load = loads.find((line: any) => line.crate === id) as { atMs: number; pier: string | null } | undefined
+        // A choice exists only for an unordered crate: load at the open pier now (reroute) or after the reopening (hold).
+        // A crate ordered to the closed pier can only wait (forced). One ordered to the open pier is not affected.
+        if (!load) tideLostCrates++
+        else if (seen.destination === tideLine.pier) tideForcedHolds++
+        else if (seen.destination !== null) continue
+        else if (load.atMs < tideTo && load.pier !== tideLine.pier) tideReroutes++
+        else tideHolds++
+      }
+    }
+    const tideSwaps = tideFrom === null || tideTo === null ? 0
+      : story.filter((line) => line.kind === "swap" && line.atMs >= tideFrom - 20_000 && line.atMs <= tideTo).length
     const result = {
       ...config,
+      tideFired: tideLine !== undefined,
+      tideAtS: tideFrom === null ? null : tideFrom / 1000,
+      tidePier: tideLine?.pier ?? null,
+      tideReroutes, tideHolds, tideForcedHolds, tideLostCrates,
+      tideSeatWaitS: Math.round(tideWaitMs / 100) / 10,
+      tideSwaps,
+      tideAudit: tideFrom !== null && tideTo !== null &&
+        story.some((line) => (line.kind === "audit" || line.kind === "meeting") && line.atMs >= tideFrom - 20_000 && line.atMs <= tideTo),
+      tideEndedOpen: tideLine ? reopenLine !== undefined : null,
       winner: room.result.winner,
       crates: room.cargo.length,
       seconds: (room.time - start) / 1000,

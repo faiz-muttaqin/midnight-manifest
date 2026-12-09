@@ -17,6 +17,8 @@ export type Frame = {
   crates: CrateView[]
   ownSlot: number
   closedPier?: Pier | null
+  /** The tide window (P6): rising water marks the pier that is about to close, and stays while it is shut. */
+  tide?: { pier: Pier; stage: "warning" | "closed" } | null
   /** Jammed stations (E2). Each gets a cross marker and a "jammed" station label. */
   jammed?: readonly StationId[]
   /** Display names by slot, drawn as name tags above avatars. */
@@ -258,6 +260,9 @@ export class MarketScene {
   /** Boxes of the labels placed this pass, reused so camera moves do not allocate arrays. */
   private taken: Box[] = []
   private closed: Record<Pier, Group>
+  private tideMarks: Record<Pier, Group>
+  /** One material shared by both tide sheets: only one pier is ever marked at a time. */
+  private tideSheet = new MeshBasicMaterial({ color: "#7fd0f0", transparent: true, opacity: .26, depthWrite: false })
   private jamMarks: Record<StationId, Group>
   private jamLabels = {} as Record<StationId, { entry: LabelEntry; text: string }>
   private jamShown = new Set<StationId>()
@@ -306,6 +311,7 @@ export class MarketScene {
     this.focus.visible = false
     this.scene.add(this.focus)
     this.closed = { west: this.makeBarrier(piers.west), east: this.makeBarrier(piers.east) }
+    this.tideMarks = { west: this.makeTideMark(piers.west), east: this.makeTideMark(piers.east) }
     this.jamMarks = Object.fromEntries(STATIONS.map((station) => [station, this.makeJamMark(stationPoint(layout, station))])) as Record<StationId, Group>
     this.addLabel("Warehouse", warehouse)
     if (layout.id === "canals") {
@@ -330,6 +336,19 @@ export class MarketScene {
     part(barrier, box, "#784447", [pier.x + .7, .22, pier.z], [.1, .45, .15])
     this.scene.add(barrier)
     return barrier
+  }
+
+  /** Water over the pier approach: a pale flat sheet with wave stripes, so the warning reads by shape as well as colour. */
+  private makeTideMark(pier: Point) {
+    const mark = new Group()
+    const sheet = new Mesh(new PlaneGeometry(2.3, 1.7), this.tideSheet)
+    sheet.rotation.x = -Math.PI / 2
+    sheet.position.set(pier.x, .035, pier.z)
+    mark.add(sheet)
+    for (const offset of [-.45, 0, .45]) part(mark, box, "#e6f6ff", [pier.x, .045, pier.z + offset], [1.7, .012, .06])
+    mark.visible = false
+    this.scene.add(mark)
+    return mark
   }
 
   /** A cross on a post in front of a jammed station. A shape, not a colour, so it reads without colour vision. */
@@ -710,6 +729,12 @@ export class MarketScene {
     if (!still) this.ripples.position.x = Math.sin(this.clock * .0004) * .35
     this.closed.west.visible = frame.closedPier === "west"
     this.closed.east.visible = frame.closedPier === "east"
+    for (const pier of PIERS_LIST) {
+      const mark = this.tideMarks[pier]
+      mark.visible = frame.tide?.pier === pier
+      // The sheet is fainter while the water is only rising, and fuller once the pier is closed.
+      if (mark.visible) this.tideSheet.opacity = frame.tide?.stage === "closed" ? .42 : .22
+    }
     this.showJams(frame.jammed ?? [])
     this.renderer.render(this.scene, this.camera)
   }

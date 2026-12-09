@@ -38,7 +38,7 @@ Use temporary random session/round IDs, build + variant IDs, group size, coarse 
 
 Definitions: first meaningful action = first server-confirmed nontrivial job/action after round start; idle = active player-minutes without motion/action (classify observed watching separately, exclude background/offline); miss rate = rejected attempts / attempted interactions; correction distance = predicted-to-authoritative delta; evidence latency = sabotage-to-discovery-to-sharing; rematch rate = next round started / completed eligible rounds (also ask individual intent). Use aggregate social proximity, not raw location trails.
 
-`round_start` is sent when the shared role intro ends and the departure clock starts. It records `introMs`, the layout ID, the `cargoProfile` and crate count, and, for games with bots, the `botSeats` count and `botDifficulty`. Use these fields when comparing modes. Bot actions are excluded from individual action metrics. Round totals still include deliveries completed by bots. Display names stay out of telemetry.
+`round_start` is sent when the shared role intro ends and the departure clock starts. It records `introMs`, the layout ID, the `cargoProfile` and crate count, and, for games with bots, the `botSeats` count and `botDifficulty`. With the harbour event experiment (P6) it also records `harbour`, and `harbour_event` records `warning`, `closed` and `reopened` with the pier. Use these fields when comparing modes. Bot actions are excluded from individual action metrics. Round totals still include deliveries completed by bots. Display names stay out of telemetry.
 
 ## Release checks
 
