@@ -158,12 +158,36 @@ journalctl -u midnight-manifest --since "1 hour ago"
 
 nginx writes to `/var/log/nginx/access.log` and `/var/log/nginx/error.log`. Requests to `/health` are not written to the access log.
 
+## Telemetry files and retention
+
+Telemetry is off unless `TELEMETRY_DIR` is set in `.env`. When it is set, the server appends anonymous events as JSON Lines to `events-YYYY-MM-DD.jsonl` in that directory, one file per UTC day, mode 0600 in a directory created with mode 0700. The events carry no names, session IDs, IP addresses, positions, join codes or free text (see [playtesting](playtesting.md#port-shift-playtest)). Turning it on for the live site is an owner decision (DEC-019). The service reads `.env` when it starts, so restart it when `/health` shows `"rooms":0`.
+
+**Where the files live on the production host.** Not decided until telemetry is switched on. Use a directory outside the repository, owned by the service user and not served by nginx, for example `/var/lib/midnight-manifest/telemetry` with mode 0750. This section is updated with the actual path when it is set. The service unit uses `ProtectSystem=full`, which leaves `/var` and `/root` writable.
+
+**Retention: a rolling 7 days (DEC-020).** Raw files are kept for 7 days and no longer. `deploy/prune-telemetry.sh` deletes `events-YYYY-MM-DD.jsonl` files whose file-name date is more than 7 days before today (UTC). It goes by the name, never by modification time. With today 2026-12-10, `events-2026-12-02.jsonl` is removed and `events-2026-12-03.jsonl` is kept. It never touches other files, symbolic links, directories or other names, does nothing when `TELEMETRY_DIR` is unset, and logs how many files it removed. A daily systemd timer runs it at 00:10 UTC (`deploy/midnight-manifest-prune.timer`, with `deploy/midnight-manifest-prune.service`, which reads `TELEMETRY_DIR` from `.env`). Longer-lived aggregates come from `experiments/playtest-report.mts --aggregate`, which writes counts and statistics only.
+
+Install the timer together with turning telemetry on, then run the script once by hand. On day one it must remove nothing:
+
+```sh
+cd /root/projects/midnight-manifest
+install -m 0644 deploy/midnight-manifest-prune.service deploy/midnight-manifest-prune.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now midnight-manifest-prune.timer
+systemctl list-timers midnight-manifest-prune.timer
+systemctl start midnight-manifest-prune.service   # one run by hand, with TELEMETRY_DIR from .env
+journalctl -u midnight-manifest-prune --since today   # expect: removed 0 file(s)
+```
+
+`deploy.sh` does not install the timer. To check a date without deleting anything, use `--dry-run` and `--today YYYY-MM-DD`.
+
+**Delete by hand.** Remove one day with `rm "$TELEMETRY_DIR/events-2026-12-02.jsonl"`, or everything with `rm "$TELEMETRY_DIR"/events-*.jsonl`. To stop recording, empty `TELEMETRY_DIR` in `.env` and restart the service when `"rooms":0`. Existing files stay until they are pruned or deleted.
+
 ## Limits
 
 - Rooms and matches are held in memory. A restart or deployment ends every match in progress and clears all rooms. Players must create a new room.
 - `MAX_ROOMS` caps the rooms in one process. Set it from load-test results. The alpha targets in [engineering notes](engineering.md#deployment-and-verification) need measurement on this host.
 - `MIN_PLAYERS` sets how many players a room needs to start. Use `2` only for test sessions. The service reads `.env` when it starts, so run `systemctl restart midnight-manifest` after changing it.
 - The service runs as one process on one host. There is no horizontal scaling and no shared state between processes.
-- `/health` currently returns only `{"status":"ok"}`. Until the server reports the build, `deploy.sh` checks the status but cannot confirm which build is serving traffic.
+- `/health` returns `{"status":"ok","build":"<short sha>","uptimeS":...,"rooms":...,"maxRooms":...}`. `deploy.sh` and the verification steps read the build and the room count from it. Check `"rooms":0` before any restart or deploy.
 - `deploy.sh` never changes nginx. If no nginx site proxies to port 2567, the script prints a reminder.
 - Do not edit files on the server. `deploy.sh` refuses to deploy when tracked files have local changes.

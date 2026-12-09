@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily prune of Midnight Manifest raw telemetry (7 day retention, DEC-020)
+
+[Timer]
+# Shortly after 00:00 UTC, so yesterday's file is complete and the oldest day has just aged out.
+OnCalendar=*-*-* 00:10:00 UTC
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,22 @@
+[Unit]
+Description=Delete Midnight Manifest raw telemetry files older than 7 days (DEC-020)
+Documentation=file:///root/projects/midnight-manifest/docs/deploy.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/projects/midnight-manifest
+# TELEMETRY_DIR comes from .env, like the game service. With it unset the script does nothing.
+EnvironmentFile=-/root/projects/midnight-manifest/.env
+ExecStart=/root/projects/midnight-manifest/deploy/prune-telemetry.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=midnight-manifest-prune
+
+# Hardening, as for the game service. ProtectSystem=full leaves /var and /root writable.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true

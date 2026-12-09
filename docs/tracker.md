@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-10, with PR #61 (A3 instrumentation). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-10, with the telemetry prune PR. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -61,6 +61,7 @@ Status values:
 
 These are not code packages, but releases and promotions depend on them.
 
+- Production telemetry (DEC-019, DEC-020): the instrumentation is live (PR #61) with `TELEMETRY_DIR` unset, so nothing is recorded. The 7-day prune script and daily timer are in review and not installed. After review they are installed together with setting `TELEMETRY_DIR`, a restart at rooms=0, a manual prune run that must remove 0 files on day one, and a check that today's file has no names, IPs or join codes.
 - No human playtests yet: no comprehension, fun or role-balance data. Every simulated round so far is a Crew win.
 - Phone layouts are checked only in a headless browser. Real Android and iPhone checks are pending: full screen, landscape, keyboard and IME, frame time.
 - Load test of 1, 5 and 10 rooms: the harness (`experiments/load-test.mts`) and a local baseline are done (PR #28, [load test](load-test.md)). The baseline ran on a laptop and does not represent the VPS. The production run is pending the owner's approval and an idle window. Do not set `METRICS=1` on the host or run the harness against production until then.
