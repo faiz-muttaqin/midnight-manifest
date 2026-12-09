@@ -4,3 +4,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Local knowledge graph for agents (graphify)
+graphify-out/
