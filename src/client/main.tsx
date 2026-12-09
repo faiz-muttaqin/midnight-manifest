@@ -8,6 +8,7 @@ import { BrandMark, Icon } from "./icons"
 import { MovementSession, openRoom } from "./session"
 import { initSettings } from "./settings"
 import { SettingsDialog } from "./ui/settings-dialog"
+import { autoEnterPlayMode, exitPlayMode } from "./fullscreen"
 import { PlayerAvatar } from "./ui/avatar"
 import { type Notice } from "./ui/types"
 import "./styles.css"
@@ -130,9 +131,9 @@ function Lobby({ view, notice, reconnecting, send }: {
           ))}
         </ul>
         <button className="primary" type="button" disabled={reconnecting}
-          onClick={() => send("ready")}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
+          onClick={() => { if (!ready) autoEnterPlayMode(); send("ready") }}><Icon name="check" />{ready ? "Unready" : "Ready"}</button>
         {isHost && <button type="button" className="secondary" disabled={!canStart || reconnecting}
-          onClick={() => send("start")}><Icon name="boat" />Start shift</button>}
+          onClick={() => { autoEnterPlayMode(); send("start") }}><Icon name="boat" />Start shift</button>}
         <p>{view.players.length < view.minimumPlayers ? "Waiting for at least " + view.minimumPlayers + " players."
           : canStart ? "Everyone is ready." : "Waiting for everyone to be ready."}</p>
         {reconnecting && <p className="notice warning" role="status">Reconnecting…</p>}
@@ -204,6 +205,7 @@ function App() {
   }
 
   function leave() {
+    void exitPlayMode()
     const active = clearSession()
     if (active) void active.room.leave()
     history.replaceState(null, "", location.pathname)
@@ -275,8 +277,8 @@ function App() {
         </header>
       )}
       <Suspense fallback={<section className="card loading" role="status">Opening Lantern Market…</section>}>
-        {practice ? <PracticeScreen exit={() => setPractice(false)} paused={settingsOpen} openSettings={openSettings} />
-          : !received ? <Landing busy={busy} error={error} open={open} practice={() => setPractice(true)} />
+        {practice ? <PracticeScreen exit={() => { void exitPlayMode(); setPractice(false) }} paused={settingsOpen} openSettings={openSettings} />
+          : !received ? <Landing busy={busy} error={error} open={open} practice={() => { autoEnterPlayMode(); setPractice(true) }} />
             : received.phase === "lobby" ? <Lobby view={received} notice={notice} send={send} reconnecting={reconnecting} />
               : received.phase === "results" ? <Results view={received} send={send} leave={leave} reconnecting={reconnecting} />
                 : session.current && view && <GameScreen view={received} receivedAt={view.receivedAt}

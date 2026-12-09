@@ -15,7 +15,7 @@ npm run dev
 
 Open **http://127.0.0.1:5173**. Create a room, open its invite in three more browser tabs or send the link to friends on a shared deployment, and mark each player ready. The host starts the shift. **Try solo practice** opens the local tutorial without a game-server connection.
 
-Use **WASD** or **arrow keys** to move and **E** to interact. On touch screens (Android and iOS phones and tablets), drag anywhere in the lower-left area for a floating joystick (a D-pad is available in Settings) and tap the action button. Touch and keyboard work at the same time, for example a tablet with a keyboard: key hints appear once a key is pressed. Settings also cover reduced motion and larger text. WebGL 2 is required for the 3D map.
+Use **WASD** or **arrow keys** to move and **E** to interact. On touch screens (Android and iOS phones and tablets), drag anywhere in the lower-left area for a floating joystick (a D-pad is available in Settings) and tap the action button. Touch and keyboard work at the same time, for example a tablet with a keyboard: key hints appear once a key is pressed. On phones and tablets, tapping Ready, Start shift or Try solo practice switches to full screen and locks landscape where the browser allows it (Android Chrome); iPhone browsers cannot, so the game suggests turning the phone sideways and still works in portrait. A HUD button toggles full screen and Settings can turn the automatic switch off. Settings also cover reduced motion and larger text. WebGL 2 is required for the 3D map.
 
 ## Production build and checks
 

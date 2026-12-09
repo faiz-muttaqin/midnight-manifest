@@ -7,7 +7,7 @@ import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
   CargoPill, ClockPill, ClosedPierBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
-  ReconnectOverlay, RoleChip, SettingsButton, Toast, TopHud, type ContextChoice,
+  ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
 import { AuditSheet, EvidenceSheet } from "./ui/sheets"
@@ -123,11 +123,15 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
             right={<>
               {reconnecting && <ConnectionPill />}
               <RoleChip role={role} onPress={() => setReveal("manual")} />
+              <FullscreenButton />
               <SettingsButton onPress={openSettings} />
             </>}
-            banner={view.closedPier && (
-              <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
-            )} />
+            banner={<>
+              {view.closedPier && (
+                <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
+              )}
+              <RotateHint />
+            </>} />
           <Toast notice={notice} />
         </>}
         info={<>
@@ -195,7 +199,8 @@ export function PracticeScreen({ exit, paused, openSettings }: {
               <div className="pill"><Icon name="practice" /><span>Practice</span></div>
               <button type="button" className="pill" onClick={exit}>Back to rooms</button>
             </>}
-            right={<SettingsButton onPress={openSettings} />} />
+            right={<><FullscreenButton /><SettingsButton onPress={openSettings} /></>}
+            banner={<RotateHint />} />
         }
         info={<>
           <Objective text={done

@@ -660,3 +660,23 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
     transition: none !important;
   }
 }
+
+/* Rotate suggestion on upright phones (shown under the top HUD). */
+.rotate-hint {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  max-width: min(420px, 100%);
+  margin-top: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #a07c52;
+  border-radius: 999px;
+  background: #102c30f2;
+  color: #fff3d8;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.rotate-hint > .icon { color: var(--gold); flex: none; }
+.rotate-hint button { min-width: 36px; min-height: 36px; }
