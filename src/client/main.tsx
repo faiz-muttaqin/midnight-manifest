@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type ArrivalId, type CargoProfileId, type HarbourId, type InvestigationId, type JobsId, type LayoutId, type OrdersId,
+  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type ScaleId, type HarbourId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | HarbourId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | HarbourId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -213,6 +213,19 @@ function Lobby({ view, notice, reconnecting, send }: {
               {view.orders === "any" ? "A verified crate loads at either open pier."
                 : "Each crate is ordered to West or East Pier. The other pier refuses it."}
             </p>
+            <label htmlFor="scale">Weighhouse</label>
+            <select id="scale" value={view.scale} disabled={reconnecting} aria-describedby="scale-description"
+              onChange={(event) => {
+                const variant = SCALES.find((id) => id === event.currentTarget.value)
+                if (variant) send("scale", variant)
+              }}>
+              <option value="single">Standard · instant inspection</option>
+              <option value="shared">Shared scale (experiment)</option>
+            </select>
+            <p id="scale-description" className="field-hint">
+              {view.scale === "single" ? "Any number of seats can inspect crates at once, instantly."
+                : "The scale inspects one crate at a time and an inspection takes 2 s. Seats wait for it. Results are the same."}
+            </p>
             <label htmlFor="harbour">Harbour events</label>
             <select id="harbour" value={view.harbour} disabled={reconnecting} aria-describedby="harbour-description"
               onChange={(event) => {
@@ -265,6 +278,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>}
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
+        {!isHost && view.scale === "shared" && <p>Weighhouse · Shared scale: one crate at a time</p>}
         {!isHost && view.orders === "manifest" && <p>Orders · Each crate is ordered to one pier</p>}
         {!isHost && view.harbour === "tide" && <p>Harbour events · One tide window closes a pier for 15 s</p>}
         {!isHost && view.investigation !== "M0" &&

@@ -6,7 +6,7 @@ import {
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, WavePill, TideBanner, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, WavePill, ScalePill, TideBanner, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -48,7 +48,8 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (view.phase === "meeting") return "Harbor Meeting. Work resumes from the same spot when it ends"
   const { carry, verified, role, sabotageLeft, found, job } = view.me
   if (job) {
-    return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier) + ". Stay close until it finishes"
+    if (job.action === "check") return "Inspecting at the scale. Stay close until it finishes"
+    return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier!) + ". Stay close until it finishes"
   }
   if (carry === null) {
     if (view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)) {
@@ -62,7 +63,9 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (found?.crate === carry && !sharedFinding) {
     return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
   }
-  if (!verified) return "Inspect it at the Weighhouse" + stamp
+  if (!verified) {
+    return (view.scale === "shared" && view.scaleState.by !== null ? "The scale is busy. Wait beside it, then inspect the crate" : "Inspect it at the Weighhouse") + stamp
+  }
   const destination = view.crates[carry].destination
   // Tide window (P6): the warning names the pier that is about to close, so the choice is visible before it happens.
   const closing = view.tide?.stage === "warning" ? view.tide.pier : null
@@ -167,6 +170,9 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <TopHud
             left={<>
               <CargoPill delivered={view.delivered} total={view.crates.length} />
+              {view.scale === "shared" && view.phase === "shift" && (
+                <ScalePill state={view.scaleState} receivedAt={receivedAt} names={names} />
+              )}
               {view.nextWave && view.phase !== "intro" && (
                 <WavePill ms={view.nextWave.inMs} count={view.nextWave.count} receivedAt={receivedAt} />
               )}

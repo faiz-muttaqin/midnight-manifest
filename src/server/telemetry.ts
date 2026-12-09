@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
 import {
-  ARRIVALS, HARBOURS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, type ArrivalId, type CargoProfileId, type HarbourId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+  ARRIVALS, HARBOURS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SCALES, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier,
 } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
@@ -54,6 +54,7 @@ export const REJECTION_REASONS = [
   "busy",
   "already_prepared",
   "wrong_pier",
+  "scale_busy",
 ] as const
 export type RejectionReason = (typeof REJECTION_REASONS)[number]
 
@@ -72,7 +73,7 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; harbour?: HarbourId; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; scale?: ScaleId; harbour?: HarbourId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" }
@@ -143,7 +144,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
     cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
-    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), harbour: oneOf(HARBOURS),
+    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), scale: oneOf(SCALES), harbour: oneOf(HARBOURS),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },

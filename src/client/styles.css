@@ -747,3 +747,6 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .banner.tide[data-stage="warning"] { animation: tide-pulse 1.6s ease-in-out infinite; }
 .banner.tide[data-stage="closed"] { border-style: solid; }
 @keyframes tide-pulse { 50% { background: #1b4a63f2; } }
+
+/* G0 shared scale: occupancy pill. */
+.pill.scale-pill[data-busy="true"] { border-color: var(--gold); }

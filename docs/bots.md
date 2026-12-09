@@ -170,6 +170,8 @@ G0 changes to the goals, with no reaction-time change: bots never target a crate
 
 **Bounded share** (`bots/share.ts`, PR A) holds crates back for a working human and caps a bot's share of the team's chains, as described in the [G0 pacing report](g0-pacing-report.md#pr-a-bounded-bot-share-bot-policy-default-on-candidate). It reads the same view a human has, adds memory of who carried which crate, and changes no delay.
 
+At the **shared scale** (G0 card P3, B1) a bot waits beside a busy scale instead of trying it and inspects as usual when it is free, using the same public state a human sees. Details in the [G0 pacing report](g0-pacing-report.md#pr-b1-shared-scale-capacity-only-rule-experiment-card-p3-step-1).
+
 Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).
 
 ### Crew belief model

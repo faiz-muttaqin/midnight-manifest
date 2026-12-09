@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type HarbourId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
 } from "./world"
 
-export const VERSION = 11
+export const VERSION = 12
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -43,6 +43,9 @@ export type CrateView = {
   /** The pier this crate is ordered to (manifest orders), or null when any open pier will do. */
   destination: Pier | null
 }
+
+/** The shared scale (G0): who is inspecting, for how long, and how many seats wait with a crate. Idle in the default rules. */
+export type ScaleState = { busyMs: number; by: number | null; queue: number }
 
 export type Evidence = { crate: number; pier: Pier; reporter: string }
 
@@ -89,6 +92,9 @@ export type RoomView = {
    * The closure itself also shows in `closedPier` and `remainingClosureMs`. Null before the warning and after reopening.
    */
   tide: { pier: Pier; stage: "warning" | "closed"; ms: number } | null
+  /** Fixed for the shift: the default Weighhouse, or a shared scale that serves one crate at a time (experiment G0). */
+  scale: ScaleId
+  scaleState: ScaleState
   /** The next cargo wave still to arrive (waves arrival only). Null when none is pending. */
   nextWave: { inMs: number; count: number } | null
   /** Time left on each prepared pier (prep jobs only). Zero when not prepared. */
@@ -109,7 +115,7 @@ export type RoomView = {
     /** Your own ballot, for your screen only. */
     vote: Pier | null
     /** A timed job in progress: loading at an unprepared pier, or preparing one. */
-    job: { action: "load" | "prep"; pier: Pier; ms: number } | null
+    job: { action: "load" | "prep" | "check"; pier: Pier | null; ms: number } | null
     deliveries: number
     sharedFindings: number
   }
