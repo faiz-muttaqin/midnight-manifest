@@ -71,7 +71,7 @@ For each packet score 1–5 with rationale: decision impact, uncertainty reducti
 | DEC-019 | Turn on privacy-minimal production telemetry once the A3 instrumentation is built and tested | Owner decision, 2026-12-10 | Telemetry off today; needed for the DEC-018 playtest criteria |
 | DEC-020 | Raw production telemetry kept for a rolling 7 days; aggregate playtest reports kept longer | Owner decision, 2026-12-10 | Weekly reset rejected: could delete a session hours after it ran |
 | DEC-021 | Merge R-HIST, R-LEVEL and R-ART as Partial documentation; stylized miniature 3D is a working visual target only | Orchestrator decision under owner mandate, 2026-12-10 | R-QA-02, R-QA-03, E1A-0 |
-| DEC-022 | Fix the all-West Port shift order stream and recalibrate the quota before the A3 human baseline | Proposed; owner informed before deploy | E1A-0 (PR #66) |
+| DEC-022 | Fix the all-West Port shift order stream and recalibrate the quota before the A3 human baseline | Owner approved, 2026-12-10 | E1A-0 (PR #66) |
 
 Next integration PR should record actual owner, assignment date, report paths and statuses. Do not change other agents' statuses without evidence; explicit blocked reason and next step.
 
