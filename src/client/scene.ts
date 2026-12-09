@@ -9,6 +9,7 @@ import {
 } from "../shared/world"
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { buildWarehouse } from "./scenery/warehouse"
+import { buildWeighhouse } from "./scenery/weighhouse"
 import { seatColor } from "./ui/player-color"
 
 export const playerColor = seatColor
@@ -141,14 +142,18 @@ function buildStations(scene: Scene, { crates, piers, stamps, weighhouse }: Mark
   }
 
   const { x, z } = weighhouse
-  part(scene, box, "#336d6a", [x, .05, z], [2.04, .1, 1.3])
-  part(scene, box, "#c39759", [x, .35, z - .37], [1.25, .68, .52])
-  part(scene, cylinder, "#ffde9c", [x, .84, z - .37], [.25, .12, .25]).rotation.x = Math.PI / 2
+  const scale = new Group()
+  scale.name = "scenery-weighhouse-current"
+  part(scale, box, "#336d6a", [x, .05, z], [2.04, .1, 1.3])
+  part(scale, box, "#c39759", [x, .35, z - .37], [1.25, .68, .52])
+  part(scale, cylinder, "#ffde9c", [x, .84, z - .37], [.25, .12, .25]).rotation.x = Math.PI / 2
+  scene.add(scale)
   lantern(scene, x - 1, z - .4)
   const first = crates[0].position
   const last = crates[crates.length - 1].position
   lantern(scene, first.x - 1, first.z - 1.05)
   lantern(scene, last.x + 1, last.z - 1.05)
+  return scale
 }
 
 type Box = { left: number; right: number; top: number; bottom: number }
@@ -286,7 +291,9 @@ export class MarketScene {
   private insets = { top: 0, bottom: 0 }
   private wasLoaded: boolean[]
   /** Scenery preview (ART-A01). Built the first time the setting asks for it, so the default scene is unchanged. */
+  private currentScale: Group
   private scenery: Group | null = null
+  private previewScale: Group | null = null
 
   constructor(private container: HTMLElement, private layout = getLayout("compact")) {
     const { crates, piers, stamps, warehouse, weighhouse } = layout
@@ -305,7 +312,7 @@ export class MarketScene {
       camera.far = 90
     }
     this.ripples = buildDock(this.scene, layout)
-    buildStations(this.scene, layout)
+    this.currentScale = buildStations(this.scene, layout)
     // Crates are built on first sight, so a shift can carry any number of them.
     this.crates = []
     this.marker.rotation.x = -Math.PI / 2
@@ -582,8 +589,12 @@ export class MarketScene {
     if (preview && !this.scenery) {
       this.scenery = buildWarehouse(this.layout)
       this.scene.add(this.scenery)
+      this.previewScale = buildWeighhouse(this.layout.weighhouse)
+      this.scene.add(this.previewScale)
     }
     if (this.scenery && this.scenery.visible !== preview) this.scenery.visible = preview
+    if (this.previewScale) this.previewScale.visible = preview
+    this.currentScale.visible = !preview
   }
 
   render(frame: Frame, elapsedMs: number) {
