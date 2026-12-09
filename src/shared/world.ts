@@ -166,12 +166,32 @@ export function portGapMs(seats: number) {
  * and 8 seats; the others are interpolated or extrapolated and not measured. A hypothesis to recalibrate with human sessions.
  */
 export const PORT_QUOTA: Record<LayoutId, Record<number, number>> = {
-  canals: { 2: 32, 3: 51, 4: 65, 5: 81, 6: 97, 7: 100, 8: 102 },
-  compact: { 2: 44, 3: 68, 4: 86, 5: 97, 6: 108, 7: 108, 8: 109 },
+  canals: { 2: 32, 3: 51, 4: 68, 5: 90, 6: 111, 7: 124, 8: 137 },
+  compact: { 2: 44, 3: 68, 4: 91, 5: 116, 6: 140, 7: 157, 8: 174 },
 }
 export function portQuota(seats: number, layout: LayoutId) {
   return PORT_QUOTA[layout][Math.min(8, Math.max(2, seats))]
 }
+/**
+ * Checks the Weighhouse runs at once in a Port shift (1g.1). One scale gave a queue p90 of 10.6 s, above the 8 s target, and
+ * capped throughput so hard at 6 and 8 seats that more seats served no more orders. Two scales bring the p90 under 4 s, and
+ * the quick or full choice is unchanged. The quota table above was recalibrated for it.
+ */
+export const PORT_SCALE_CAPACITY = 2
+
+/**
+ * Pace against the quota (1g.1), for the HUD. It needs 30 s of shift to say anything. "on" projects at least the quota at the
+ * current rate, "close" within 10% of it, "behind" less. The rate is orders served per second of shift, so a paused meeting
+ * (the clock stands still) does not distort it. A projection, not a promise: the rate changes during a shift.
+ */
+export type PortPace = { state: "early" | "on" | "close" | "behind"; projected: number }
+export function portPace(served: number, quota: number, clockMs: number): PortPace {
+  const elapsed = ROUND_MS - clockMs
+  if (elapsed < 30_000) return { state: "early", projected: 0 }
+  const projected = Math.round(served / elapsed * ROUND_MS)
+  return { state: projected >= quota ? "on" : projected >= quota * .9 ? "close" : "behind", projected }
+}
+
 /** Each smuggled crate aboard counts for nothing and also costs this many verified orders. */
 export const PORT_SMUGGLED_PENALTY = 3
 /** A loaded order stays on its boat this long, then its slot takes the next order. */

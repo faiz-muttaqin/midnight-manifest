@@ -8,7 +8,7 @@ import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, PORT_RECYCLE_MS, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
   placesFor, waveOf, type ArrivalId, type FlowId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
   JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
   pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
@@ -155,6 +155,21 @@ export class MarketRoom extends Room {
   private sabotage: SabotageId = "seals"
   /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
   private jams: Record<StationId, { from: number; until: number } | null> = { weighhouse: null, west_pier: null, east_pier: null }
+  /**
+   * Carry time stands still while a seat waits at, or works at, the shared scale (G0 1g.1). A queue is a rule of the room,
+   * so it must not cost anyone their crate. Fields, not constants, so the research harness can compare with and without.
+   */
+  protected protectQueuedCarry = true
+  /**
+   * How many checks the Weighhouse runs at once (G0 1g.1). 1 is the shared scale as built. With more, `scaleState.by` names a
+   * seat only when every scale is in use (the one that frees first), so "free" means a scale is available. A field so the
+   * research harness can compare capacities; the lobby does not offer it.
+   */
+  protected scaleCapacity = 0
+  /** The capacity in force: the field when set, else the Port shift's two scales, else one. */
+  private capacity() {
+    return this.scaleCapacity || (this.flow === "port" ? PORT_SCALE_CAPACITY : 1)
+  }
   /** Jam length and cooldown. Fields, not constants, so the research harness can compare values. */
   protected jamMs = JAM_MS
   protected jamCooldownMs = JAM_COOLDOWN_MS
@@ -600,12 +615,23 @@ export class MarketRoom extends Room {
     return { pier: tide.pier, stage: "warning", ms: Math.max(0, tide.startAt - reference) }
   }
 
+  /** True while this seat is next to the shared scale needing a check for the crate it carries, or is being checked. */
+  private atScaleForCheck(player: Player) {
+    if (this.scale === "single" || !player.online || player.carry === null) return false
+    if (player.job?.action === "check" || player.job?.action === "quick" || player.job?.action === "full") return true
+    const crate = this.cargo[player.carry]
+    const needs = this.scale === "checks" ? crate.check !== "full" : !crate.checked
+    return needs && !player.job && within(player.position, this.layout.weighhouse, INTERACT_RANGE + 1)
+  }
+
   /** The shared scale: who is inspecting, for how long, and how many seats wait beside it with a crate that has not been inspected. */
   private scaleState(now: number): RoomView["scaleState"] {
     if (this.scale === "single") return { busyMs: 0, by: null, queue: 0 }
-    const using = [...this.players.values()].find((player) => player.job?.action === "check" ||
+    const users = [...this.players.values()].filter((player) => player.job?.action === "check" ||
       player.job?.action === "quick" || player.job?.action === "full")
-    const waiting = [...this.players.values()].filter((player) => player !== using && player.online && !player.job &&
+    const using = users.length >= this.capacity()
+      ? users.reduce((first, next) => (next.job?.until ?? 0) < (first.job?.until ?? 0) ? next : first) : undefined
+    const waiting = [...this.players.values()].filter((player) => !users.includes(player) && player.online && !player.job &&
       player.carry !== null && (this.scale === "checks" ? this.cargo[player.carry].check !== "full" : !this.cargo[player.carry].checked) &&
       within(player.position, this.layout.weighhouse, INTERACT_RANGE + 1)).length
     return { busyMs: using?.job ? Math.max(0, using.job.until - now) : 0, by: using?.slot ?? null, queue: waiting }
@@ -766,6 +792,7 @@ export class MarketRoom extends Room {
     this.advancePort(now)
 
     for (const player of this.players.values()) {
+      if (this.protectQueuedCarry && this.phase === "shift" && player.carry !== null && this.atScaleForCheck(player)) player.carryUntil += TICK_MS
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
         player.pickupHold = { crate: player.carry, until: now + PICKUP_HOLD_MS }
         this.track("crate_return", { crate: player.carry, cause: "timeout" }, player)

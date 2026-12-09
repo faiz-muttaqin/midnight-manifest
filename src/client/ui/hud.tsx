@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { type CrateView, type ScaleEntry, type ScaleState } from "../../shared/protocol"
-import { pierLabel, type Pier, type Seal } from "../../shared/world"
+import { ROUND_MS, pierLabel, portPace, type PortPace, type Pier, type Seal } from "../../shared/world"
 import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
 import { Countdown, timeText } from "./countdown"
@@ -22,13 +22,27 @@ export function TopHud({ left, right, banner }: { left: ReactNode; right: ReactN
   )
 }
 
-export function CargoPill({ delivered, total, quota }: { delivered: number; total: number; quota?: number | null }) {
+/** Pace against the quota as text and a symbol, never colour alone. */
+export function paceText(pace: PortPace, quota: number) {
+  if (pace.state === "early") return "Pace shows after 0:30"
+  const label = pace.state === "on" ? "On pace" : pace.state === "close" ? "Close to pace" : "Behind pace"
+  return label + ": on course for " + pace.projected + " of " + quota
+}
+
+export function CargoPill({ delivered, total, quota, clockMs }: { delivered: number; total: number; quota?: number | null; clockMs?: number }) {
   // Port shift: orders keep coming, so the pill counts served orders against the quota instead of showing pips.
   if (quota) {
+    const pace = portPace(delivered, quota, clockMs ?? ROUND_MS)
+    const symbol = pace.state === "on" ? "▲" : pace.state === "close" ? "●" : pace.state === "behind" ? "▼" : ""
+    const short = pace.state === "on" ? "On pace" : pace.state === "close" ? "Close" : pace.state === "behind" ? "Behind" : ""
     return (
-      <div className="pill" role="status" aria-label={"Orders served " + delivered + " of " + quota + " needed"}>
+      <div className="pill" role="status" data-pace={pace.state}
+        aria-label={"Orders served " + delivered + " of " + quota + " needed. " + paceText(pace, quota)}>
         <Icon name="crate" />
-        <span><span className="narrow-hide">Orders </span>{delivered}/{quota}</span>
+        <span>
+          <span className="narrow-hide">Orders </span>{delivered}/{quota}
+          {symbol && <> <span aria-hidden="true">{symbol}</span><span className="narrow-hide"> {short}</span></>}
+        </span>
       </div>
     )
   }

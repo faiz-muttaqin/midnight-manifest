@@ -42,6 +42,10 @@ type Config = {
   share: boolean
   /** Shift flow (G0 step 1g). `port` runs to departure with a stream of orders and a quota. Component options are set after the preset. */
   flow: "classic" | "port"
+  /** G0 1g.1: carry time stands still while a seat waits at the shared scale. The pre-1g.1 behaviour is `false`. */
+  carryFix: boolean
+  /** G0 1g.1: checks the Weighhouse runs at once. The shared scale as built is 1. */
+  scaleCapacity: number
   smugglerSeat: number
   policy: Policy
   seed: number
@@ -51,7 +55,7 @@ type Suite = {
   seats: number[]; layouts: Config["layout"][]; difficulties: Config["difficulty"][]; cargo?: Config["cargo"][]
   investigations?: Config["investigation"][]; jobs?: Config["jobs"][]; sabotage?: Config["sabotage"][]; seeds: number
   arrivals?: Config["arrival"][]; orders?: Config["orders"][]; etiquette?: boolean[]; shares?: boolean[]; scales?: Config["scale"][]; policies?: Policy[]
-  harbours?: Config["harbour"][]; flows?: Config["flow"][]
+  harbours?: Config["harbour"][]; flows?: Config["flow"][]; carryFixes?: boolean[]; scaleCapacities?: number[]
   /** P6 probe only: when the closure starts, in seconds after the shift begins. The rule is 30 to 120. Probes label themselves in the output. */
   tideWindowS?: [number, number]
 }
@@ -116,6 +120,24 @@ const SUITES: Record<string, Suite> = {
   // Calibration of the quota: served orders by seat count with the full preset and policies, to set the quota below Crew capacity.
   "port-calib": {
     seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"],
+    investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
+    policies: ["idle", "cooperative"], seeds: 3,
+  },
+  // G0 1g.1: the same Port shift preset with and without the carry-time fix, paired by seed.
+  "port-fix1": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"], carryFixes: [false, true],
+    investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
+    policies: ["idle", "cooperative"], seeds: 3,
+  },
+  // G0 1g.1: with the carry fix on, one scale against two scales at the Weighhouse, paired by seed.
+  "port-fix2": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"], carryFixes: [true], scaleCapacities: [1, 2],
+    investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
+    policies: ["idle", "cooperative"], seeds: 3,
+  },
+  // G0 1g.1: the final Port shift (carry fix and the preset's two scales), against the recalibrated quota.
+  "port-final": {
+    seats: [4, 6, 8], layouts: ["compact", "canals"], difficulties: ["normal"], cargo: ["baseline"], flows: ["port"], carryFixes: [true], scaleCapacities: [0],
     investigations: ["M2"], orders: ["manifest"], scales: ["checks"], sabotage: ["seals"], harbours: ["none"], etiquette: [true], shares: [true],
     policies: ["idle", "cooperative"], seeds: 3,
   },
@@ -645,11 +667,11 @@ async function runWorker(suite: Suite) {
       for (const investigation of suite.investigations ?? ["M0"]) for (const jobs of suite.jobs ?? ["standard"])
       for (const arrival of suite.arrivals ?? ["start"]) for (const orders of suite.orders ?? ["any"])
       for (const etiquette of suite.etiquette ?? [false]) for (const share of suite.shares ?? [false]) for (const scale of suite.scales ?? ["single"]) for (const sabotage of suite.sabotage ?? ["seals"])
-      for (const harbour of suite.harbours ?? ["none"] as Config["harbour"][]) for (const flow of suite.flows ?? ["classic"] as Config["flow"][]) {
+      for (const harbour of suite.harbours ?? ["none"] as Config["harbour"][]) for (const flow of suite.flows ?? ["classic"] as Config["flow"][]) for (const carryFix of suite.carryFixes ?? [false]) for (const scaleCapacity of suite.scaleCapacities ?? [1]) {
       for (let smugglerSeat = 0; smugglerSeat < seats; smugglerSeat++) {
         for (const policy of policiesFor(smugglerSeat === 0).filter((entry) => !suite.policies || suite.policies.includes(entry))) {
           for (let seed = 1; seed <= suite.seeds; seed++) {
-            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, harbour, etiquette, share, sabotage, flow, smugglerSeat, policy, seed }))
+            results.push(runRound({ seats, layout, difficulty, cargo, investigation, jobs, arrival, orders, scale, harbour, etiquette, share, sabotage, flow, carryFix, scaleCapacity, smugglerSeat, policy, seed }))
           }
         }
       }
@@ -661,6 +683,8 @@ async function runWorker(suite: Suite) {
   process.stdout.write(JSON.stringify(results))
 
   function runRound(config: Config) {
+    room.protectQueuedCarry = config.carryFix
+    room.scaleCapacity = config.scaleCapacity
     room.configureFlow(host, config.flow)
     room.configureLayout(host, config.layout)
     room.configureBotDifficulty(host, config.difficulty)
@@ -964,6 +988,10 @@ async function runWorker(suite: Suite) {
       proxyWorkShare: totalWork ? (workBySeat.get(human.slot) ?? 0) / totalWork : 0,
       approachEvents,
       flow: config.flow,
+      carryFix: config.carryFix,
+      scaleCapacity: config.scaleCapacity,
+      expiriesSmuggler: story.filter((line) => line.kind === "returned" && line.slot === smugglerSeat?.slot).length,
+      expiriesCrew: story.filter((line) => line.kind === "returned" && line.slot !== smugglerSeat?.slot).length,
       quota: room.port ? portQuota(config.seats, config.layout) : null,
       served: room.port?.served ?? null,
       smuggledAboardAtDeparture: room.port?.smuggledAboard ?? null,

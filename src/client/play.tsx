@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { type ClaimRequest, type CrateView, type Interaction, type RoomView } from "../shared/protocol"
 import {
   CRATES, PIERS_LIST, SABOTAGE_PLANS, STATIONS, STATION_LABELS, WEIGHHOUSE, getLayout, pierLabel, stationAt, stationPier, step, swapsLeft,
-  within, type Pier, type Point, type StationId,
+  portPace, within, type Pier, type Point, type StationId,
 } from "../shared/world"
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, WavePill, ScalePill, ScaleLog, TideBanner, ClosedPierBanner, JammedStationBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, paceText, WavePill, ScalePill, ScaleLog, TideBanner, ClosedPierBanner, JammedStationBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -93,7 +93,8 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
       ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs === "prep" ? ". Help by preparing a pier" : "")
       : view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
         ? "No free crate. Help by preparing a pier"
-        : quotaLeft !== null ? "Pick up an order at the Warehouse" + (quotaLeft > 0 ? ". " + quotaLeft + " more verified orders needed by departure" : ". The quota is met: keep it safe") : "Pick up a crate at the Warehouse"
+        : quotaLeft !== null ? "Pick up an order at the Warehouse. " + (view.quota ? paceText(portPace(view.delivered, view.quota, view.clockMs), view.quota) : "") +
+          (quotaLeft === 0 ? ". The quota is met: keep it safe" : "") : "Pick up a crate at the Warehouse"
     return text +
       (jammed.length && role !== "smuggler" ? ". " + STATION_LABELS[jammed[0]][0].toUpperCase() + STATION_LABELS[jammed[0]].slice(1) + " is jammed: repair it to help" : "") + jamHint
   }
@@ -212,7 +213,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         overlay={<>
           <TopHud
             left={<>
-              <CargoPill delivered={view.delivered} total={view.crates.length} quota={view.quota} />
+              <CargoPill delivered={view.delivered} total={view.crates.length} quota={view.quota} clockMs={view.clockMs} />
               {view.scale !== "single" && view.phase === "shift" && (
                 <ScalePill state={view.scaleState} receivedAt={receivedAt} names={names} />
               )}
