@@ -45,6 +45,9 @@ server {
     ssl_certificate     /etc/letsencrypt/live/GAME_HOST/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/GAME_HOST/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
+    # Leave server cipher preference off behind Cloudflare: with it on, OpenSSL 3.5 sends a
+    # HelloRetryRequest for X25519MLKEM768 that Cloudflare origin pulls reject (error 525).
+    ssl_prefer_server_ciphers off;
 
     # Compress text assets. Images and the WebSocket stream are not affected.
     gzip on;
