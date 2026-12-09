@@ -38,3 +38,7 @@ No mass asset download, competitor extraction, game purchases, live-host stress 
 ## Reviewed task research
 
 [Core-loop and Task Design Library](reports/R-SYS-task-interactions.md) synthesises the two recent Deep Research reviews with main a91aa43 and subsequent merged reports #30–32 (refreshed main 5d80fae), plus open runtime PRs #33–34. Validate merged manifest experiment; consider staging, bounded verification and conditional cart as supplements to the [integrated plan](integrated-plan.md), which owns the queue. See latest reconciliation in the report. Keep branch results and human evidence separate; orchestrator/QA review before implementation or promotion.
+
+## Historical visual material culture
+
+[Visual reference registry](visual-reference-registry.md) links the reviewed SEA and partial global research, 29 reference rows and 50 candidate asset families. Includes exact available source URLs, inherited evidence states, rights gaps and task mappings. North Java c.1860–1890 is a CH01 working reference only; global candidates are not approved chapters. No source image reuse or final art decisions.

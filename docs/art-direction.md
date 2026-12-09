@@ -43,3 +43,7 @@ Reference concept: [existing storyboard art and prompt](../storyboard/assets/REA
 ## F0 — directional 3D character readability
 
 Owner preference: natural elevated 3/4 third-person view and more visibly volumetric characters. The existing procedural rig already has torso/head/limbs, front eyes and sash, walk/idle/carry poses and travel-facing yaw. First polish the existing rig: readable front/side/rear silhouettes, face plane/nose, shoulders and feet, rear clothing, retained idle facing, shortest-arc turn easing and cargo held ahead. Keep role-neutral design, same collider, hit reach, scale and performance. Compare front/side/rear/diagonal at actual mobile zoom rather than only isolated model renders; use same character family and seat identity across portraits. No authored GLB requirement or new animation engine yet. Later assets remain gated by core-loop/graybox results. See [F0 and E1B](meeting-camera-research.md#natural-viewpoint-and-directional-character-readability-owner-feedback).
+
+## Historical reference inputs (not final art direction)
+
+[SEA reference pack](research/maritime/reports/R-HIST-SEA-material-culture.md) proposes a fictional North Java c.1860–1890 working reference, with Makassar and Singapore separate alternatives. [Global discovery packet](research/maritime/reports/R-HIST-global-material-culture.md) provides comparisons and leads. Preserve fictional market identity, original silhouettes and gameplay cues; do not mix historical eras or present generic props as authentic. R-ART/R-TECHART and historian/rights review remain required.
