@@ -38,3 +38,8 @@ Example output from Node 24.19.0 on x64. Times are the median of seven warm meas
 | 512 | 440 ns | 1,993 ns | 200 ns |
 
 The inputs and grid are already in memory. The test excludes startup, buffer copying, allocation and rendering. Use these timings to select hypotheses and compare them against browser frame traces on the target devices. [Engineering notes](../docs/engineering.md#rendering-and-wasm)
+
+
+## Solo bot pacing evaluation
+
+Run `npx tsx experiments/solo-bot-evaluation.mts > /tmp/midnight-results.json` for 60 seeded scenarios using the live room rules with an idle human seat. [Method, results and development priorities](../docs/solo-bot-evaluation.md).

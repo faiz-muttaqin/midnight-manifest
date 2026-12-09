@@ -10,6 +10,10 @@
 | Map graybox | Canal market with two crossings and a lobby choice to compare it with Compact market | Automated paths and end-to-end shifts pass on both layouts. Check route choice, pace, and rematches with human groups. |
 | Asset packs and optional voice | Versioned authored maps and, separately, opt-in audio trials | Warm starts reuse unchanged files. An audio failure leaves the game playable. |
 
+## Priority from the solo bot evaluation
+
+The [60-round evaluation](solo-bot-evaluation.md) found Crew wins in 7–21 seconds with an idle human, before most human decisions can occur. First investigate arrival-based bot delays and a shared work cadence, then measure all three difficulty levels and active human play on both layouts. Keep this separate from later cargo and sabotage experiments.
+
 ## Next playtest work
 
 - Compare audit rules and the two-swap budget for groups of four and eight. Check whether both roles can make meaningful choices throughout the round.
