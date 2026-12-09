@@ -58,7 +58,7 @@ Each item is its own PR and lobby toggle, measured against the default with pair
 | 1d | Shared scale capacity only (one crate at a time, today's seal rules kept) | d1-bots | Live as experiment (PR #42). +5 s of queueing with no alternative job; not a fix alone |
 | 1d2 | Quick or full check with a written scoring and goal contract (changes verification and how the Smuggler wins; owner decision before any default) | d1-bots | Live as experiment (PR #48). First Smuggler wins (120 of 180 cooperative, 106 of 180 with waves); recall too weak; rounds still about 20 s |
 | 1e | Tide window pier closure | visuals session | Live as experiment (PR #40). Never fires in default-length rounds; a real reroute or hold decision once work spreads over the shift |
-| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Queued after A3 instrumentation (Phase 2), so the default stays stable during playtests. Unblocked: R-OPS-01 located F07 to F09 and adopted the R-SYS rule (wrong pier rejected locally, win condition unchanged) in PR #47. Design input from R-HIST (PR #53): marks that state several facts at once (maker, official, date), as on stamped transport jars (GREF-R05, GPROP-018), used as a fictional abstraction, not local evidence. Hypothesis: a quick check reads one field, a full check reads all, and which field the Smuggler changes points to where it happened |
+| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Queued after A3 instrumentation (Phase 2), so the default stays stable during playtests. Unblocked: R-OPS-01 located F07 to F09 and adopted the R-SYS rule (wrong pier rejected locally, win condition unchanged) in PR #47. Design input from R-HIST (PR #53): marks that state several facts at once (maker, official, date), as on stamped transport jars (GREF-R05, GPROP-018; description unverified per R-QA-02), used as a fictional abstraction, not local evidence. The mechanic does not depend on that record. Hypothesis: a quick check reads one field, a full check reads all, and which field the Smuggler changes points to where it happened |
 | 1f2 | Recoverable staging at the piers (R-SYS T05) and a bounded verify panel that keeps today's seal rules (R-SYS T03); shared handcart (T09) only if tests show walking dominates | next | Queued, conditional. R-HIST input: ship-to-lighter transfer and staging (Nagasaki context, GREF-R02, GPROP-009) is a candidate for T05 and T10, routed to the owner's level-design research first |
 | 1g | Port shift profile: the shift runs to departure, orders keep arriving at about 1.0 to 1.5 open jobs per seat, Crew quota and Smuggler smuggled-crate goal, built from 1a to 1e where evidence supports them | d1-bots | Live (PR #50). Fixes in PR #51: carry time stands still at the scale, two scales, pace against the quota. Visible carry time for every flow in PR #52. Simulation: Smuggler wins 60% against a human-proxy Crew and 44% as human Smuggler, scale queue p90 3.1 s, T13 100%. The quota is calibrated to bots (an idle human Crew loses 97%). Orchestrator play reproduced the pause at the scale, the countdown, the 8 s warning and expiry |
 | 1h | Port shift as the provisional playtest default; Standard stays selectable as the baseline (DEC-018) | d1-bots | Assigned (2026-12-10) |
@@ -71,20 +71,20 @@ Screening targets for 1g (from R-LEARN section 7 and R-BENCH Q1 to Q5; hypothese
 - T13: at least 2 Smuggler disruptive opportunities in 80% of rounds; Smuggler win share measurably above 0 at Normal.
 - Queue at the scale: p90 wait under 8 s (R-OPS-01 P3).
 
-### Research inputs from R-HIST (PR #53, independent review R-QA-02 pending)
+### Research inputs from R-HIST (PR #53, reviewed in R-QA-02: changes first, then merge as Partial)
 
-Comparative objects and context, not evidence for the game's setting. Each line is a mechanic question to test, not a rule.
+Comparative objects and context, not evidence for the game's setting. Each line is a mechanic question to test, not a rule. R-QA-02 could not verify the jar-stamp or steelyard measure-set descriptions from readable catalogue text, and found that the carrying-pole record shows a porter with fruit, not a pole; those three inputs stay unverified leads until fixed in PR #53.
 
 | Research item | Mechanic question | When |
 | --- | --- | --- |
-| Stamped transport jars and maker marks (GREF-R05, GPROP-018, ASSET-016) | Multi-field marks for 1f: does a quick check of one field and a full check of all fields give the Smuggler a real choice and the Crew a trail? | After A3 instrumentation |
+| Stamped transport jars and maker marks (GREF-R05, GPROP-018, ASSET-016; stamp description unverified) | Multi-field marks for 1f: does a quick check of one field and a full check of all fields give the Smuggler a real choice and the Crew a trail? | After A3 instrumentation |
 | Ship-to-lighter transfer and staging (GREF-R02, GPROP-009) | A timed transfer or staging point at the piers (T05, T10) | After the owner's level-design research |
-| Steelyard with two measure sets (GREF-R06, GPROP-016) | Can the scale show which check (quick or full) is running, so others can read it (T03)? | With art direction |
-| Carrying pole and paired baskets (ASSET-005, ASSET-006) | A second carry option: two light loads or one crate (T08, T09) | Only if playtests show low task variety or that walking dominates |
+| Steelyard with two measure sets (GREF-R06, GPROP-016; measure-set description unverified) | Can the scale show which check (quick or full) is running, so others can read it (T03)? | With art direction |
+| Carrying pole and paired baskets (ASSET-005, ASSET-006; pole not seen in the cited record) | A second carry option: two light loads or one crate (T08, T09) | Only if playtests show low task variety or that walking dominates |
 
 ### Phase 2: human evidence (A3)
 
-Port shift is the provisional playtest default and Standard is the selectable baseline (DEC-018). This is not a final design decision. Before sessions, A3 instrumentation (d1-bots, after 1h) adds a per-round seat pseudonym, Port shift outcomes, a per-seat summary, an optional three-item survey and a report script. Production telemetry is off today; turning it on is the owner's decision. Compare Port shift with Standard on the owner's five criteria:
+Port shift is the provisional playtest default and Standard is the selectable baseline (DEC-018). This is not a final design decision. Before sessions, A3 instrumentation (d1-bots, after 1h) adds a per-round seat pseudonym, Port shift outcomes, a per-seat summary, an optional three-item survey and a report script. Production telemetry is off today. The owner approved turning it on once the instrumentation is built and tested (DEC-019); the orchestrator approves the instrumentation PR first, then the integrator enables it at an idle moment and confirms events are written. Compare Port shift with Standard on the owner's five criteria:
 
 | Criterion | Measure |
 | --- | --- |
@@ -115,6 +115,7 @@ Build three graybox levels that reuse Mode 1 verbs, test with people, then decid
 | DEC-014 | Any rule that changes how the Smuggler wins is owner-decided | Applied: the owner accepted Port shift's win conditions provisionally for playtests (DEC-018) | Owner G0d; package E3 |
 | DEC-017 | The shift runs to departure in Port shift; the last load no longer ends the round there | Accepted provisionally with DEC-018 | Orchestrator play, G0 and B2 evidence; step 1g |
 | DEC-018 | Port shift is the provisional playtest default; Standard stays selectable as the baseline. Not a final design decision: decide again after human playtests on engagement, pacing, role balance, task variety and carry-time fairness | Owner decision, 2026-12-10 | Steps 1g to 1g.2 (PRs #50 to #52), orchestrator re-runs and play |
+| DEC-019 | Turn on privacy-minimal production telemetry once the A3 instrumentation is built and tested | Owner decision, 2026-12-10 | Telemetry off today (`TELEMETRY_DIR` empty); needed for the Phase 2 criteria |
 
 ## 6. What would change this plan
 
