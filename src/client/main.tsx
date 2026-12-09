@@ -212,7 +212,8 @@ function Lobby({ view, notice, reconnecting, send }: {
               <option value="waves">Waves (experiment)</option>
             </select>
             <p id="arrival-description" className="field-hint">
-              {view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
+              {view.flow === "port" && view.arrival === "start" ? "Not used in a Port shift: orders keep arriving."
+                : view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
                 : "Cargo reaches the Warehouse in three waves, at 0:00, 1:20 and 2:40, with a countdown."}
             </p>
             <label htmlFor="orders">Orders</label>
@@ -222,7 +223,7 @@ function Lobby({ view, notice, reconnecting, send }: {
                 if (variant) send("orders", variant)
               }}>
               <option value="any">Any pier</option>
-              <option value="manifest">Manifest orders (experiment)</option>
+              <option value="manifest">Manifest orders (Port shift)</option>
             </select>
             <p id="orders-description" className="field-hint">
               {view.orders === "any" ? "A verified crate loads at either open pier."
@@ -236,7 +237,7 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               <option value="single">Standard · instant inspection</option>
               <option value="shared">Shared scale (experiment)</option>
-              <option value="checks">Shared scale, quick or full check (experiment)</option>
+              <option value="checks">Shared scale, quick or full check (Port shift)</option>
             </select>
             <p id="scale-description" className="field-hint">
               {view.scale === "single" ? "Any number of seats can inspect crates at once, instantly."
@@ -278,7 +279,7 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               <option value="M0">Pier audit · 25-second vote</option>
               <option value="M1">Harbor Meeting · clock keeps running (experiment)</option>
-              <option value="M2">Harbor Meeting · clock paused (experiment)</option>
+              <option value="M2">Harbor Meeting · clock paused (Port shift)</option>
             </select>
             <p id="investigation-description" className="field-hint">
               {view.investigation === "M0" ? "Once evidence is shared, anyone can call one pier vote."
