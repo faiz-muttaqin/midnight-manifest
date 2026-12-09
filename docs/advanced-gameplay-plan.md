@@ -39,17 +39,18 @@ IDs below are proposed work packages, not GitHub PR numbers. Each is separately 
 | A3 | P0 | Experiment harness, telemetry and first active human baseline. **Harness and simulated baseline implemented** ([simulation baseline](simulation-baseline.md)); the human baseline still needs recruited groups. | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
 | B1 | P0 | Seat-scaled cargo count only. **Implemented as the non-default "Scaled" lobby profile** (one crate per seat, 3–8); compared in [simulation baseline](simulation-baseline.md#b1-scaled-cargo). | A1, A3; fixed A2 policy in assisted comparison | Dynamic HUD/protocol/scene, 4/6/8 completion and participation |
 | B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | B1 comparison | Meaningful help and solo fallback, no mandatory partner bottleneck |
-| C0 | P0 experiment | Evidence-gated Harbor Meeting; C0a phase/clock, C0b quick claims, C0c optional private-room text | A3 measurement; B2 parallel; human baseline before promotion | Protected discussion, bounded pause/clock comparison, validated communication, retain current audit |
+| C0 | P0 experiment | Evidence-gated Harbor Meeting; C0a phase/clock, C0b quick claims, C0c optional private-room text | A3 measurement; B2 parallel; human baseline before promotion | 45s discussion / 15s vote / 2s result candidate, 30/60s discussion comparisons, bounded pause/clock, validated communication, retain current audit |
 | C1 | P1 | Extend structured claims beyond C0 minimum | C0b; stable job baseline | Authored claims distinct from facts, audience rules, mobile usability |
 | C2 | P1 | Harbor Office / audit consequence alternatives | A3, C0/C1; same rules across comparison | Compare world audit without global freeze/closure, useful information without identifying culprit |
 | D1 | P1 | Utility/FSM extraction with behavior parity | A2, A3 | Same observations, action trace parity where intended, bounded CPU |
 | D2 | P1 | Bounded memory, audit initiation, meeting claims and decision difficulty | D1; C0/C1 for claims, C2 for office; authorized observation before eyewitness claims | No hidden data, both roles can initiate or decline audit, reproducible goal decisions |
 | E1A | P1 | Geometry-only graybox comparison | A3; stable jobs/camera/visibility | Compact/Canal/medium route and encounter evidence |
-| E1B | P1 | Camera-only bounded follow comparison | A3; fixed geometry/visibility | Fixed orientation, mobile readability, navigation and comfort |
+| E1B | P1 | Natural elevated 3/4 full-viewport bounded follow; optional mild perspective comparison | A3; fixed geometry/visibility | Stable orientation, no visible square vision mask, mobile readability, navigation and comfort |
 | E1C | P1 | Server-authorized visibility comparison | A3; fixed geometry/camera; does not require D2 completion | Recipient-filtered snapshots and all derived state; bot parity |
 | E1D | P1 | Combined social topology | E1A/B/C isolated evidence | Meaningful encounters, fair routes and no information leaks |
 | E2 | P1 | One alternate sabotage and budget comparison | B2, A3 | Trace, counterplay, bounded impact, no role tell |
 | E3 | P2 / conditional | Active Smuggler win experiment | E2 and human comprehension gate | Explicit provisional/commit rules, recovery, no ambiguous result |
+| F0 | P1 | Procedural 3D character directional readability (front/side/back, turn and carry pose) | Independent, existing rig; evaluate at E1B zoom too | Facing recognition, same collider/role visibility, frame budget |
 | F | P1 | Game feel and authored asset pass | Core-loop and graybox gates for expensive art | Device FPS, legibility, motion/audio accessibility, collider alignment |
 | Later | P2 | Additional maps/roles, voice, cosmetics, progression | Voluntary rematch and release gates | Separate moderation/privacy/performance evaluation |
 
