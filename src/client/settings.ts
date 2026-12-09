@@ -60,27 +60,67 @@ export function useSettings() {
   return [settings, updateSettings] as const
 }
 
-const coarseQuery = "(pointer: coarse)"
+/**
+ * Input detection. A device can have touch and a keyboard at the same time (Android
+ * tablet with a keyboard, touchscreen laptop), so each is tracked on its own:
+ * - touch: any coarse pointer is present, or a finger has touched the screen;
+ * - keyboard: the primary pointer is fine (desktop), or a key has been pressed.
+ */
+const anyTouchQuery = "(any-pointer: coarse)"
+const primaryTouchQuery = "(pointer: coarse)"
+type Inputs = { touch: boolean; keyboard: boolean }
+const inputListeners = new Set<() => void>()
+let seen = { touch: false, keyboard: false }
+let inputs: Inputs = { touch: false, keyboard: true }
 
-function useCoarsePointer() {
+function readInputs(): Inputs {
+  const touch = seen.touch || window.matchMedia(anyTouchQuery).matches
+  const keyboard = seen.keyboard || !window.matchMedia(primaryTouchQuery).matches
+  if (touch !== inputs.touch || keyboard !== inputs.keyboard) inputs = { touch, keyboard }
+  return inputs
+}
+
+function markSeen(kind: "touch" | "keyboard") {
+  if (seen[kind]) return
+  seen = { ...seen, [kind]: true }
+  // Lets CSS show key hints on touch devices once a keyboard is actually used.
+  if (kind === "keyboard") document.documentElement.dataset.keyboard = "used"
+  for (const listener of inputListeners) listener()
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") markSeen("touch")
+  }, { capture: true, passive: true })
+  window.addEventListener("keydown", (event) => {
+    if (!event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) markSeen("keyboard")
+  }, { capture: true })
+}
+
+export function useInputs() {
   return useSyncExternalStore(
     (listener) => {
-      const query = window.matchMedia(coarseQuery)
-      query.addEventListener("change", listener)
-      return () => query.removeEventListener("change", listener)
+      const queries = [anyTouchQuery, primaryTouchQuery].map((query) => window.matchMedia(query))
+      for (const query of queries) query.addEventListener("change", listener)
+      inputListeners.add(listener)
+      return () => {
+        for (const query of queries) query.removeEventListener("change", listener)
+        inputListeners.delete(listener)
+      }
     },
-    () => window.matchMedia(coarseQuery).matches,
-    () => false,
+    readInputs,
+    () => inputs,
   )
 }
 
 /**
- * Touch movement controls. They show on touch devices, or on any device once the
- * player picks a mode in settings. The default mode on touch devices is the joystick.
+ * Movement controls. Touch controls show whenever touch input exists, or on any device
+ * once the player picks a mode in settings; the default touch mode is the joystick.
+ * Keyboard controls are always active, and their hints show when a keyboard is present.
  */
-export function useTouchControls(): { mode: TouchMode; visible: boolean } {
+export function useTouchControls(): { mode: TouchMode; visible: boolean; keyboard: boolean } {
   const [settings] = useSettings()
-  const coarse = useCoarsePointer()
-  const mode = settings.touch === "auto" ? (coarse ? "joystick" : "dpad") : settings.touch
-  return { mode, visible: coarse || settings.touch !== "auto" }
+  const { touch, keyboard } = useInputs()
+  const mode = settings.touch === "auto" ? (touch ? "joystick" : "dpad") : settings.touch
+  return { mode, visible: touch || settings.touch !== "auto", keyboard }
 }

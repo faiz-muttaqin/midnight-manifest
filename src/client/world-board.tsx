@@ -33,6 +33,18 @@ type Props = {
 
 const clampTo = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
 
+/**
+ * Best-effort pointer capture. It can throw when the pointer has already ended (a very
+ * quick tap on Android) or in some embedded browsers; movement still works without it.
+ */
+function capture(element: Element, pointerId: number) {
+  try {
+    element.setPointerCapture(pointerId)
+  } catch {
+    // Without capture the element still receives moves while the finger stays on it.
+  }
+}
+
 export function WorldBoard(props: Props) {
   const container = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
@@ -54,7 +66,7 @@ export function WorldBoard(props: Props) {
   function touchDown(event: PointerEvent<HTMLButtonElement>, direction: number) {
     if (!current.current.active) return
     event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
+    capture(event.currentTarget, event.pointerId)
     touches.current.set(event.pointerId, direction)
     setPressed(touchMask())
   }
@@ -82,7 +94,7 @@ export function WorldBoard(props: Props) {
     const rect = zone.getBoundingClientRect()
     const x = clampTo(event.clientX - rect.left, STICK_RADIUS, rect.width - STICK_RADIUS)
     const y = clampTo(event.clientY - rect.top, STICK_RADIUS, rect.height - STICK_RADIUS)
-    zone.setPointerCapture(event.pointerId)
+    capture(zone, event.pointerId)
     state.id = event.pointerId
     state.x = rect.left + x
     state.y = rect.top + y
@@ -174,7 +186,7 @@ export function WorldBoard(props: Props) {
   }, [props.active])
 
   return (
-    <div className="shift" data-touch={touch.visible}>
+    <div className="shift" data-touch={touch.visible} onContextMenu={(event) => event.preventDefault()}>
       <div className="shift-world">
         <div className="market" ref={container} aria-label="Lantern Market game map">
           {problem && <p className="canvas-error" role="alert">The 3D map needs WebGL 2. Try a browser with hardware acceleration enabled.</p>}
@@ -184,7 +196,7 @@ export function WorldBoard(props: Props) {
       <div className="shift-tray">
         <div className="tray-info">
           {props.info}
-          {!touch.visible && <small className="keys-hint">WASD or arrow keys to move · E to interact</small>}
+          {touch.keyboard && <small className="keys-hint">WASD or arrow keys to move · E to interact</small>}
         </div>
         {touch.visible && (
           <div className="move-zone">
