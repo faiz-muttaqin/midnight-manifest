@@ -21,7 +21,7 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 
 The server validates proximity, crate ownership, phase, and the current role before applying an action. A disconnected player can reclaim their seat within 30 seconds. When a player leaves for good during a shift, their held crate returns to the Warehouse. A lobby host can leave and the remaining players can continue with the new host.
 
-Names allow 2–20 characters, including letters and marks from supported writing systems, numbers, spaces, and simple punctuation. Duplicate names get a numeric suffix. Players share the dockworker appearance. Seat colours and display names identify players in the roster and name tags. Bot seats are labelled in the lobby and on the map. A bot Smuggler is labelled on the results screen.
+Names allow 2–20 characters, including letters and marks from supported writing systems, numbers, spaces, and simple punctuation. Duplicate names get a numeric suffix. Each seat has its own shirt, headwear, portrait and name-tag colour. Display names identify players in the roster and name tags. Bot seats are labelled in the lobby and on the map. A bot Smuggler is labelled on the results screen.
 
 A room starts with **Canal market**, which has a bigger footprint, two crossings around a canal, and cargo stations further apart. The host can choose **Compact market** in the lobby for comparison. Changing layout resets human ready states. The layout stays fixed during an active shift. Both layouts share the same cargo, sabotage, audit and time limits.
 
@@ -97,7 +97,7 @@ Settings are saved on the device: Motion (match device, reduce, full), Touch con
 
 ## Visual direction and recognition
 
-Lantern Market uses deep teal water, warm timber and amber lamps. Stations have distinct positions, names and shapes. Every player uses the same public dockworker model and lobby portrait. Other players have display-name tags. A solid yellow ring under the local avatar identifies which player you control. An ivory ring highlights the nearby interaction target. Seals use text and shapes. Crew results use jade and gold. Smuggler results use plum and gold. Both outcomes name the winner and explain why. Personal recognition comes from contributions the server recorded, such as crates loaded or findings shared. Result motion respects the browser's reduced motion preference.
+Lantern Market uses deep teal water, warm timber and amber lamps. Stations have distinct positions, names and shapes. Each seat has a distinct role-neutral dockworker look and matching lobby portrait. Other players have display-name tags. A solid yellow ring under the local avatar identifies which player you control. An ivory ring highlights the nearby interaction target. Seals use text and shapes. Crew results use jade and gold. Smuggler results use plum and gold. Both outcomes name the winner and explain why. Personal recognition comes from contributions the server recorded, such as crates loaded or findings shared. Result motion respects the browser's reduced motion preference.
 
 Keep the important controls at least 44 × 44 CSS pixels, show clear focus states, and test low-light and color-vision use. Core actions and results work without audio. [WCAG target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) · [Reduced motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
 
