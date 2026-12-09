@@ -114,3 +114,39 @@ These are hypotheses from the owner review, not proof of fun.
 3. Pair orders with something that makes the piers differ (a closure from a real audit already does, and the bots handle it). Test that in human sessions before tuning.
 4. Take E2 (an alternate sabotage and a budget) for the Smuggler, because no option here changes the Smuggler's win rate (0 of 3,456).
 5. Human sessions per the [playtest protocol](playtesting.md#stage-two-experiment-protocol), with waves and orders as separate arms.
+
+## PR A: bounded bot share (bot policy, default-on candidate)
+
+While an eligible human is working, a bot leaves that human crates and does not start a chain once its own share of the team's chains is above fair. The rule lives in `src/server/bots/share.ts`, is a fourth constructor argument (`share`, default on, off only in the harness), changes no reaction time and uses only what a client sees (which seats are bots, who carries which crate, which crates are loaded, rounded positions).
+
+- **Eligible human:** an online human seat other than this one that moved within the last 8 s. A human who has not moved yet counts for the first 8 s of the shift, so an idle human holds bots back for at most that long.
+- **Entitlement:** `ceil(crates / seats)` chains per eligible human (1 for every setting here), held back from the bots until the human has it, or 30 s have passed since the last cargo arrived.
+- **Fair share:** a bot's first chain is always allowed. After that it needs `chains + 1 <= (team chains + 1) x (1 / seats + 0.25)`. A chain is a crate that is loaded and was last seen carried by that seat, or that the seat carries now.
+- **When blocked:** the bot prepares a pier if pier prep is on, and otherwise waits where it is. Nothing is slowed.
+
+### Results (`g0-share` suite, 3,456 rounds, Normal bots, 4/6/8 seats, both layouts, Standard and Scaled cargo, 3 seeds, paired across arms)
+
+Human Crew, cooperative proxy, default rules (180 rounds per row). T2 is the proxy's share of the team's work (take, weigh, load, prepare) and "T2 ok" counts rounds where it reached at least half of 1/seats. T4 is the share of the proxy's approach events (within 4.5 units of a free crate and closing at 0.5 units a second) where a bot took that crate:
+
+| Bots | Round p10 / median / p90 (s) | Under 30 s | Proxy meaningful step | T2 median | T2 ok | T4 pre-empted | Bot idle share |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before G0 (no etiquette, no share) | 9 / 17 / 26 | 173 | 134 | 0.15 | 134 | 60% | 0.59 |
+| Etiquette only (current default) | 9 / 17 / 25 | 174 | 180 | 0.33 | 180 | 41% | 0.59 |
+| Share only | 12 / 17 / 25 | 173 | 180 | 0.27 | 180 | 54% | 0.61 |
+| Etiquette and share | 9 / 17 / 25 | 177 | 180 | 0.33 | 180 | 40% | 0.60 |
+
+Human Smuggler, cooperative proxy, default rules (36 rounds per row): median round 15 s before G0, 19 s with etiquette, 23 s with etiquette and share; T2 ok 4, 12, 12 of 36; the proxy took a crate with swaps left in 25, 36 and 36 rounds. With waves, share lifts T2 ok from 28 to 36 of 36 and cuts T4 from 63% to 11%, because a Smuggler seat that is not already nearest to a new wave is otherwise beaten to it.
+
+Idle human, default rules: median 19 s without share, 21 s with it (the 8 s the bots hold a crate for a human who has not yet moved). Waves and idle humans: no change. The Crew won every round, and no action was refused.
+
+What this says:
+
+- **Etiquette already does most of the work in the default rules**: a nearer human gets the crate. Share adds little there (under 30 s: 174 to 177 of 180) but removes the dependence on who happens to be nearest, which shows for a Smuggler seat and for waves.
+- **Share is not the fix for the short round.** Rounds stay at 17 s. It changes who works, not how much work there is.
+- **T4 stays far from the 10% screening target (40%).** The detector counts any closing approach, including races a bot is already winning because it stood nearer. The rule never takes a crate from a nearer human, so what remains is mostly bot-nearest races. A lower bar needs the bots to hold back crates the human could reach sooner, which is a bigger step than this rule. Treat the number as a ceiling.
+- **Cost:** an idle human delays the last chain by about 2 s, and a Smuggler human sees rounds about 4 s longer, because bots hold crates for them.
+- Share on top of etiquette changes both defaults for a human who is working. Both are one constructor argument each to revert.
+
+```sh
+npx tsx experiments/bot-matrix.mts g0-share --summary
+```
