@@ -274,3 +274,115 @@ test("cargo profiles keep the baseline crates and scale one crate per seat", () 
   assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map((seats) => cargoCount("scaled", seats)), [3, 3, 4, 5, 6, 7, 8])
   assert.deepEqual([4, 8].map((seats) => cargoCount("baseline", seats)), [3, 3])
 })
+
+// D1: utility and FSM refactor. The goal a bot picks follows fixed tiers, and a scripted crate cycle
+// replays the same intents as the pre-refactor controller (digests recorded from the old build).
+function pick(role: "crew" | "smuggler", edit: (view: RoomView) => void) {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const view = botView(role)
+  edit(view)
+  const bot = new BotController(1)
+  bot.reset(0, "easy")
+  const position = quantizedPosition(layout.spawns[1])
+  bot.decide({ view, positions: [{ slot: 1, position }], now: 100 })
+  return bot.lastGoal
+}
+
+test("bots pick the highest-tier goal that applies, the same for both roles where the rules allow", () => {
+  assert.equal(pick("crew", () => {}), "fetch")
+  assert.equal(pick("crew", (view) => { view.crates.forEach((crate) => { crate.loaded = true }) }), "idle")
+  assert.equal(pick("crew", (view) => {
+    view.crates.forEach((crate) => { crate.loaded = true })
+    view.jobs = "prep"
+  }), "prep")
+  assert.equal(pick("crew", (view) => { view.me.carry = 0; view.crates[0].carrier = 1 }), "weigh")
+  assert.equal(pick("crew", (view) => { view.me.carry = 0; view.me.verified = true; view.crates[0].carrier = 1 }), "load")
+  assert.equal(pick("smuggler", (view) => { view.me.carry = 0; view.me.carrySeal = view.crates[0].expectedSeal; view.crates[0].carrier = 1 }), "sabotage")
+  assert.equal(pick("smuggler", (view) => {
+    view.me.carry = 0; view.crates[0].carrier = 1
+    view.me.carrySeal = view.crates[0].expectedSeal === "Square" ? "Circle" : "Square"
+  }), "dispose")
+  // A pending finding outranks a timed job, which outranks any crate work.
+  const found = { crate: 0, pier: "west" as const, reporter: "Tide" }
+  assert.equal(pick("crew", (view) => { view.me.found = found; view.me.carry = 0; view.crates[0].carrier = 1 }), "share")
+  assert.equal(pick("crew", (view) => { view.me.job = { action: "prep", pier: "west", ms: 1000 } }), "hold")
+  assert.equal(pick("crew", (view) => {
+    view.me.found = found
+    view.evidence = [found]
+  }), "fetch", "a finding already shared is not shared again")
+  assert.equal(pick("smuggler", (view) => { view.me.found = found }), "fetch", "only Crew share findings")
+  assert.equal(pick("crew", (view) => { view.phase = "audit" }), "vote")
+  assert.equal(pick("crew", (view) => { view.phase = "meeting"; view.meeting = { stage: "discussion" } as RoomView["meeting"] }), null)
+  assert.equal(pick("crew", (view) => { view.phase = "meeting"; view.meeting = { stage: "voting" } as RoomView["meeting"] }), "vote")
+  assert.equal(pick("crew", (view) => { view.phase = "lobby" }), null)
+})
+
+/**
+ * A bot works the crates in a minimal fake room (no server): take, weigh, load, with the Smuggler's stamp and drop,
+ * pier prep, then an audit vote. Returns an FNV-1a digest of every decision, with its time.
+ */
+function scenarioDigest(role: "crew" | "smuggler", difficulty: "easy" | "normal" | "hard", jobs: "standard" | "prep") {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const bot = new BotController(7)
+  bot.reset(0, difficulty)
+  const view = botView(role)
+  view.jobs = jobs
+  let position = layout.spawns[1]
+  let digest = 2166136261
+  const record = (now: number, mask: number, action: unknown) => {
+    const text = now + "|" + mask + "|" + JSON.stringify(action ?? null)
+    for (let index = 0; index < text.length; index++) digest = Math.imul(digest ^ text.charCodeAt(index), 16777619) >>> 0
+  }
+  for (let now = 0; now < 120_000 && view.crates.some((crate) => !crate.loaded); now += 2 * TICK_MS) {
+    const intent = bot.decide({ view, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    record(now, intent.mask, intent.action)
+    for (let tick = 0; tick < 2; tick++) position = step(position, intent.mask, TICK_MS, layout)
+    if (intent.action?.type !== "interact") continue
+    const crate = view.crates.find((entry) => entry.id === view.me.carry)
+    switch (intent.action.interaction) {
+      case "take": {
+        const free = view.crates.filter((entry) => !entry.loaded && entry.carrier === null)
+          .sort((a, b) => Math.hypot(a.position.x - position.x, a.position.z - position.z) -
+            Math.hypot(b.position.x - position.x, b.position.z - position.z))[0]
+        if (free) { free.carrier = 1; view.me.carry = free.id; view.me.carrySeal = free.expectedSeal; view.me.verified = false }
+        break
+      }
+      case "stamp":
+        if (crate) { view.me.carrySeal = crate.expectedSeal === "Square" ? "Circle" : "Square"; view.me.sabotageLeft-- }
+        break
+      case "weigh": view.me.verified = true; break
+      case "drop":
+        if (crate) { crate.carrier = null; crate.position = { ...position }; view.me.carry = null; view.me.carrySeal = null }
+        break
+      case "load":
+        if (crate) { crate.loaded = true; crate.carrier = null; view.me.carry = null; view.delivered++ }
+        break
+      case "prep": view.preparedMs.west = 40_000; break
+    }
+  }
+  view.phase = "audit"
+  view.evidence = [{ crate: 0, pier: "east", reporter: "x" }]
+  for (let now = 120_000; now < 126_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view, positions: [], now })
+    record(now, intent.mask, intent.action)
+    if (intent.action?.type === "vote") view.me.voted = true
+  }
+  return digest.toString(16)
+}
+
+test("a scripted crate cycle, prep and audit vote replay the pre-refactor intents exactly", () => {
+  const digests: Record<string, string> = {}
+  for (const role of ["crew", "smuggler"] as const) for (const difficulty of ["easy", "normal", "hard"] as const)
+    for (const jobs of ["standard", "prep"] as const) digests[role + "/" + difficulty + "/" + jobs] = scenarioDigest(role, difficulty, jobs)
+  assert.deepEqual(digests, EXPECTED_DIGESTS)
+})
+
+// Recorded from the controller before the refactor (commit c1557f76beb2).
+const EXPECTED_DIGESTS: Record<string, string> = {
+  "crew/easy/standard": "3aa3bc12", "crew/easy/prep": "3aa3bc12",
+  "crew/normal/standard": "cc163947", "crew/normal/prep": "cc163947",
+  "crew/hard/standard": "df04efc2", "crew/hard/prep": "df04efc2",
+  "smuggler/easy/standard": "4ccb4767", "smuggler/easy/prep": "691fbecf",
+  "smuggler/normal/standard": "3413cf1", "smuggler/normal/prep": "dd7f235d",
+  "smuggler/hard/standard": "f98727f5", "smuggler/hard/prep": "ace885d0",
+}

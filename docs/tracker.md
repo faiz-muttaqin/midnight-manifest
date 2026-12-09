@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #23 (B2). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #25 (D1). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -24,6 +24,7 @@ Status values:
 | C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
 | C0b | Quick claims in meetings: was at, saw, crate looked wrong, need witness, suspect. Server-set author, reference validation, burst 3 then 1 per 1.25 s, 20 per seat, history of 50, dedupe by message ID, local mute, telemetry counts kinds only. | Done (experiment) | #22 | Simulated-clock tests cover validation, spoofed fields, rate limit, dedupe, stage gating and caps. Checked visually on desktop and phone. Bots do not claim yet (D2). |
 | B2 | Pier prep jobs variant: 3 s timed load at an unprepared pier, and a 3 s preparation by any empty-handed player that gives instant loading for 40 s. Optional, both roles, cancelled by leaving, closure or investigation, paused by M2. Bots prep when idle. | Done (experiment) | #23 | Simulated-clock tests. 1,296-round `jobs` suite: 8 seats, Standard cargo, 2.8 → 7.3 seats contribute; 46% of preps are used with 3 crates and 87% with Scaled cargo. Crew still wins every round. |
+| D1 | Utility and FSM bot refactor: goal tiers, one pacer, one station FSM in `src/server/bots/`. No behaviour change and no new bot information. | Done | #25 | `parity` suite, 5,184 rounds: every round identical before (`c1557f76beb2`) and after, including the per-intent trace digest, wait samples and stuck seconds. Reproduced independently by the integrator. 60-round solo evaluation identical. 25 tests pass. See [simulation baseline](simulation-baseline.md). |
 
 ## Queue
 
@@ -34,8 +35,7 @@ Status values:
 | M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (done); M3 also needs C0c | M0b and M4 can be added as investigation variants. Both need human sessions to mean anything. |
 | C1 | P1 | Extend structured claims beyond meetings | Not started | C0b (done) | Decide the audience rules for in-world claims. |
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
-| D1 | P1 | Utility and FSM bot refactor with behaviour parity | Not started | A2, A3 | Can run in parallel; trace parity with the harness. |
-| D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1, C0b; authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
+| D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1 (done), C0b (done); authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
 | E1A | P1 | Geometry-only graybox comparison (Twin Loops) | Not started | A3 | |
 | E1B | P1 | Natural elevated full-viewport bounded follow camera; optional mild perspective | Not started | A3 | Today: portrait and short landscape follow; desktop fits the whole dock. |
 | E1C | P1 | Server-authorized visibility | Not started | A3 | All online positions are still sent to every client. |
