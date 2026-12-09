@@ -3,10 +3,11 @@ import { useSyncExternalStore } from "react"
 export type MotionSetting = "system" | "reduce" | "full"
 export type TouchMode = "joystick" | "dpad"
 export type TextSize = "default" | "large"
-export type Settings = { motion: MotionSetting; touch: TouchMode | "auto"; text: TextSize }
+export type FullscreenSetting = "auto" | "off"
+export type Settings = { motion: MotionSetting; touch: TouchMode | "auto"; text: TextSize; fullscreen: FullscreenSetting }
 
 const KEY = "midnight-manifest:settings"
-const defaults: Settings = { motion: "system", touch: "auto", text: "default" }
+const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto" }
 
 function load(): Settings {
   try {
@@ -15,6 +16,7 @@ function load(): Settings {
       motion: ["system", "reduce", "full"].includes(stored.motion as string) ? stored.motion! : defaults.motion,
       touch: ["auto", "joystick", "dpad"].includes(stored.touch as string) ? stored.touch! : defaults.touch,
       text: ["default", "large"].includes(stored.text as string) ? stored.text! : defaults.text,
+      fullscreen: ["auto", "off"].includes(stored.fullscreen as string) ? stored.fullscreen! : defaults.fullscreen,
     }
   } catch {
     return defaults
@@ -42,6 +44,10 @@ export function updateSettings(patch: Partial<Settings>) {
   }
   applySettings(current)
   listeners.forEach((listener) => listener())
+}
+
+export function getSettings() {
+  return current
 }
 
 export function initSettings() {

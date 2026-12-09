@@ -155,6 +155,14 @@ const paths = {
       <path d="M9 8.5h6M9 11.5h4" />
     </>
   ),
+  fullscreen: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+  exitFullscreen: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
+  rotate: (
+    <>
+      <rect x="7.5" y="3" width="9" height="15" rx="1.8" transform="rotate(-90 12 12)" />
+      <path d="M4.5 6.5A8.5 8.5 0 0 1 12 3l-1.5-1.5M19.5 17.5A8.5 8.5 0 0 1 12 21l1.5 1.5" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof paths

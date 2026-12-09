@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { type CrateView } from "../../shared/protocol"
 import { pierLabel, type Pier, type Seal } from "../../shared/world"
+import { enterPlayMode, exitPlayMode, fullscreenSupported, useFullscreen, usePortraitTouch } from "../fullscreen"
 import { Icon, SealShape, type IconName } from "../icons"
 import { Countdown } from "./countdown"
 import { Modal } from "./modal"
@@ -58,6 +59,38 @@ export function ConnectionPill() {
     <div className="pill warn">
       <Icon name="offline" />
       <span>Reconnecting</span>
+    </div>
+  )
+}
+
+/** Toggles full screen (and landscape lock where the browser allows it). Hidden when unsupported. */
+export function FullscreenButton() {
+  const active = useFullscreen()
+  if (!fullscreenSupported()) return null
+  return (
+    <button type="button" className="pill icon-button" aria-pressed={active}
+      aria-label={active ? "Exit full screen" : "Full screen"}
+      onClick={() => { if (active) void exitPlayMode(); else void enterPlayMode() }}>
+      <Icon name={active ? "exitFullscreen" : "fullscreen"} />
+    </button>
+  )
+}
+
+let rotateHintDismissed = false
+
+/** Suggests landscape on upright phones, where the browser cannot rotate for us (for example iPhone). */
+export function RotateHint() {
+  const portrait = usePortraitTouch()
+  const [dismissed, setDismissed] = useState(rotateHintDismissed)
+  if (!portrait || dismissed) return null
+  return (
+    <div className="rotate-hint" role="note">
+      <Icon name="rotate" />
+      <span>Turn your phone sideways for a wider view.</span>
+      <button type="button" className="quiet icon-button" aria-label="Dismiss"
+        onClick={() => { rotateHintDismissed = true; setDismissed(true) }}>
+        <Icon name="close" size={16} />
+      </button>
     </div>
   )
 }
