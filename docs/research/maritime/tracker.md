@@ -1,34 +1,35 @@
 # Maritime research tracker
 
-Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after PRs #29 to #32. Separate from [implementation tracker](../../tracker.md). All specialist packets unassigned and not started; seed draft/catalog prepared by the initiating assistant. No agents launched. Owner will choose Deep Research batches and delegate to orchestrator. Research status values: Seeded, Queued, Assigned, Investigating, Submitted, Needs verification, Reviewed, Accepted/Rejected/Deferred, Blocked. Accepted report does not mean shipped. Orchestrator records assignment, report link, source IDs, base SHA, reviewer, date and decision ID. Add rows for regional subdivisions instead of overwriting scope.
+Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after PRs #29 to #32, and 2026-12-10 with owner decision DEC-018 and owner-run research status. Separate from [implementation tracker](../../tracker.md). All specialist packets unassigned and not started; seed draft/catalog prepared by the initiating assistant. No agents launched. Owner will choose Deep Research batches and delegate to orchestrator. Research status values: Seeded, Queued, Assigned, Investigating, Submitted, Needs verification, Reviewed, Accepted/Rejected/Deferred, Blocked. Accepted report does not mean shipped. Orchestrator records assignment, report link, source IDs, base SHA, reviewer, date and decision ID. Add rows for regional subdivisions instead of overwriting scope.
 
 | ID | Lead / scope | State | Depends on | Output / gate |
 | --- | --- | --- | --- | --- |
 | R0 | Orchestrator: scope/budget, owner selection | Assigned (orchestrator session, 2026-12-09) | This handoff reviewed | Approved packet scope and priority; no runtime approval. First batch chosen for G0d: R-BENCH, R-LEARN, R-OPS-01 |
 | R-BENCH | Benchmark + documented development lineage | Accepted ([report](reports/R-BENCH.md), PR #30; corrections PR #46 after [R-QA-01](reports/R-QA-01.md)); executive waves-first step superseded by G0 | R0 | Transfer matrix and five prototype questions delivered. Not done: footage timestamps, first-hand play, casual versus simulator loading comparison |
 | R-LEARN | Difficulty/flow/learning, 4% verification | Accepted ([report](reports/R-LEARN.md), PR #31; corrections PR #45; unlocated claims removed or downgraded) | R0 | 4% unsupported; targets T1 to T15 and test protocol delivered |
-| R-HIST-SEA | Nusantara, Melaka, Singapore | Queued | R0 | Dated case/timeline/visual records |
+| R-HIST-SEA | Nusantara, Melaka, Singapore | Submitted by owner-run research, visual assets and material culture ([PR #53](https://github.com/faiz-muttaqin/midnight-manifest/pull/53)); independent review R-QA-02 assigned 2026-12-10 | R0 | Dated case/timeline/visual records |
 | R-HIST-IO | Swahili, Arabia, South Asia | Queued | R0 | Regional case cards, independent evidence |
 | R-HIST-EA | East Asian ports | Queued | R0 | Regional evidence |
 | R-HIST-EU | Mediterranean/Atlantic Europe | Queued | R0 | Regional evidence and sensitive histories |
 | R-HIST-AM | Americas/Caribbean | Queued | R0 | Regional evidence and sensitive histories |
 | R-HIST-OC | Oceania/Pacific | Queued | R0 | Regional evidence |
 | R-HIST-TECH | Cross-region steam/mechanization/container timeline | Queued | R0 | Adoption/overlap, avoid linear universal claims |
+| R-HIST-GLOBAL | Global discovery packet across regions | Partial, owner-run ([PR #53](https://github.com/faiz-muttaqin/midnight-manifest/pull/53)): 17 candidate rows and leads, not completed case studies; R-QA-02 assigned | R-HIST-SEA | Leads for R-HIST-IO, EA, EU, AM and OC, which stay queued |
 | R-OPS-01 | CH01–02 local/fishing/coastal | Accepted ([report](reports/R-OPS-01.md), PR #32; corrections PR #47; P1 bases F07 to F09 located; P1 reconciled with R-SYS) | R0; align date with history | Eight problem cards; top three P1, P3, P6 for G0d. Gaps: tally and queue evidence (F30, F31) |
 | R-OPS-02 | CH03–04 merchant/quay | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-03 | CH05–06 industrial/general cargo | Queued | R0; align date with history | Real workflow and problem cards |
 | R-OPS-04 | CH07–08 container/automation | Queued | R0 | Real workflow and problem cards |
 | R-SYS | Shared verbs and two mode rulesets | Partial: [task library and interaction contract](reports/R-SYS-task-interactions.md) merged (PR #36), reviewed and accepted with corrections (applied by the orchestrator); full packet still queued | Initial R-BENCH, R-LEARN and relevant ops findings | Alternatives, prototype mechanics and costs |
-| R-LEVEL | Curriculum, map, matrix, prototype 3 levels | Queued | R-SYS, R-LEARN, CH01 case cards | 3-level spec and chapter candidate matrix |
-| R-ART | Visual bible, moodboards, original designs | Queued | Initial historical/ops cases | Per-era asset brief, references and rights |
+| R-LEVEL | Curriculum, map, matrix, prototype 3 levels | Next, owner-run (level design, spatial flow and obstacles) | R-SYS, R-LEARN, CH01 case cards | 3-level spec and chapter candidate matrix |
+| R-ART | Visual bible, moodboards, original designs | Not started, owner-run (original character and environment art direction) | Initial historical/ops cases | Per-era asset brief, references and rights |
 | R-TECHART | Asset production and budgets | Queued | R-ART; current stack audit | Modular pipeline and measured prototype plan |
 | R-ARCH | Feasibility, code audit, config/authority | Queued | R0; refine after R-SYS | Incremental architecture and PR estimates |
 | R-UX | Mode, progression, touch and teaching UX | Queued | R-SYS/R-LEVEL initial | Wireframes and user tests |
 | R-NARR | Educational notes, terminology, context | Queued | R-HIST/R-OPS, R-LEVEL | Fact/fiction-tagged content |
 | R-AUDIO | Ambience and feedback | Queued | R-ART/R-HIST | Source/rights and accessible sound plan |
-| R-QA | Independent research + test gates | R-QA-01 done ([review](reports/R-QA-01.md), PR #39): four reports accepted with corrections | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
+| R-QA | Independent research + test gates | R-QA-01 done ([review](reports/R-QA-01.md), PR #39): four reports accepted with corrections. R-QA-02 assigned 2026-12-10: PR #53 | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
 | R-RIGHTS | IP, source rights, naming/culture review | Queued | R0; review reports/art | No blocked source reuse; name options not clearance |
-| R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
+| R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0.4](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
 
 ## Candidate priority rubric (not assigned)
 
@@ -62,12 +63,26 @@ For each packet score 1–5 with rationale: decision impact, uncertainty reducti
 | DEC-011 | Bot etiquette on by default | Accepted, owner informed | G0 suite, orchestrator re-run and browser play, R-LEARN 6.2 |
 | DEC-012 | Arrival waves alone are not a pacing fix | Accepted | G0 suite: about 90% idle |
 | DEC-013 | Phase 1 order: bounded bot share, shared scale with check modes, tide window, lot tags, then a combined profile | Accepted for planning | [Integrated plan v0](integrated-plan.md) |
-| DEC-014 | Any change to how the Smuggler wins needs owner approval | Proposed | Owner G0d, package E3 |
+| DEC-014 | Any change to how the Smuggler wins needs owner approval | Applied: Port shift's win conditions accepted provisionally for playtests (DEC-018) | Owner G0d, package E3 |
 | DEC-015 | Relabel "bounded bot share" as a proposal, not evidence | Accepted | R-QA-01 |
 | DEC-016 | Lot tags (R-INT 1f) blocked until R-OPS-01 P1 bases are located and wrong-pier loads are reconciled with R-SYS | Resolved (PR #47) | R-QA-01 |
-| DEC-017 | The shift runs to departure in the Port shift experiment; the last load no longer ends the round there | Proposed (experiment only; owner decides any default) | Orchestrator play and G0, B2 evidence; [integrated plan](integrated-plan.md) step 1g |
+| DEC-017 | The shift runs to departure in Port shift; the last load no longer ends the round there | Accepted provisionally with DEC-018 | Orchestrator play and G0, B2 evidence; [integrated plan](integrated-plan.md) step 1g |
+| DEC-018 | Port shift is the provisional playtest default; Standard stays selectable as the baseline. Not a final design decision: decide again after human playtests on engagement, pacing, role balance, task variety and carry-time fairness | Owner decision, 2026-12-10 | PRs #50 to #52, orchestrator re-runs and play; [integrated plan](integrated-plan.md) Phase 2 and step 1h |
 
 Next integration PR should record actual owner, assignment date, report paths and statuses. Do not change other agents' statuses without evidence; explicit blocked reason and next step.
+
+## Owner-run research queue (2026-12-10)
+
+The owner runs these topics with another agent. The orchestrator integrates the results and does not start duplicate packets.
+
+| Topic | Status | Tracker rows |
+| --- | --- | --- |
+| Historical port visual assets, SEA | Done, under review (PR #53, R-QA-02) | R-HIST-SEA |
+| Historical port visual assets, global | Partial (PR #53) | R-HIST-GLOBAL |
+| Level design, spatial flow and obstacles | Next | R-LEVEL |
+| Original character and environment art direction | Not started | R-ART |
+| Smuggler agency and active win conditions | After human playtests | DEC-014, DEC-018 |
+| Campaign progression | After the core loop is stable | R-UX, DEC-008 |
 
 ## Linked immediate game review
 
