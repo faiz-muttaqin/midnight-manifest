@@ -27,7 +27,7 @@ Baseline 2026-12-09, PR #28 main. Updated 2026-12-09 by the orchestrator after P
 | R-UX | Mode, progression, touch and teaching UX | Queued | R-SYS/R-LEVEL initial | Wireframes and user tests |
 | R-NARR | Educational notes, terminology, context | Queued | R-HIST/R-OPS, R-LEVEL | Fact/fiction-tagged content |
 | R-AUDIO | Ambience and feedback | Queued | R-ART/R-HIST | Source/rights and accessible sound plan |
-| R-QA | Independent research + test gates | R-QA-01 done ([review](reports/R-QA-01.md), PR #39): four reports accepted with corrections. R-QA-02 assigned 2026-12-10: PR #53 | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
+| R-QA | Independent research + test gates | R-QA-01 done ([review](reports/R-QA-01.md), PR #39): four reports accepted with corrections. R-QA-02 done 2026-12-10 ([PR #55](https://github.com/faiz-muttaqin/midnight-manifest/pull/55)): PR #53 needs eight small fixes, then merge as Partial | R0; review all reports as submitted | Evidence, safety, access, fairness and validation |
 | R-RIGHTS | IP, source rights, naming/culture review | Queued | R0; review reports/art | No blocked source reuse; name options not clearance |
 | R-INT | Integrate reviewed GDD and implementation queue | In progress: [integrated plan v0.4](integrated-plan.md) | Selected reviewed packets | Decision record, owner-approved prototype scope |
 
