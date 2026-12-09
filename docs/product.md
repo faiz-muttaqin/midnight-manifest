@@ -8,7 +8,7 @@ The first audience is friends and coworkers across Southeast Asia who can spare 
 
 | Stage | Rule |
 | --- | --- |
-| Invite | Hosts create a private room and share a link or a six-character code. Players pick preset names and mark themselves ready. The default room holds 4–8 players. |
+| Invite | Hosts create a private room and share a link or a six-character code. Players pick preset names and mark themselves ready. A room holds 4–8 players and a shift needs at least 4 (`MIN_PLAYERS`). Bots that fill empty seats so one person can start are planned, not built ([bots](bots.md)). |
 | Roles | The server assigns one **Smuggler** and makes everyone else **Crew**. Each player sees their own role. |
 | Cargo | Crew needs to deliver three verified crates. Fetch a crate at the Warehouse, inspect it at the Weighhouse, and load it at either open pier. Each player can hold one crate. The six-minute departure clock includes audit time. |
 | Sabotage | The Smuggler can carry crates to a stamp table at either pier and change two seals per round. Each change enters the server's pier log. Carrying time is limited and an overdue crate returns to the Warehouse. |
@@ -31,9 +31,23 @@ The server validates proximity, crate ownership, phase, and the current role bef
 
 Practice teaches the first action through interaction. The in-round objective stays visible at the map. Keep control prompts contextual and available in both keyboard and touch layouts. If a device loses connectivity, use a clear reconnection state and restore the player's server state once it returns. The [storyboard](../storyboard/index.html) separately explores a shape-matching onboarding prompt and two scripted result branches. [Onboarding for Games](https://developer.apple.com/app-store/onboarding-for-games/)
 
+## Controls and display
+
+| Input | Behaviour |
+| --- | --- |
+| Keyboard | WASD or arrow keys move, **E** uses the highlighted action. Always active on every device. Key hints show on desktop, and on touch devices once a key has been pressed. |
+| Touch | Drag anywhere in the lower-left area for a floating joystick (eight directions), or pick a D-pad in Settings. The large action button sits on the right with the Evidence button. |
+| Touch and keyboard together | Both work at the same time, for example an Android tablet with a keyboard or a touchscreen laptop. Touch controls show whenever the device has touch input or after the first touch. |
+| Full screen and landscape | On phones and tablets, tapping **Ready**, **Start shift** or **Try solo practice** switches to full screen and locks landscape where the browser allows it (Android Chrome). Browsers only allow this after a tap, so it never happens on page load. A HUD button toggles full screen, and leaving a room or practice exits it. |
+| iPhone | iPhone browsers do not allow full screen or orientation lock for web pages, so the game stays playable in portrait and shows a dismissible hint to turn the phone sideways. Confirm on a real device before relying on this. |
+
+The map fills the screen and the HUD sits on top of it. In portrait, the controls tray sits under the map. In landscape, it overlays the bottom edge with movement on the left and actions on the right. Narrow screens zoom in and follow the player sideways so crates and seals stay readable.
+
+Settings are saved on the device: Motion (match device, reduce, full), Touch controls (joystick or D-pad), Text size (default or large), and Full screen when playing (on or off).
+
 ## Visual direction and recognition
 
-Lantern Market uses deep teal water, warm timber and amber lamps. Stations have distinct positions, names and shapes. Seals use text and shapes. Crew results use jade and gold. Smuggler results use plum and gold. Both outcomes name the winner and explain why. Personal recognition comes from contributions the server recorded, such as crates loaded or findings shared. Result motion respects the browser's reduced motion preference.
+Lantern Market uses deep teal water, warm timber and amber lamps. Stations have distinct positions, names and shapes. Each seat has its own shirt colour, skin tone and headwear shape (straw hat, headscarf, cap, hair bun, bucket hat, headband, beanie or sun hat), shown on the 3D character and the lobby portrait, so players are told apart without relying on colour. Looks depend only on the seat and never reveal a role. Seals use text and shapes. Crew results use jade and gold. Smuggler results use plum and gold. Both outcomes name the winner and explain why. Personal recognition comes from contributions the server recorded, such as crates loaded or findings shared. Result motion respects the browser's reduced motion preference.
 
 Keep the important controls at least 44 × 44 CSS pixels, show clear focus states, and test low-light and color-vision use. Core actions and results work without audio. [WCAG target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) · [Reduced motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
 

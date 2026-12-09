@@ -1,6 +1,6 @@
 # Game UI/UX — world first
 
-Status: proposed; current screens and rules remain in [product.md](product.md). Existing game uses a header and desktop side panel, stacking at mobile width. Keep world visible while reducing attention shifts.
+Status: largely implemented in the December 2026 alpha (world-first HUD, role reveal, evidence and audit sheets, reconnect overlay, settings, joystick, full screen and landscape on phones). Current behaviour is in [product.md](product.md#controls-and-display). Still proposals: remappable controls, sound settings, quick claims and client-side telemetry. Keep world visible while reducing attention shifts.
 
 ## Screen flow and states
 
