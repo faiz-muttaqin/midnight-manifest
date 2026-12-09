@@ -2,7 +2,7 @@
  * Warehouse storehouse (ART-A01, preview). A fictional open-front godown drawn behind the cargo slots.
  *
  * Art only. Everything here is procedural geometry with flat colours, so there is no asset to clear and
- * no historical claim: the shapes are toy-like and the palette is the existing amber, timber and jade set.
+ * no historical claim. Layered shapes and the market’s timber, jade and amber palette carry the silhouette.
  * It reads no game state and has no animation, so reduced motion needs no special case.
  *
  * Placement rules, enforced by `warehouse.test.ts`:
@@ -25,9 +25,10 @@ export type Piece = {
   x: number; y: number; z: number
   w: number; h: number; d: number
   color: string
-  /** Tilt about the x axis (roof) and turn about the y axis (lamps), in radians. */
+  /** Roof pitch, lamp yaw or brace tilt, in radians. */
   rx?: number
   ry?: number
+  rz?: number
 }
 
 /** Distance, in map units, kept between decorative stock and every legal cargo slot. */
@@ -49,7 +50,7 @@ export type WarehousePlan = {
 }
 
 const piece = (kind: Kind, x: number, y: number, z: number, w: number, h: number, d: number, color: string,
-               extra: Pick<Piece, "rx" | "ry"> = {}): Piece => ({ kind, x, y, z, w, h, d, color, ...extra })
+               extra: Pick<Piece, "rx" | "ry" | "rz"> = {}): Piece => ({ kind, x, y, z, w, h, d, color, ...extra })
 
 /** Pure description of the building and its stock for one layout. */
 export function planWarehouse(layout: MarketLayout): WarehousePlan {
@@ -67,79 +68,110 @@ export function planWarehouse(layout: MarketLayout): WarehousePlan {
   const pieces: Piece[] = []
   const stock: WarehousePlan["stock"] = []
 
-  // Deck: a base and planks in a darker tone than the dock, so the inside reads as a separate floor.
-  pieces.push(piece("box", cx, -.29, midZ, width + .6, .5, DEPTH, "#533f37"))
-  for (let strip = 0; strip < 3; strip++) {
+  // A dark plinth and the narrow sill frame the playable planks in front of the warehouse.
+  pieces.push(piece("box", cx, -.29, midZ, width + .6, .5, DEPTH, "#46372f"))
+  for (const [index, tone] of ["#805844", "#77523f", "#6e4e3d"].entries()) {
     const stripDepth = DEPTH / 3
-    pieces.push(piece("box", cx, -.08, frontZ - stripDepth * (strip + .5), width + .5, .12, stripDepth - .025,
-      ["#8a5d42", "#815740", "#8d6044"][strip]))
+    pieces.push(piece("box", cx, -.08, frontZ - stripDepth * (index + .5), width + .5, .12, stripDepth - .025, tone))
   }
-  // Threshold: a raised sill along the front edge of the deck.
-  pieces.push(piece("box", cx, .015, frontZ - .09, width + .55, .09, .16, "#e0aa62"))
+  pieces.push(piece("box", cx, .015, frontZ - .09, width + .55, .09, .16, "#bf9060"))
 
-  // Back wall with a dark doorway behind every bay.
   const backZ = frontZ - DEPTH + .05
-  pieces.push(piece("box", cx, .75, backZ, width + .3, 1.5, .1, "#6a4836"))
+  pieces.push(piece("box", cx, .75, backZ, width + .3, 1.5, .1, "#5b4034"))
+  const postZ = frontZ - .26
   for (let bay = 0; bay < bays; bay++) {
-    pieces.push(piece("box", xMin + (bay + .5) * pitch, .5, backZ + .06, pitch * .6, .95, .03, "#2d2320"))
-  }
-
-  // Posts, a lintel, and a roof that slopes up away from the camera so its top face shows.
-  const postZ = frontZ - .24
-  for (let index = 0; index <= bays; index++) {
-    const x = xMin + index * pitch
-    pieces.push(piece("post", x, POST_HEIGHT / 2, postZ, .09, POST_HEIGHT, .09, "#73553c"))
-    if (index % 2 === 0) {
-      // Amber lamps hang in front of every second post, in the same shape as the dock lanterns.
-      pieces.push(piece("lamp", x, POST_HEIGHT - .24, postZ + .16, .22, .22, .22, "#ffd58b", { ry: Math.PI / 4 }))
+    const left = xMin + bay * pitch
+    const x = left + .5 * pitch
+    // Recessed bays, with a short timber transom and angled brackets under the front beam.
+    pieces.push(piece("box", x, .53, backZ + .06, pitch * .67, 1.03, .03, "#302b27"))
+    pieces.push(piece("box", x, 1.04, backZ + .084, pitch * .69, .095, .049, "#7b5741"))
+    for (const side of [-1, 1]) {
+      pieces.push(piece("box", x + side * (pitch / 2 - .16), 1.29, postZ, .09, .41, .13, "#996a49",
+        { rz: side * .74 }))
     }
   }
-  pieces.push(piece("box", cx, POST_HEIGHT + .06, postZ, width + .3, .16, .2, "#8a5f3f"))
-  const eave = { z: frontZ - .06, y: POST_HEIGHT + .14 }
-  const ridge = { z: frontZ - DEPTH + .08, y: POST_HEIGHT + .5 }
+  for (let index = 0; index <= bays; index++) {
+    const x = xMin + index * pitch
+    pieces.push(piece("post", x, POST_HEIGHT / 2, postZ, .105, POST_HEIGHT, .105, "#876047"))
+    pieces.push(piece("box", x, .1, postZ, .28, .24, .26, "#62574b"))
+    if (index % 2 === 0) {
+      // Dark caps give the amber glass an outline without a light or bloom pass.
+      const lampZ = postZ + .15
+      pieces.push(piece("lamp", x, 1.18, lampZ, .16, .21, .16, "#ffd58b", { ry: Math.PI / 4 }))
+      for (const y of [1.045, 1.315]) {
+        pieces.push(piece("box", x, y, lampZ, .2, .06, .2, "#654836", { ry: Math.PI / 4 }))
+      }
+    }
+  }
+  pieces.push(piece("box", cx, POST_HEIGHT + .04, postZ, width + .3, .2, .22, "#946548"))
+
+  // Three overlapping slate bands. The thin front edge and wider seams survive the follow camera crop.
+  const eave = { z: frontZ - .09, y: POST_HEIGHT + .14 }
+  const ridge = { z: frontZ - DEPTH + .12, y: POST_HEIGHT + .5 }
   const run = eave.z - ridge.z
   const rise = ridge.y - eave.y
   const slope = Math.atan2(rise, run)
+  const roofLength = Math.hypot(run, rise)
   const roofMidY = (eave.y + ridge.y) / 2
   const roofMidZ = (eave.z + ridge.z) / 2
-  pieces.push(piece("box", cx, roofMidY, roofMidZ, width + .6, .1, Math.hypot(run, rise) + .16, "#8a5244", { rx: slope }))
-  // Lighter ribs on the roof, one over each post, so the slope reads as tiles or boards.
-  const ribNormal = .07
-  for (let index = 0; index <= bays; index++) {
-    pieces.push(piece("box", xMin + index * pitch, roofMidY + Math.cos(slope) * ribNormal, roofMidZ + Math.sin(slope) * ribNormal,
-      .07, .05, Math.hypot(run, rise) + .1, "#b0735b", { rx: slope }))
+  const acrossRoof = (x: number, along: number, lift: number, w: number, h: number, d: number, color: string) =>
+    piece("box", x, roofMidY - Math.sin(slope) * along + Math.cos(slope) * lift,
+      roofMidZ + Math.cos(slope) * along + Math.sin(slope) * lift, w, h, d, color, { rx: slope })
+  pieces.push(acrossRoof(cx, 0, 0, width + .58, .085, roofLength + .14, "#253f3d"))
+  for (const [index, tone] of ["#40645b", "#3b5c53", "#35554f"].entries()) {
+    pieces.push(acrossRoof(cx, roofLength * (index - 1) / 3, .06, width + .54, .07,
+      roofLength / 3 + .075, tone))
   }
-  pieces.push(piece("box", cx, POST_HEIGHT + .03, frontZ - .1, width + .65, .2, .06, "#5d3b33"))
+  for (let index = 0; index <= bays; index++) {
+    pieces.push(acrossRoof(xMin + index * pitch, 0, .101, .065, .033, roofLength + .02, "#59756b"))
+  }
+  pieces.push(piece("box", cx, POST_HEIGHT + .045, frontZ - .085, width + .64, .15, .081, "#553e32"))
+  pieces.push(piece("box", cx, POST_HEIGHT + .105, frontZ - .039, width + .64, .039, .03, "#b48459"))
 
-  // Decorative stock: one pattern per bay, kept in muted cloth and slate tones.
-  const stockZ = frontZ - .68
-  const record = (x: number, z: number, hx: number, hz: number) => stock.push({ x, z, hx, hz })
+  // Record the footprint of every decorative stock component, including straps and ties.
+  const stockZ = frontZ - .71
+  function addStock(kind: "box" | "sack", x: number, y: number, z: number, w: number, h: number, d: number, color: string) {
+    pieces.push(piece(kind, x, y, z, w, h, d, color))
+    const half = kind === "sack" ? 1 : .5
+    stock.push({ x, z, hx: w * half, hz: d * half })
+  }
   for (let bay = 0; bay < bays; bay++) {
     const x = xMin + (bay + .5) * pitch
     const pattern = bay % 4
     if (pattern === 0) {
-      // Sacks: rounded, soft and a little different in size.
-      for (const [dx, dz, lift, tone] of [[-.3, .06, 0, "#a89b7a"], [.12, -.03, 0, "#9a8b6a"], [-.1, -.02, .3, "#b0a384"]] as const) {
-        pieces.push(piece("sack", x + dx, .19 + lift, stockZ + dz, .27, .2, .23, tone))
-        record(x + dx, stockZ + dz, .27, .23)
+      // The asymmetric stack has a small cloth tie on top of each soft shoulder.
+      for (const [dx, dz, y, w, h, tone] of [
+        [-.29, .045, .19, .27, .2, "#9b8b6b"],
+        [.14, -.03, .16, .28, .17, "#8d8167"],
+        [-.13, -.025, .43, .24, .17, "#afa181"],
+      ] as const) {
+        addStock("sack", x + dx, y, stockZ + dz, w, h, .23, tone)
+        addStock("box", x + dx + .035, y + h * .93, stockZ + dz, .085, .065, .089, "#76684f")
       }
     } else if (pattern === 1) {
-      // Bales: long strapped blocks in a grey-green tone, one stacked.
-      pieces.push(piece("box", x, .17, stockZ, .72, .34, .46, "#7e8f86"))
-      pieces.push(piece("box", x - .2, .17, stockZ, .045, .36, .48, "#4c3a30"))
-      pieces.push(piece("box", x + .2, .17, stockZ, .045, .36, .48, "#4c3a30"))
-      pieces.push(piece("box", x, .49, stockZ, .58, .3, .4, "#8a9a90"))
-      record(x, stockZ, .36, .24)
+      // Wide, compressed cloth bales and contrasting straps read as bundles.
+      for (const [dx, y, w, h, d, tone] of [
+        [0, .15, .76, .31, .47, "#748879"],
+        [.067, .43, .61, .25, .39, "#899785"],
+      ] as const) {
+        addStock("box", x + dx, y, stockZ, w, h, d, tone)
+        addStock("box", x + dx, y + h * .42, stockZ, w - .06, .11, d - .06, tone)
+        for (const side of [-1, 1]) {
+          addStock("box", x + dx + side * w * .29, y + .016, stockZ, .06, h + .085, d + .025, "#50493c")
+        }
+      }
     } else if (pattern === 2) {
-      // Muted slatted boxes, wider than an active crate, with no seal and no arrow.
-      pieces.push(piece("box", x - .22, .25, stockZ, .66, .5, .56, "#6f7b7d"))
-      pieces.push(piece("box", x - .22, .25, stockZ + .005, .68, .07, .58, "#8f9c9a"))
-      pieces.push(piece("box", x - .22, .74, stockZ, .56, .46, .5, "#657174"))
-      pieces.push(piece("box", x + .36, .19, stockZ + .04, .4, .38, .4, "#7b8683"))
-      record(x - .22, stockZ, .33, .28)
-      record(x + .36, stockZ + .04, .2, .2)
+      // A low stack of unmarked slatted bins with a quieter silhouette than the active cargo.
+      for (const [dx, y, dz, w, h, d, tone] of [
+        [-.23, .21, 0, .7, .43, .53, "#667777"],
+        [-.2, .56, -.03, .56, .3, .44, "#5f6f70"],
+        [.41, .15, .035, .44, .32, .4, "#778480"],
+      ] as const) {
+        addStock("box", x + dx, y, stockZ + dz, w, h, d, tone)
+        addStock("box", x + dx, y + h * .24, stockZ + dz, w + .025, .064, d + .023, "#89958c")
+      }
     }
-    // Pattern 3 is left open, so the doorway shows.
+    // Leave every fourth bay empty to separate the clusters.
   }
   return { frontZ, xMin, xMax, pieces, stock }
 }
@@ -166,7 +198,7 @@ export function buildWarehouse(layout: MarketLayout) {
     const material = kind === "lamp" ? new MeshBasicMaterial({ color: "#fff" }) : new MeshLambertMaterial({ color: "#fff" })
     const mesh = new InstancedMesh(geometries[kind](), material, pieces.length)
     pieces.forEach((entry, index) => {
-      quaternion.setFromEuler(new Euler(entry.rx ?? 0, entry.ry ?? 0, 0))
+      quaternion.setFromEuler(new Euler(entry.rx ?? 0, entry.ry ?? 0, entry.rz ?? 0))
       matrix.compose(position.set(entry.x, entry.y, entry.z), quaternion, scale.set(entry.w, entry.h, entry.d))
       mesh.setMatrixAt(index, matrix)
       mesh.setColorAt(index, new Color(entry.color))
