@@ -1,6 +1,6 @@
 # Integrated development plan v0 (R-INT)
 
-Orchestrator synthesis, 2026-12-09. Base: `main` at `5d80fae`, revised at `0421b07` (v0.1) after the [R-SYS task library](reports/R-SYS-task-interactions.md) and at `6448eb1` (v0.2) after [R-QA-01](reports/R-QA-01.md). Inputs: owner review [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md), orchestrator review [G0](../../review-ui-gameplay-2026-12-09.md), research reports [R-BENCH](reports/R-BENCH.md), [R-LEARN](reports/R-LEARN.md), [R-OPS-01](reports/R-OPS-01.md) (submitted, independent review R-QA-01 queued), G0 evidence (PR #33, 3,456 simulated rounds, `docs/g0-pacing-report.md` once merged), E2 evidence (PR #34, 1,080 simulated rounds), and an independent orchestrator re-run plus browser play. Everything below is a plan with screening hypotheses, not shipped rules. Defaults change only with owner approval after evidence.
+Orchestrator synthesis, 2026-12-09. Base: `main` at `5d80fae`, revised at `0421b07` (v0.1) after the [R-SYS task library](reports/R-SYS-task-interactions.md) at `6448eb1` (v0.2) after [R-QA-01](reports/R-QA-01.md), and at `d4265f7` (v0.3) with Phase 1 results (live build `40d7487`). Inputs: owner review [OWNER-PLAY-001](../../review-owner-gameplay-2026-12-09.md), orchestrator review [G0](../../review-ui-gameplay-2026-12-09.md), research reports [R-BENCH](reports/R-BENCH.md), [R-LEARN](reports/R-LEARN.md), [R-OPS-01](reports/R-OPS-01.md) (submitted, independent review R-QA-01 queued), G0 evidence (PR #33, 3,456 simulated rounds, `docs/g0-pacing-report.md` once merged), E2 evidence (PR #34, 1,080 simulated rounds), and an independent orchestrator re-run plus browser play. Everything below is a plan with screening hypotheses, not shipped rules. Defaults change only with owner approval after evidence.
 
 ## 1. Diagnosis (what the evidence says)
 
@@ -52,15 +52,15 @@ Each item is its own PR and lobby toggle, measured against the default with pair
 
 | Step | Package | Owner session | Status |
 | --- | --- | --- | --- |
-| 1a | G0 foundation: etiquette (default on), waves and orders (experiments) | d1-bots | PR #33 approved, merging |
-| 1b | E2 station jam, re-measured with waves; tune cooldown and duration | smuggler-agency | PR #34 on hold for combined evidence |
-| 1c | Bounded bot share (bot policy, default-on candidate) | d1-bots | Assigned |
-| 1d | Shared scale capacity only (one crate at a time, today's seal rules kept) | d1-bots | Assigned |
-| 1d2 | Quick or full check with a written scoring and goal contract (changes verification and how the Smuggler wins; owner decision before any default) | d1-bots | After 1d |
-| 1e | Tide window pier closure | visuals session | Assigned |
-| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Blocked until R-OPS-01 locates the P1 bases (F07 to F09) and reconciles wrong-pier loads with the R-SYS rule (no incorrect final dispatch without a scoring contract) |
+| 1a | G0 foundation: etiquette (default on), waves and orders (experiments) | d1-bots | Live (PR #33). Etiquette helps a nearer human; waves alone add idle time |
+| 1b | E2 station jam, re-measured with waves; tune cooldown and duration | smuggler-agency | Live as experiment (PR #34). About 4 jams per round with waves, no Smuggler wins; 25 s / 20 s kept |
+| 1c | Bounded bot share (bot policy, default-on candidate) | d1-bots | Live, default on (PR #38). No length change; the last crate waited for a slower human until 0:29 instead of 0:14 in orchestrator play. A proposal without an external source (R-QA-01) |
+| 1d | Shared scale capacity only (one crate at a time, today's seal rules kept) | d1-bots | Live as experiment (PR #42). +5 s of queueing with no alternative job; not a fix alone |
+| 1d2 | Quick or full check with a written scoring and goal contract (changes verification and how the Smuggler wins; owner decision before any default) | d1-bots | Live as experiment (PR #48). First Smuggler wins (120 of 180 cooperative, 106 of 180 with waves); recall too weak; rounds still about 20 s |
+| 1e | Tide window pier closure | visuals session | Live as experiment (PR #40). Never fires in default-length rounds; a real reroute or hold decision once work spreads over the shift |
+| 1f | Lot tags and graded destinations (card P1) on top of orders | next | Unblocked: R-OPS-01 located F07 to F09 and adopted the R-SYS rule (wrong pier rejected locally, win condition unchanged) in PR #47. Queued after 1g evidence |
 | 1f2 | Recoverable staging at the piers (R-SYS T05) and a bounded verify panel that keeps today's seal rules (R-SYS T03); shared handcart (T09) only if tests show walking dominates | next | Queued, conditional |
-| 1g | Port shift profile: the best combination of 1a to 1f, proposed to the owner as the new default | orchestrator | After 1a to 1f evidence |
+| 1g | Port shift profile: the shift runs to departure, orders keep arriving at about 1.0 to 1.5 open jobs per seat, Crew quota and Smuggler smuggled-crate goal, built from 1a to 1e where evidence supports them; proposed to the owner as a default only after harness and human evidence | d1-bots | Assigned. Reason: orchestrator play showed the ship leaving on the last load ends every round in 17 to 29 s, leaving no time for audits, recalls, the tide or a second jam |
 
 Screening targets for 1g (from R-LEARN section 7 and R-BENCH Q1 to Q5; hypotheses, not proof of fun):
 
