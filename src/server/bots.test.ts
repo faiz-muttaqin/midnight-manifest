@@ -216,10 +216,11 @@ function botView(role: "crew" | "smuggler"): RoomView {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
     fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", harbour: "none", tide: null, scale: "single", scaleState: { busyMs: 0, by: null, queue: 0 }, scaleLog: [], nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
+    sabotage: "seals", jammedMs: { weighhouse: 0, west_pier: 0, east_pier: 0 },
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null, check: "none" })),
     me: {
-      slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0,
+      slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0, jamCooldownMs: 0,
       found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
     },
     result: null,
@@ -306,7 +307,7 @@ test("bots pick the highest-tier goal that applies, the same for both roles wher
   // A pending finding outranks a timed job, which outranks any crate work.
   const found = { crate: 0, pier: "west" as const, reporter: "Tide" }
   assert.equal(pick("crew", (view) => { view.me.found = found; view.me.carry = 0; view.crates[0].carrier = 1 }), "share")
-  assert.equal(pick("crew", (view) => { view.me.job = { action: "prep", pier: "west", ms: 1000 } }), "hold")
+  assert.equal(pick("crew", (view) => { view.me.job = { action: "prep", pier: "west", station: "west_pier", ms: 1000 } }), "hold")
   assert.equal(pick("crew", (view) => {
     view.me.found = found
     view.evidence = [found]

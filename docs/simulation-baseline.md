@@ -184,3 +184,76 @@ Policies are scripts, not models of people. Bots vote fast, so the audit cost he
 ## Human baseline
 
 A3's other half is the first active human baseline: 4-seat groups on desktop and real Android and iPhone devices, all-human and solo with bots, on both layouts in alternating order. Use the [playtest protocol](playtesting.md#stage-two-experiment-protocol) and the telemetry already recorded on the server (`round_start` with `introMs`, layout and bot fields). This needs recruited players. It has not been run.
+
+## E2: station jam
+
+The `jam` suite compares the current seal swaps with swaps plus the station jam ([rules](product.md)), paired by seed, seat count, layout, Smuggler seat and proxy policy: 4, 6 and 8 seats, both layouts, Normal, 5 seeds, every Smuggler seat and every proxy policy, 1,080 rounds. No action was refused and no round was a Smuggler win, in either mode. Run on the E2 branch (protocol version 10, repeated after the G0 merge with identical results).
+
+```sh
+npx tsx experiments/bot-matrix.mts jam > /tmp/matrix-jam.json                      # every round, with jam logs and stories
+npx tsx experiments/bot-matrix.mts jam --jam-table > /tmp/matrix-jam.md            # the evidence tables
+npx tsx experiments/bot-matrix.mts jam --jam-tier=28 --jam-table                   # ablation: Smuggler bot jams below fetching
+```
+
+Each round also records `jams`, `jamAttempts`, `jamOpportunities` (episodes where the Smuggler seat stood at a station with empty hands, budget and no cooldown), `unobservedOpportunities` (no other seat within 6 units), `repairLatencyS`, `jamLifetimeS`, `refusedAtJam` and `repairSeatSeconds`. The default rules are unchanged: the parity suite gives the same digest (`b8c6de4f`) and the same per-difficulty table as `main`.
+
+Cooperative proxy (a bot brain at Normal pace) in both roles, seconds. The change is jam minus seals for the same seed:
+
+| Proxy is | Seats | Layout | Pairs | Round p10 / median / p90, seals | Round p10 / median / p90, jam | Change, median / mean | Smuggler wins, jam | Jams repaired | Repair latency, median | Repair seat-seconds per jam |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crew | 4 | compact | 15 | 10.8 / 14.1 / 19.6 | 11.2 / 11.7 / 12.4 | -2.2 / -3.1 | 0 of 15 | 15 of 15 | 5.6 | 4.7 |
+| Crew | 4 | canals | 15 | 15.2 / 18.9 / 26.6 | 15.2 / 15.4 / 16.1 | -3.5 / -5.0 | 0 of 15 | 15 of 15 | 8.3 | 4.8 |
+| Crew | 6 | compact | 25 | 8.6 / 9.1 / 17.1 | 8.8 / 11.1 / 11.6 | +0.0 / -1.4 | 0 of 25 | 15 of 25 | 5.6 | 7.5 |
+| Crew | 6 | canals | 25 | 13.8 / 14.4 / 25.6 | 14.1 / 14.7 / 15.2 | +0.0 / -3.3 | 0 of 25 | 19 of 25 | 8.3 | 6.3 |
+| Crew | 8 | compact | 35 | 8.3 / 8.8 / 16.4 | 8.3 / 8.9 / 11.6 | +0.0 / -1.1 | 0 of 35 | 15 of 35 | 5.6 | 7.8 |
+| Crew | 8 | canals | 35 | 12.3 / 12.7 / 38.1 | 12.4 / 13.2 / 14.4 | +0.0 / -4.2 | 0 of 35 | 23 of 35 | 8.0 | 10.8 |
+| Smuggler | 4 | compact | 5 | 10.9 / 14.3 / 20.1 | 10.9 / 11.6 / 11.8 | -2.7 / -3.2 | 0 of 5 | 5 of 5 | 6.0 | 5.3 |
+| Smuggler | 4 | canals | 5 | 14.9 / 18.4 / 19.4 | 14.9 / 15.3 / 15.6 | -3.1 / -2.2 | 0 of 5 | 5 of 5 | 9.5 | 5.2 |
+| Smuggler | 6 | compact | 5 | 8.8 / 12.8 / 14.1 | 11.1 / 11.2 / 11.7 | -1.2 / -0.3 | 0 of 5 | 5 of 5 | 5.7 | 11.0 |
+| Smuggler | 6 | canals | 5 | 14.4 / 18.4 / 19.4 | 14.7 / 14.9 / 15.3 | -3.4 / -2.2 | 0 of 5 | 5 of 5 | 9.5 | 8.2 |
+| Smuggler | 8 | compact | 5 | 8.8 / 12.4 / 14.1 | 11.1 / 11.2 / 11.7 | -0.9 / -0.2 | 0 of 5 | 5 of 5 | 5.7 | 14.9 |
+| Smuggler | 8 | canals | 5 | 12.7 / 18.4 / 19.4 | 13.6 / 14.1 / 14.3 | -4.8 / -2.6 | 0 of 5 | 5 of 5 | 8.2 | 12.8 |
+
+Reading the table:
+
+- **Opportunities, attempts and jams.** With the jam-first bot every round has exactly one opportunity, one attempt and one jam, in the opening seconds, when the nearest station is out of sight. A second jam never happens: the 25 s cooldown is longer than any round here (median 8.9 to 15.4 s). No attempt was refused. A jam never lasted longer than 10.3 s on the departure clock.
+- **Recovery.** Jams are cleared by a repair in 7.9 s (Crew proxy) and 7.1 s (Smuggler proxy) at the median, mostly walking time. 102 of 150 jams in rounds with a Crew proxy were repaired. The rest outlived the round. Time lost per jam is small: no Crew seat was refused at a jammed station, and the paired round-length change is a median of 0.0 to -4.8 s and a mean of -0.2 to -5.0 s.
+- **A jam is weaker than a swap here.** Against a Smuggler that does no sabotage (paired, 5 seeds per row), a swap adds 3.1 to 6.0 s at the median (mean 2.4 to 3.9 s). A jam adds 0.0 to 2.3 s (mean 0.2 to 2.6 s). Because the bot spends its first action on a jam, it makes no swap in jam mode (0.00 swaps per round, against 0.47 with seals), so rounds get shorter, not longer.
+- **Why so few chances.** Every station is within six units of a seat that is fetching or carrying for most of a round. The opening is the only moment a station is unwatched. Requiring a crate to be in transit before jamming (a temporary variant, not kept) gave zero jams in all 540 jam-mode rounds. Under the fetch-first ordering (`--jam-tier=28`) there were 0.03 jams per Crew-proxy round (4 of 150), none repaired before the round ended, and rounds equal the seals mode.
+- **Idle and hoarding proxies.** An idle or hoarding Smuggler proxy never jams, so those rows equal the seals rows. An idle Crew proxy at 4 seats on Canal market lengthened the median round from 19.3 s to 31.1 s, because no seat repaired the jam and the three bots waited it out. At 4 seats on Compact market it added 2.4 s at the median. At 6 and 8 seats other bots repaired the jam and the median change was 0.0 to -4.7 s.
+- **Wave profile.** Cargo waves and manifest orders were not on `main` when this suite was first run. They are measured in [E2 with cargo waves](#e2-with-cargo-waves-and-manifest-orders). After merging them the `jam` suite above gives the same result for all 1,080 rounds, and the parity digest is still `b8c6de4f`.
+
+This is simulation with scripted seats, not evidence about people. Whether a watching crew, a repair detour and a station log create suspicion and counterplay is a question for human sessions.
+
+### E2 with cargo waves and manifest orders
+
+The `jam-g0` suite runs the jam and seal swaps under **Waves** with **Any pier** and with **Manifest orders** (G0). It covers 4, 6 and 8 seats, both layouts, Normal, 5 seeds, every Smuggler seat, and an idle and a cooperative proxy: 1,440 rounds, paired by seed. No Smuggler won, and no action was refused except jam refusals (122, see below). Protocol version 11.
+
+```sh
+npx tsx experiments/bot-matrix.mts jam-g0 --jam-table > /tmp/matrix-jam-g0.md                  # tables per profile
+npx tsx experiments/bot-matrix.mts jam-g0 --jam-cooldown=45000 --jam-table                      # ablation (also --jam-ms=, --jam-tier=)
+```
+
+Cooperative proxy, jam mode, 4/6/8 seats and both layouts together (150 rounds with a Crew proxy, 30 with a Smuggler proxy per row). Round length is gated by the last wave at 160 s, so "time lost" is also measured as the time from the last wave to the last load:
+
+| Profile | Cooldown / duration | Proxy | Round median (p10 to p90), s | Change vs seals, median (mean), s | Jams / round | Rounds with 2+ jams | Repair latency, median | Jammed share of the clock | Rounds with 2+ opportunities | Smuggler wins |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Waves, any pier | 25 s / 20 s (current) | Crew | 173 (169 to 174) | +2.2 (+0.6) | 4.00 | 100% | 7.1 s | 17% | 100% | 0 of 150 |
+| Waves, any pier | 25 s / 20 s (current) | Smuggler | 173 (169 to 180) | -0.7 (-0.7) | 4.00 | 100% | 7.2 s | 16% | 100% | 0 of 30 |
+| Waves, manifest | 25 s / 20 s (current) | Crew | 173 (169 to 178) | +1.9 (+1.2) | 3.94 | 100% | 7.1 s | 17% | 100% | 0 of 150 |
+| Waves, manifest | 25 s / 20 s (current) | Smuggler | 176 (169 to 180) | +1.8 (0.0) | 3.90 | 100% | 7.3 s | 16% | 100% | 0 of 30 |
+| Waves, any pier | 45 s / 20 s | Crew | 173 (169 to 175) | +1.7 (+1.1) | 3.13 | 100% | 7.2 s | 13% | 100% | 0 of 150 |
+| Waves, manifest | 45 s / 20 s | Crew | 173 (169 to 179) | +1.7 (+1.3) | 3.19 | 100% | 7.2 s | 13% | 100% | 0 of 150 |
+| Waves, any pier | 60 s / 20 s | Crew | 174 (169 to 176) | +3.8 (+1.8) | 3.00 | 100% | 8.7 s | 15% | 100% | 0 of 150 |
+| Waves, manifest | 60 s / 20 s | Crew | 173 (169 to 177) | +2.0 (+1.1) | 2.99 | 100% | 8.5 s | 15% | 100% | 0 of 150 |
+| Waves, any pier | 25 s / 10 s | Crew | 173 (169 to 174) | +2.2 (+0.6) | 4.00 | 100% | 7.1 s | 17% | 100% | 0 of 150 |
+
+- **Disruptive opportunities (R-LEARN T13).** With seal swaps alone under waves the Smuggler seat has 0.44 opportunities per round with a Crew proxy and 0% of rounds have two or more (33% and 26% with a Smuggler proxy). With the jam, every round has two or more, in every arm above. The bot Smuggler spends all four points on jams (4.00 jams, 0.00 swaps) because the jam goal outranks fetching, so this reflects the bot, not people.
+- **Time lost per jam is small.** Last load minus last wave arrival rises from a median of 10.3 s (seals, p90 20.8 s) to 12.8 s (jam, p90 14.2 s). Only 5% of jams (31 of 600) ever refused a Crew action, because bots repair a blocking jam first. Repairs took 13 seat-seconds per jam: idle bots join in. Bot idle share falls from 0.95 (seals) to 0.80 (jam), so the jam also gives the quiet time between waves something to do.
+- **Not constant crisis.** At 25 s cooldown a station is jammed for 17% of the departure clock, about one jam every 40 s, each cleared in about 7 s. A 45 s cooldown gives 3.1 jams (13%). R-BENCH P-14 asks for quiet windows: both leave at least 35 s between jams.
+- **The 20 s duration is not what binds.** Bots repair in 7 s, so a 10 s duration gives identical results. The duration only matters for slower human repairs. The cooldown and the 4 point budget set how many jams happen, and 25 s already ends the supply at about 2 minutes.
+- **Fetch-first ordering** (`--jam-tier=28`) gives 3.8 jams per round with a Crew proxy and 2.8 with a Smuggler proxy, 0.60 swaps per round with a Smuggler proxy, and the same round lengths. The Smuggler proxy finishes a median 6.0 s sooner than with seals under waves, any pier, because swaps are displaced.
+- **Verdict.** Keep 25 s and 20 s for the experiment. The data cannot separate 25 s from 45 s: round length, repair time and T13 are the same within a second. If human sessions find jams too frequent, test 45 s as the single change. Do not shorten the duration without human repair times. The jam did not make a Smuggler win possible in any profile, because the clock has about 190 s of slack after the last wave. A winning Smuggler needs something other than delay (E3).
+- **Bot etiquette.** The tables above use the pre-G0 bot rule (`etiquette` off, the suite default). The live game has it on. The `jam-g0e` suite (waves, any pier, etiquette on, 720 rounds) agrees: the jam costs a median 0.4 s on the last-wave tail (9.9 to 10.3 s) with a Crew proxy, 3.75 jams per round, no refused action, 100% of rounds with two or more opportunities (seals alone: 0% with a Crew proxy, 46% with a Smuggler proxy), and no Smuggler win.
+- **Manifest orders.** Crew bots repair the pier their crate is ordered to, not just the nearest one. Orders add no wrong-pier refusals to jam rounds.
+

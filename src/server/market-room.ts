@@ -2,7 +2,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type ScaleEntry, type StoryEvent,
+  CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type JobAction, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type ScaleEntry, type StoryEvent,
 } from "../shared/protocol"
 import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
@@ -10,6 +10,8 @@ import {
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
   SLOW_LOAD_MS, ARRIVALS, HARBOURS, ORDERS, SCALES, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
   placesFor, waveOf, type ArrivalId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
+  JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
+  pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
   cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
@@ -41,8 +43,8 @@ type Player = {
   pickupHold: { crate: number; until: number } | null
   deliveries: number
   sharedFindings: number
-  /** A timed job at a pier (B2). It completes in tick() and stops if the player leaves the pier. */
-  job: { action: "load" | "prep" | "check" | "quick" | "full"; pier: Pier | null; until: number; crate: number | null } | null
+  /** A timed job at a station (B2 pier jobs, E2 jam and repair). It completes in tick() and stops if the player leaves. */
+  job: { action: JobAction; station: StationId; until: number; crate: number | null } | null
 }
 
 type Reply = (text: string) => void
@@ -123,6 +125,8 @@ function prepareCargo(layout: MarketLayout, count = 3, arrival: ArrivalId = "sta
   })
 }
 
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
+
 function createPlayer(slot: number, name: string, position: Point, bot: BotController | null = null): Player {
   return {
     slot, name, bot, online: true, departed: false, ready: bot !== null, role: null,
@@ -146,6 +150,16 @@ export class MarketRoom extends Room {
   private cargoProfile: CargoProfileId = "baseline"
   private investigation: InvestigationId = "M0"
   private jobs: JobsId = "standard"
+  private sabotage: SabotageId = "seals"
+  /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
+  private jams: Record<StationId, { from: number; until: number } | null> = { weighhouse: null, west_pier: null, east_pier: null }
+  /** Jam length and cooldown. Fields, not constants, so the research harness can compare values. */
+  protected jamMs = JAM_MS
+  protected jamCooldownMs = JAM_COOLDOWN_MS
+  /** The Smuggler may not jam again before this time. */
+  private jamReadyAt = 0
+  /** Station log (E2): each jam as a window on the departure clock. It names the station and times, never the actor. */
+  private stationLog: { station: StationId; from: number; to: number | null }[] = []
   private arrival: ArrivalId = "start"
   private orders: OrdersId = "any"
   private scale: ScaleId = "single"
@@ -230,6 +244,7 @@ export class MarketRoom extends Room {
     this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
     this.onMessage("investigation", (client, id: unknown) => this.configureInvestigation(client, id))
     this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
+    this.onMessage("sabotage", (client, id: unknown) => this.configureSabotage(client, id))
     this.onMessage("arrival", (client, id: unknown) => this.configureArrival(client, id))
     this.onMessage("orders", (client, id: unknown) => this.configureOrders(client, id))
     this.onMessage("harbour", (client, id: unknown) => this.configureHarbour(client, id))
@@ -392,6 +407,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureSabotage(client: Client, id: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      !SABOTAGES.some((variant) => variant === id) || id === this.sabotage) return
+    this.sabotage = id as SabotageId
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureScale(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !SCALES.some((variant) => variant === id) || id === this.scale) return
@@ -504,6 +527,9 @@ export class MarketRoom extends Room {
         west: Math.max(0, this.prepared.west - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
         east: Math.max(0, this.prepared.east - (this.meeting && this.investigation === "M2" ? this.meeting.began : now)),
       },
+      sabotage: this.sabotage,
+      jammedMs: Object.fromEntries(STATIONS.map((station) => [station,
+        Math.max(0, (this.jams[station]?.until ?? 0) - (this.meeting && this.investigation === "M2" ? this.meeting.began : now))])) as Record<StationId, number>,
       meeting: this.meeting && {
         id: this.meeting.id,
         stage: this.meeting.stage,
@@ -522,7 +548,8 @@ export class MarketRoom extends Room {
       me: {
         slot: me.slot, role: me.role, carry: me.carry, carrySeal: held?.seal ?? null,
         verified: held?.checked ?? false, sabotageLeft: me.charges, found: me.found, voted: me.vote !== null, vote: me.vote,
-        job: me.job && { action: me.job.action, pier: me.job.pier, ms: Math.max(0, me.job.until - now) },
+        jamCooldownMs: me.role === "smuggler" ? Math.max(0, this.jamReadyAt - now) : 0,
+        job: me.job && { action: me.job.action, pier: stationPier(me.job.station), station: me.job.station, ms: Math.max(0, me.job.until - now) },
         deliveries: me.deliveries, sharedFindings: me.sharedFindings,
       },
       result: this.result,
@@ -613,6 +640,9 @@ export class MarketRoom extends Room {
     this.auditUsed = false
     this.meeting = null
     this.sealLog = { west: new Set(), east: new Set() }
+    this.jams = { weighhouse: null, west_pier: null, east_pier: null }
+    this.jamReadyAt = 0
+    this.stationLog = []
     this.scaleChecks = []
     // Everyone reads their role during a shared intro. Nobody can move or act, and the
     // departure clock has not started. beginShift() starts all of it for every seat at once.
@@ -622,7 +652,7 @@ export class MarketRoom extends Room {
     for (const player of roster) {
       player.role = player === smuggler ? "smuggler" : "crew"
       player.position = this.layout.spawns[player.slot]
-      player.charges = player === smuggler ? 2 : 0
+      player.charges = player === smuggler ? SABOTAGE_PLANS[this.sabotage].budget : 0
       player.carry = null
       player.found = null
       player.vote = null
@@ -660,7 +690,7 @@ export class MarketRoom extends Room {
     const botSeats = roster.filter((player) => player.bot).length
     this.track("round_start", {
       players: roster.length, minimumPlayers, at: new Date().toISOString(), introMs: INTRO_MS, layout: this.layout.id,
-      cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs,
+      cargoProfile: this.cargoProfile, crates: this.cargo.length, investigation: this.investigation, jobs: this.jobs, sabotage: this.sabotage,
       arrival: this.arrival, orders: this.orders, harbour: this.harbour,
       ...(botSeats > 0 && { botSeats, botDifficulty: this.botDifficulty }),
     })
@@ -685,6 +715,7 @@ export class MarketRoom extends Room {
     }
     this.advanceTide(now)
     if (this.phase === "audit" && now >= this.auditEnd) this.resolveAudit()
+    if (this.phase === "shift") this.expireJams(now)
     this.advanceWaves(now)
 
     for (const player of this.players.values()) {
@@ -812,6 +843,8 @@ export class MarketRoom extends Room {
     const label = actionLabel(action)
     if (player.job) return this.refuse(reply, label, "busy", "Finish the job at the pier first, or step away to stop it.", player)
     if (action === "prep" && this.jobs === "prep") return this.prepare(player, reply)
+    if (action === "jam") return this.startJam(player, reply)
+    if (action === "repair") return this.startRepair(player, reply)
     if (action === "take" && !crate) {
       const nearby = this.cargo.filter((item) =>
         item.arrived && !item.loaded && item.carrier === null && within(player.position, item.position))
@@ -837,10 +870,16 @@ export class MarketRoom extends Room {
       return this.publish()
     }
     if (action === "weigh" && within(player.position, this.layout.weighhouse)) {
+      if (this.jammed("weighhouse")) {
+        return this.refuse(reply, "weigh", "station_jammed", "The scale is jammed. Repair it first.", player)
+      }
       if (this.scale === "checks") return this.startCheck(player, crate, "full", reply)
       return this.scale === "shared" ? this.startInspection(player, crate, reply) : this.weigh(player, crate, reply)
     }
     if (action === "quick" && this.scale === "checks" && within(player.position, this.layout.weighhouse)) {
+      if (this.jammed("weighhouse")) {
+        return this.refuse(reply, "quick", "station_jammed", "The scale is jammed. Repair it first.", player)
+      }
       return this.startCheck(player, crate, "quick", reply)
     }
     if (action === "stamp" || action === "load") {
@@ -863,7 +902,7 @@ export class MarketRoom extends Room {
     if (this.scaleState(this.now()).by !== null) {
       return this.refuse(reply, "weigh", "scale_busy", "The scale is in use. Wait for the inspection to finish.", player)
     }
-    player.job = { action: "check", pier: null, until: this.now() + SCALE_CHECK_MS, crate: crate.id }
+    player.job = { action: "check", station: "weighhouse", until: this.now() + SCALE_CHECK_MS, crate: crate.id }
     reply("Inspecting. Stay at the scale.")
     this.publish()
   }
@@ -880,7 +919,7 @@ export class MarketRoom extends Room {
     if (crate.check === "full" || kind === "quick" && crate.check === "quick") {
       return this.refuse(reply, label, "already_checked", "This crate already had that check.", player)
     }
-    player.job = { action: kind, pier: null, until: this.now() + (kind === "quick" ? QUICK_CHECK_MS : FULL_CHECK_MS), crate: crate.id }
+    player.job = { action: kind, station: "weighhouse", until: this.now() + (kind === "quick" ? QUICK_CHECK_MS : FULL_CHECK_MS), crate: crate.id }
     reply(kind === "quick" ? "Quick check. Stay at the scale." : "Full check. Stay at the scale.")
     this.publish()
   }
@@ -925,14 +964,18 @@ export class MarketRoom extends Room {
   }
 
   /** Adds a line to the round story. It stays on the server until the results screen. */
-  private tell(kind: StoryEvent["kind"], player: Player | null, crate: number | null, pier: Pier | null) {
+  private tell(kind: StoryEvent["kind"], player: Player | null, crate: number | null, pier: Pier | null, station?: StationId) {
     if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return
-    this.story.push({ atMs: Math.max(0, Math.round(this.now() - this.roundStartedAt)), kind, slot: player?.slot ?? null, crate, pier })
+    this.story.push({
+      atMs: Math.max(0, Math.round(this.now() - this.roundStartedAt)), kind, slot: player?.slot ?? null, crate, pier,
+      ...(station && { station }),
+    })
   }
 
   private stamp(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     if (player.role !== "smuggler") return this.refuse(reply, "stamp", "wrong_role", "This seal cannot be changed.", player)
-    if (player.charges <= 0) return this.refuse(reply, "stamp", "no_charges", "This seal cannot be changed.", player)
+    const plan = SABOTAGE_PLANS[this.sabotage]
+    if (player.charges < plan.swapCost) return this.refuse(reply, "stamp", "no_charges", "This seal cannot be changed.", player)
     if (crate.alteredAt) return this.refuse(reply, "stamp", "seal_locked", "This seal cannot be changed.", player)
     const alternate = CRATES.find((item) => item.seal !== crate.expectedSeal)
     if (!alternate) return
@@ -943,7 +986,7 @@ export class MarketRoom extends Room {
     this.tell("swap", player, crate.id, pier)
     crate.checked = false
     crate.check = "none"
-    player.charges--
+    player.charges -= plan.swapCost
     reply("Seal changed.")
     this.publish()
   }
@@ -951,6 +994,9 @@ export class MarketRoom extends Room {
   private load(player: Player, crate: Cargo, pier: Pier, reply: Reply) {
     if (this.closure?.pier === pier) {
       return this.refuse(reply, "load", "pier_closed", pierLabel(pier) + " is temporarily closed.", player)
+    }
+    if (this.jammed(pierStation(pier))) {
+      return this.refuse(reply, "load", "station_jammed", pierLabel(pier) + " is jammed. Repair it first.", player)
     }
     if (crate.destination !== null && crate.destination !== pier) {
       return this.refuse(reply, "load", "wrong_pier",
@@ -964,7 +1010,7 @@ export class MarketRoom extends Room {
     }
     // Pier-prep jobs (B2): an unprepared pier takes a timed load; a prepared one is instant.
     if (this.jobs === "prep" && this.prepared[pier] <= this.now()) {
-      player.job = { action: "load", pier, until: this.now() + SLOW_LOAD_MS, crate: crate.id }
+      player.job = { action: "load", station: pierStation(pier), until: this.now() + SLOW_LOAD_MS, crate: crate.id }
       reply("Loading. Stay at " + pierLabel(pier) + ".")
       return this.publish()
     }
@@ -991,15 +1037,18 @@ export class MarketRoom extends Room {
     if (this.closure?.pier === pier) {
       return this.refuse(reply, "prep", "pier_closed", pierLabel(pier) + " is temporarily closed.", player)
     }
+    if (this.jammed(pierStation(pier))) {
+      return this.refuse(reply, "prep", "station_jammed", pierLabel(pier) + " is jammed. Repair it first.", player)
+    }
     if (this.prepared[pier] > this.now()) {
       return this.refuse(reply, "prep", "already_prepared", pierLabel(pier) + " is already prepared.", player)
     }
-    player.job = { action: "prep", pier, until: this.now() + PREP_MS, crate: null }
+    player.job = { action: "prep", station: pierStation(pier), until: this.now() + PREP_MS, crate: null }
     reply("Preparing " + pierLabel(pier) + ". Stay close.")
     this.publish()
   }
 
-  /** Finishes or stops timed pier jobs. Leaving the pier, losing the crate or a closure stops a job. */
+  /** Finishes or stops timed station jobs. Leaving the station, losing the crate, a closure or a jam stops a job. */
   private advanceJobs(now: number) {
     for (const player of this.players.values()) {
       const job = player.job
@@ -1008,14 +1057,18 @@ export class MarketRoom extends Room {
         const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
         if (client) this.notice(client, text)
       }
+      const pier = stationPier(job.station)
       const check = job.action === "check" || job.action === "quick" || job.action === "full"
-      const stopped = !player.online || player.departed ||
-        (check ? !within(player.position, this.layout.weighhouse) || player.carry !== job.crate
-          : this.closure?.pier === job.pier || !within(player.position, this.layout.piers[job.pier!]) ||
-            job.action === "load" && player.carry !== job.crate)
+      const pierWork = job.action !== "repair" && !check
+      const stopped = !player.online || player.departed || pierWork && pier !== null && this.closure?.pier === pier ||
+        !within(player.position, stationPoint(this.layout, job.station)) || (job.action === "load" || check) && player.carry !== job.crate ||
+        (job.action === "load" || job.action === "prep" || check) && this.jammed(job.station, now) ||
+        job.action === "repair" && !this.jammed(job.station, now)
       if (stopped) {
         player.job = null
-        reply((check ? "Inspecting" : job.action === "load" ? "Loading" : "Preparing") + " stopped.")
+        const done = job.action === "repair" && !this.jammed(job.station, now)
+        reply(done ? "Someone already repaired it."
+          : { load: "Loading", prep: "Preparing", jam: "Working", repair: "Repairing", check: "Inspecting", quick: "Inspecting", full: "Inspecting" }[job.action] + " stopped.")
         this.publish()
       } else if (now >= job.until) {
         player.job = null
@@ -1023,17 +1076,118 @@ export class MarketRoom extends Room {
           if (job.action === "check") this.weigh(player, this.cargo[job.crate!], reply)
           else this.finishCheck(player, this.cargo[job.crate!], job.action as "quick" | "full", reply)
         } else if (job.action === "prep") {
-          this.prepared[job.pier!] = now + PREPARED_MS
-          this.track("pier_prepared", { pier: job.pier! }, player)
-          this.tell("prepared", player, null, job.pier)
-          reply(pierLabel(job.pier!) + " is prepared. Crates load there instantly for a while.")
+          this.prepared[pier!] = now + PREPARED_MS
+          this.track("pier_prepared", { pier: pier! }, player)
+          this.tell("prepared", player, null, pier)
+          reply(pierLabel(pier!) + " is prepared. Crates load there instantly for a while.")
           this.publish()
+        } else if (job.action === "jam") {
+          this.completeJam(player, job.station, now, reply)
+        } else if (job.action === "repair") {
+          this.completeRepair(player, job.station, now, reply)
         } else {
-          this.completeLoad(player, this.cargo[job.crate!], job.pier!, reply)
+          this.completeLoad(player, this.cargo[job.crate!], pier!, reply)
           if (this.phase === "results") return
         }
       }
     }
+  }
+
+  // E2 station jam. The departure clock time a jam is logged against, so an M2 pause never shows in the log.
+  private gameMs(now: number) {
+    return Math.max(0, ROUND_MS - (this.roundEnd - now))
+  }
+
+  private jammed(station: StationId, now = this.now()) {
+    return (this.jams[station]?.until ?? 0) > now
+  }
+
+  /** Ends a jam and closes its station-log window. `to` is on the departure clock. */
+  private closeJam(station: StationId, to: number) {
+    this.jams[station] = null
+    const open = this.stationLog.filter((entry) => entry.station === station && entry.to === null).at(-1)
+    if (open) open.to = to
+  }
+
+  private expireJams(now: number) {
+    for (const station of STATIONS) {
+      const jam = this.jams[station]
+      if (jam && now >= jam.until) {
+        this.closeJam(station, jam.from + this.jamMs)
+        this.publish()
+      }
+    }
+  }
+
+  /** The Smuggler starts a short job at a station with empty hands. It looks like any other work at that station. */
+  private startJam(player: Player, reply: Reply) {
+    const plan = SABOTAGE_PLANS[this.sabotage]
+    const now = this.now()
+    if (player.role !== "smuggler" || plan.jamCost === null) {
+      return this.refuse(reply, "jam", "wrong_role", "Nothing to do here.", player)
+    }
+    const station = stationAt(this.layout, player.position)
+    if (!station) return this.refuse(reply, "jam", "wrong_station", "Move closer to a station.", player)
+    if (player.carry !== null) return this.refuse(reply, "jam", "hands_full", "Set your crate down first.", player)
+    if (this.jammed(station, now)) return this.refuse(reply, "jam", "already_jammed", "Already jammed.", player)
+    const pier = stationPier(station)
+    if (pier && this.closure?.pier === pier) {
+      return this.refuse(reply, "jam", "pier_closed", pierLabel(pier) + " is temporarily closed.", player)
+    }
+    if (player.charges < plan.jamCost) return this.refuse(reply, "jam", "no_charges", "Nothing to do here.", player)
+    if (now < this.jamReadyAt) return this.refuse(reply, "jam", "jam_cooldown", "Not yet. Give it a few seconds.", player)
+    player.job = { action: "jam", station, until: now + JAM_ACT_MS, crate: null }
+    reply("Working at " + STATION_LABELS[station] + ". Stay close.")
+    this.publish()
+  }
+
+  private completeJam(player: Player, station: StationId, now: number, reply: Reply) {
+    const plan = SABOTAGE_PLANS[this.sabotage]
+    if (plan.jamCost === null || player.charges < plan.jamCost || now < this.jamReadyAt || this.jammed(station, now)) {
+      this.publish()
+      return
+    }
+    player.charges -= plan.jamCost
+    this.jamReadyAt = now + this.jamCooldownMs
+    const from = this.gameMs(now)
+    this.jams[station] = { from, until: now + this.jamMs }
+    this.stationLog.push({ station, from, to: null })
+    this.track("station_jam", { station }, player)
+    this.tell("jammed", player, null, stationPier(station), station)
+    reply("Done. " + capital(STATION_LABELS[station]) + " is jammed.")
+    this.publish()
+  }
+
+  /** Anyone can repair a jam, with or without a crate in hand. */
+  private startRepair(player: Player, reply: Reply) {
+    const station = stationAt(this.layout, player.position)
+    if (!station) return this.refuse(reply, "repair", "wrong_station", "Move closer to a station.", player)
+    if (!this.jammed(station)) return this.refuse(reply, "repair", "not_jammed", "Nothing to repair here.", player)
+    player.job = { action: "repair", station, until: this.now() + REPAIR_MS, crate: null }
+    reply("Repairing " + STATION_LABELS[station] + ". Stay close.")
+    this.publish()
+  }
+
+  private completeRepair(player: Player, station: StationId, now: number, reply: Reply) {
+    const jam = this.jams[station]
+    if (!jam || jam.until <= now) return
+    this.closeJam(station, this.gameMs(now))
+    this.track("station_repair", { station, ms: Math.max(0, Math.round(this.jamMs - (jam.until - now))) }, player)
+    this.tell("repaired", player, null, stationPier(station), station)
+    reply(capital(STATION_LABELS[station]) + " works again.")
+    this.publish()
+  }
+
+  /** What an audit reads from the station log: time windows at the closed pier and the Weighhouse, never who. */
+  private stationReport(pier: Pier | null) {
+    if (this.sabotage !== "jam" || !pier) return ""
+    const clock = (ms: number) => Math.floor(ms / 60_000) + ":" + String(Math.floor(ms / 1_000) % 60).padStart(2, "0")
+    const lines = [pierStation(pier), "weighhouse" as StationId].flatMap((station) => {
+      const windows = this.stationLog.filter((entry) => entry.station === station)
+        .map((entry) => entry.to === null ? "from " + clock(entry.from) + ", still jammed" : clock(entry.from) + " to " + clock(entry.to))
+      return windows.length ? [capital(STATION_LABELS[station]) + " log: jammed " + windows.join(", ")] : []
+    })
+    return " " + (lines.length ? lines.join(". ") + "." : "No jams are logged at " + pierLabel(pier) + " or the Weighhouse.")
   }
 
   private releaseCargo(player: Player, backToWarehouse: boolean) {
@@ -1225,6 +1379,11 @@ export class MarketRoom extends Room {
         this.tide.warnAt += elapsed
         this.tide.startAt += elapsed
       }
+      for (const station of STATIONS) {
+        const jam = this.jams[station]
+        if (jam && jam.until > meeting.began) jam.until += elapsed
+      }
+      if (this.jamReadyAt > meeting.began) this.jamReadyAt += elapsed
     }
     for (const player of this.players.values()) {
       // Carry time is protected in both variants, as in the pier audit.
@@ -1255,9 +1414,9 @@ export class MarketRoom extends Room {
     const found = [...this.sealLog[pier]]
     return {
       pier, outcome: "closed" as const, logHit: found.length > 0,
-      report: found.length
+      report: (found.length
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
-        : pierLabel(pier) + " log shows no seal changes.",
+        : pierLabel(pier) + " log shows no seal changes.") + this.stationReport(pier),
     }
   }
 
@@ -1281,9 +1440,9 @@ export class MarketRoom extends Room {
       outcome = "closed"
       logHit = found.length > 0
       if (logHit) this.recallSmuggled(pier)
-      this.auditReport = found.length
+      this.auditReport = (found.length
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
-        : pierLabel(pier) + " log shows no seal changes."
+        : pierLabel(pier) + " log shows no seal changes.") + this.stationReport(pier)
     }
     this.track("audit_resolved", { outcome, logHit, variant: "M0" })
     this.tell("audit", null, null, this.closure && outcome === "closed" ? this.closure.pier : null)
@@ -1361,6 +1520,9 @@ export class MarketRoom extends Room {
     this.auditReport = null
     this.closure = null
     this.tide = null
+    this.jams = { weighhouse: null, west_pier: null, east_pier: null }
+    this.jamReadyAt = 0
+    this.stationLog = []
     this.result = null
     this.roundEnd = 0
     this.auditEnd = 0

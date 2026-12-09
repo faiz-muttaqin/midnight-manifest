@@ -31,14 +31,21 @@ const content: Record<"crew" | "smuggler", {
  * closes it when the server starts the shift; Skip only hides the card. Opened automatically
  * at any other time (a reconnect mid-shift) it closes by itself. Escape or the button close it.
  */
-export function RoleReveal({ role, auto, onClose, startsIn, crates = 3 }: {
+export function RoleReveal({ role, sabotage = "seals", auto, onClose, startsIn, crates = 3 }: {
   role: "crew" | "smuggler"
+  /** E2: with the station jam on, the role card names the jam and the repair. */
+  sabotage?: "seals" | "jam"
   crates?: number
   auto: boolean
   onClose: () => void
   startsIn?: { ms: number; receivedAt: number }
 }) {
-  const { title, goal, verbs } = content[role]
+  const { title, goal } = content[role]
+  const verbs = sabotage === "jam"
+    ? role === "smuggler"
+      ? [{ icon: "stamp" as const, text: "Swap seals" }, { icon: "jam" as const, text: "Jam stations" }, { icon: "crew" as const, text: "Blend in" }]
+      : [...content.crew.verbs, { icon: "jam" as const, text: "Repair jams" }]
+    : content[role].verbs
   const intro = startsIn !== undefined
   useEffect(() => {
     if (!auto || intro) return

@@ -5,7 +5,7 @@ import {
 } from "three"
 import { type CrateView, type Movement } from "../shared/protocol"
 import {
-  PIERS_LIST, getLayout, within, type MarketLayout, type Pier, type Point,
+  PIERS_LIST, STATIONS, getLayout, stationPoint, within, type MarketLayout, type Pier, type Point, type StationId,
 } from "../shared/world"
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { seatColor } from "./ui/player-color"
@@ -19,6 +19,8 @@ export type Frame = {
   closedPier?: Pier | null
   /** The tide window (P6): rising water marks the pier that is about to close, and stays while it is shut. */
   tide?: { pier: Pier; stage: "warning" | "closed" } | null
+  /** Jammed stations (E2). Each gets a cross marker and a "jammed" station label. */
+  jammed?: readonly StationId[]
   /** Display names by slot, drawn as name tags above avatars. */
   names?: Record<number, string>
 }
@@ -220,6 +222,7 @@ const BOAT_OFFSET_Z = 3.01
  * inside the dock, so avatars, crates and seals keep a readable size instead of the whole dock
  * shrinking to fit. The Canal market is 28 units wide; a map narrower than the view is just centred.
  */
+type LabelEntry = { label: HTMLSpanElement; position: Point; edge: boolean; side: string; width: number; height: number }
 const VIEW_WIDTH = { portrait: 13, landscape: 17, desktop: 19 }
 const SHORT_SCREEN = 520
 /** Dead zone: the camera waits until the player is this far from the centre. Width is a share of the view. */
@@ -253,13 +256,16 @@ export class MarketScene {
     color: "#ffd58b", transparent: true, opacity: .75, depthWrite: false,
   }))
   private ripples: InstancedMesh
-  private labels: { label: HTMLSpanElement; position: Point; edge: boolean; side: string; width: number; height: number }[] = []
+  private labels: LabelEntry[] = []
   /** Boxes of the labels placed this pass, reused so camera moves do not allocate arrays. */
   private taken: Box[] = []
   private closed: Record<Pier, Group>
   private tideMarks: Record<Pier, Group>
   /** One material shared by both tide sheets: only one pier is ever marked at a time. */
   private tideSheet = new MeshBasicMaterial({ color: "#7fd0f0", transparent: true, opacity: .26, depthWrite: false })
+  private jamMarks: Record<StationId, Group>
+  private jamLabels = {} as Record<StationId, { entry: LabelEntry; text: string }>
+  private jamShown = new Set<StationId>()
   private size = { width: 1, height: 1 }
   private resize: ResizeObserver
   private clock = 0
@@ -306,15 +312,16 @@ export class MarketScene {
     this.scene.add(this.focus)
     this.closed = { west: this.makeBarrier(piers.west), east: this.makeBarrier(piers.east) }
     this.tideMarks = { west: this.makeTideMark(piers.west), east: this.makeTideMark(piers.east) }
+    this.jamMarks = Object.fromEntries(STATIONS.map((station) => [station, this.makeJamMark(stationPoint(layout, station))])) as Record<StationId, Group>
     this.addLabel("Warehouse", warehouse)
     if (layout.id === "canals") {
       this.addLabel("Canal Walk", { x: 0, z: 2.75 }, "map-label minor")
       this.addLabel("North Crossing", { x: 0, z: -4.55 }, "map-label minor")
     }
     // Labels sit just in front of each station so they never cover a player standing on it.
-    this.addLabel("Weighhouse", { x: weighhouse.x, z: weighhouse.z + .95 })
-    this.addLabel("West Pier", { x: piers.west.x, z: piers.west.z + 1.05 })
-    this.addLabel("East Pier", { x: piers.east.x, z: piers.east.z + 1.05 })
+    this.jamLabels.weighhouse = { entry: this.addLabel("Weighhouse", { x: weighhouse.x, z: weighhouse.z + .95 }), text: "Weighhouse" }
+    this.jamLabels.west_pier = { entry: this.addLabel("West Pier", { x: piers.west.x, z: piers.west.z + 1.05 }), text: "West Pier" }
+    this.jamLabels.east_pier = { entry: this.addLabel("East Pier", { x: piers.east.x, z: piers.east.z + 1.05 }), text: "East Pier" }
     this.addLabel("Stamp table", { x: stamps.west.x, z: stamps.west.z + .7 }, "map-label minor")
     this.addLabel("Stamp table", { x: stamps.east.x, z: stamps.east.z + .7 }, "map-label minor")
     this.resize = new ResizeObserver(() => this.resizeCanvas())
@@ -344,6 +351,19 @@ export class MarketScene {
     return mark
   }
 
+  /** A cross on a post in front of a jammed station. A shape, not a colour, so it reads without colour vision. */
+  private makeJamMark(station: Point) {
+    const mark = new Group()
+    part(mark, box, "#5a3a1a", [station.x, .45, station.z + .85], [.1, .9, .1])
+    for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+      const bar = part(mark, box, "#ffb454", [station.x, 1.05, station.z + .85], [.95, .16, .1])
+      bar.rotation.z = angle
+    }
+    mark.visible = false
+    this.scene.add(mark)
+    return mark
+  }
+
   private addLabel(text: string, position: Point, className = "map-label") {
     const label = document.createElement("span")
     label.className = className
@@ -351,7 +371,25 @@ export class MarketScene {
     label.setAttribute("aria-hidden", "true")
     this.container.append(label)
     // Station labels stay on screen: when a station is out of view, its label waits at the edge with an arrow.
-    this.labels.push({ label, position, edge: className === "map-label", side: "", width: 0, height: 0 })
+    const entry = { label, position, edge: className === "map-label", side: "", width: 0, height: 0 }
+    this.labels.push(entry)
+    return entry
+  }
+
+  /** Shows or hides the cross and the "jammed" label text. Only touches the DOM when a station's state changes. */
+  private showJams(jammed: readonly StationId[]) {
+    for (const station of STATIONS) {
+      const on = jammed.includes(station)
+      this.jamMarks[station].visible = on
+      if (on === this.jamShown.has(station)) continue
+      if (on) this.jamShown.add(station)
+      else this.jamShown.delete(station)
+      const { entry, text } = this.jamLabels[station]
+      entry.label.textContent = on ? text + " · jammed" : text
+      entry.label.classList.toggle("jammed", on)
+      // The label changes width, so it is measured again on the next pass.
+      entry.width = 0
+    }
   }
 
   /** Screen space covered by the HUD, in CSS pixels from the top and bottom of the map. */
@@ -697,6 +735,7 @@ export class MarketScene {
       // The sheet is fainter while the water is only rising, and fuller once the pier is closed.
       if (mark.visible) this.tideSheet.opacity = frame.tide?.stage === "closed" ? .42 : .22
     }
+    this.showJams(frame.jammed ?? [])
     this.renderer.render(this.scene, this.camera)
   }
 

@@ -35,6 +35,47 @@ export const PREPARED_MS = 40_000
 export const SLOW_LOAD_MS = 3_000
 
 /**
+ * Sabotage variants (experiment E2). `seals` is the current default: two seal swaps. `jam` adds a
+ * station jam on a point budget: the Smuggler spends 4 points, a swap costs 2 and a jam costs 1, so the
+ * old plan (two swaps) is still available. A jam is a short job at a station with empty hands. It
+ * refuses that station's action for JAM_MS unless anyone repairs it (REPAIR_MS, any role, any hands).
+ * One cooldown covers the Smuggler's jams, so a station cannot be held for the whole shift.
+ */
+export type SabotageId = "seals" | "jam"
+export const SABOTAGES: readonly SabotageId[] = ["seals", "jam"]
+export const SABOTAGE_PLANS: Record<SabotageId, { budget: number; swapCost: number; jamCost: number | null }> = {
+  seals: { budget: 2, swapCost: 1, jamCost: null },
+  jam: { budget: 4, swapCost: 2, jamCost: 1 },
+}
+export const JAM_MS = 20_000
+export const JAM_ACT_MS = 2_000
+export const REPAIR_MS = 3_000
+export const JAM_COOLDOWN_MS = 25_000
+/** Seal swaps a Smuggler can still make with this many points. */
+export function swapsLeft(sabotage: SabotageId, points: number) {
+  return Math.floor(points / SABOTAGE_PLANS[sabotage].swapCost)
+}
+
+/** Stations that can jam. Stamp tables are not jammable: they stay the place for a swap. */
+export type StationId = "weighhouse" | "west_pier" | "east_pier"
+export const STATIONS: readonly StationId[] = ["weighhouse", "west_pier", "east_pier"]
+export const STATION_LABELS: Record<StationId, string> = {
+  weighhouse: "the Weighhouse scale", west_pier: "West Pier", east_pier: "East Pier",
+}
+export function pierStation(pier: Pier): StationId {
+  return pier === "west" ? "west_pier" : "east_pier"
+}
+export function stationPier(station: StationId): Pier | null {
+  return station === "west_pier" ? "west" : station === "east_pier" ? "east" : null
+}
+export function stationPoint(layout: MarketLayout, station: StationId): Point {
+  return station === "weighhouse" ? layout.weighhouse : layout.piers[stationPier(station)!]
+}
+export function stationAt(layout: MarketLayout, position: Point): StationId | null {
+  return STATIONS.find((station) => within(position, stationPoint(layout, station))) ?? null
+}
+
+/**
  * Cargo arrival (experiment G0, option O1). `start` is the default: every crate is at the Warehouse
  * when the shift begins. `waves` splits the crates across timed arrivals so there is work to
  * sequence over the shift. Total crates follow the cargo profile either way.
