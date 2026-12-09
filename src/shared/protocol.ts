@@ -2,7 +2,7 @@ import {
   MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type FlowId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 15
+export const VERSION = 16
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -141,6 +141,13 @@ export type RoomView = {
     /** A timed job in progress at a station: loading, preparing, jamming or repairing. `pier` is null at the Weighhouse. */
     job: { action: JobAction; pier: Pier | null; station: StationId; ms: number } | null
     deliveries: number
+    /**
+     * Time left before the crate you carry goes back to the Warehouse, for you only (like the crate itself). Null when you carry
+     * nothing. While `carryPause` is set the time stands still: at the shared scale needing a check, while the tide holds a pier,
+     * or during an audit or meeting.
+     */
+    carryMs: number | null
+    carryPause: "scale" | "tide" | "meeting" | null
     sharedFindings: number
   }
   result: { winner: Role; smuggler: string; reason: string; story: StoryEvent[] } | null

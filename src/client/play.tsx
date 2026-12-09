@@ -252,6 +252,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           {view.scale === "checks" && <ScaleLog log={view.scaleLog} names={names} />}
           {held && view.me.carrySeal && (
             <HeldCrate crate={held} seal={view.me.carrySeal} verified={view.me.verified}
+              carryMs={view.me.carryMs} carryPause={view.me.carryPause} receivedAt={receivedAt}
               onDrop={canAct ? () => send("interact", "drop") : undefined} />
           )}
         </>}

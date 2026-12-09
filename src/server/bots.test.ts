@@ -221,7 +221,7 @@ function botView(role: "crew" | "smuggler"): RoomView {
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null, check: "none" })),
     me: {
       slot: 1, role, carry: null, carrySeal: null, verified: false, sabotageLeft: role === "smuggler" ? 2 : 0, jamCooldownMs: 0,
-      found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0,
+      found: null, voted: false, vote: null, job: null, deliveries: 0, sharedFindings: 0, carryMs: null, carryPause: null,
     },
     result: null,
   }

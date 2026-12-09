@@ -758,3 +758,14 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .scale-log { list-style: none; margin: 4px 0 0; padding: 0; font-size: .85rem; color: #fff3d8cc; }
 .scale-log li[data-kind="quick"] { font-weight: 700; color: #fff3d8; }
 .quick-check { min-height: 44px; }
+
+/* G0 1g.2: the carry timer on the held-crate card. A ring that drains plus text; no colour-only cue and no animation. */
+.carry-timer { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.carry-timer svg { flex: none; }
+.carry-ring-track { fill: none; stroke: #ffffff33; stroke-width: 3; }
+.carry-ring-fill { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: butt; }
+.carry-ring-pause { fill: none; stroke: #fff3d8; stroke-width: 2.4; stroke-linecap: round; }
+.carry-ring-alert { fill: none; stroke: #fff3d8; stroke-width: 2.4; stroke-linecap: round; }
+.carry-timer[data-urgent="true"] .carry-ring-fill { stroke-width: 5; }
+.carry-timer .carry-text { font-size: .8rem; color: var(--muted); }
+.carry-timer[data-urgent="true"] .carry-text { color: #fff3d8; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
