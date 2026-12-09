@@ -1,0 +1,31 @@
+# Level design — graybox before art
+
+Status: experiment. Baseline is the rectangular dock, bounds roughly 18.8 × 11.2 units, four rectangular obstacles, warehouse, weighhouse, two piers and stamp tables. See [world.ts](../src/shared/world.ts) and [scene.ts](../src/client/scene.ts).
+
+## Graybox v2 proposal
+
+```text
+                   EAST PIER / BOAT
+                 /                  \
+          East Stamp --- alley --- Harbor Office
+              |           |            |
+         Weighhouse -- Market Hub -- Sorting Shed
+              |           |            |
+          West Stamp --- alley --- Small Jetty
+                 \                  /
+                   WEST PIER / BOAT
+                           |
+                       Warehouse
+```
+
+Topology schematic only, not scale or final coordinates. Connect warehouse to hub and both paths; provide two loops and cross-routes. Distinct named landmarks and readable sightlines. Let players choose a safe visible route or a short partially hidden route; no maze or unavoidable single chokepoint. Stamp locations should support legitimate visits and counterplay.
+
+## Visibility and collision
+
+Use stalls, awnings and stacks to create partial sightlines without collision clutter. Fade foreground roofs to keep the local avatar visible, without revealing hidden opponents. If line-of-sight becomes a mechanic, **server filters** other-player positions, private actions and evidence; cosmetic client fog alone leaks data. Define occluders separately from collider data; decide whether hidden actors disappear immediately or with bounded interpolation; do not send hidden snapshots to unauthorized recipients. Public global events remain explicit. Test reconnect, edge-of-visibility and spectator/reveal policy. Do not introduce LOS merely for visual style; compare open vs occluded layouts first.
+
+Use shared X/Z collision rectangles and named station IDs in graybox; verify interaction markers align with server positions. Keep map navigable on keyboard and touch, no roof or labels obscuring important controls. No mandatory blind navigation; use landmarks, accessible map/help and safe route.
+
+## Measure before authoring
+
+Log route choice and aggregated travel duration, congestion at station, time until first action, opportunities for witness/claim, action rejection and confusion. Review whether players can describe routes unaided. Test 4, 6 and 8 players and no-voice groups. Compare one geometry change at a time; measure if Crew can still meet deadline and Smuggler has plausible opportunities. Freeze topology only after useful playtest evidence. Export authored scene with [asset pipeline](asset-pipeline.md) and retain graybox regression fixture.

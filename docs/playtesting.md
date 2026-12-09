@@ -1,0 +1,44 @@
+# Playtest protocol and acceptance targets
+
+Status: proposed; no human results yet. Preserve existing [delivery](delivery.md) and [product](product.md) targets. Goal is comfortable play and voluntary repeat rounds, not maximizing time spent.
+
+## Experiment order
+
+1. Capture baseline on desktop and actual Android/iPhone, first-time players and familiar groups, with and without external calls. Observe unaided join/practice/round/rematch.
+2. Improve controls/HUD and record before/after. Then test one gameplay variable per comparison (workload, topology, sabotage, audit, communication or round condition). Alternate order across groups when feasible to reduce learning/order effects. Record variant ID, group size, cohort and device.
+3. Ask after each round: What was your goal? What was your hardest choice? When did you wait or feel lost? Who did you suspect, why? Why did the winner win? Would you choose another round?
+4. Compare notes and aggregate telemetry; distinguish observing from idle/disconnected. Use small sessions for discovery, not statistical claims. Keep family/school cohorts separate from coworkers/friends, appropriate consent and privacy safeguards; do not record minors without appropriate permissions.
+
+## Vertical slice
+
+One map, invite → 45–90s proposed lobby → 5–7 min proposed shift → evidence → optional audit → results → voluntary rematch/exit. Timing is a hypothesis; baseline still 6 minutes. Include both roles and no-voice runs.
+
+| Metric | Proposed threshold / reporting |
+| --- | --- |
+| Join-to-move after round start | <15s |
+| First meaningful action | median <45s (retain existing 80% first inspection within 1min) |
+| Unengaged intervals >30s | <10% of active player-minutes; qualify observers separately |
+| Accidental touch/action errors | <1 per player/round |
+| Understand objective unaided | ≥80% |
+| Explain result correctly | ≥80% (existing target) |
+| Two distinct meaningful action types | ≥90% |
+| Role win rate | monitor 40–60% band as exploratory signal, not proof |
+| Voluntary rematch | report trend and denominator, not a compulsory target |
+| Frame time | p95 <33ms, entry-level Android (existing) |
+| Reconnect | authoritative state restored; no duplicate actions |
+| Network | about 150ms RTT with jitter/loss, 4 and 8 players (existing) |
+
+Segment by actual player count, variant, device, voice/no voice and familiarity. Show sample counts, uncertainty and negative feedback. A low idle metric does not alone imply fun; a 50% win rate does not prove fairness.
+
+## Privacy-minimal telemetry
+
+Use temporary random session/round IDs, build + variant IDs, group size, coarse device category and timestamps relative to round. Events: session_start, room_join, round_start, interaction_shown/attempted/confirmed/rejected, crate_pickup/inspect/load, sabotage, evidence_found/shared, audit_called/vote/resolved, round_end, rematch, aggregate move/idle, frame_bucket, rtt_bucket, correction_bucket, reconnect_start/success/expired. Server-side events are source of truth; deduplicate by round/event ID. Do not expose secrets or other-player positions through client analytics. No voice recording, persistent account ID, raw paths or private chat content by default. Explain purpose, consent where appropriate, opt-out, retention/deletion; keep debug recordings opt-in and separate. Aggregate and limit access.
+
+Definitions: first meaningful action = first server-confirmed nontrivial job/action after round start; idle = active player-minutes without motion/action (classify observed watching separately, exclude background/offline); miss rate = rejected attempts / attempted interactions; correction distance = predicted-to-authoritative delta; evidence latency = sabotage-to-discovery-to-sharing; rematch rate = next round started / completed eligible rounds (also ask individual intent). Use aggregate social proximity, not raw location trails.
+
+## Release checks
+
+- Existing npm run check, npm test, npm run build; add deterministic input/collision, protocol visibility, audit variants, both outcome paths, duplicate/rejected events and reconnect tests.
+- Test keyboard/touch simultaneously, pointer cancellation, focus, safe area, portrait/landscape, long text, audio off, reduced motion and color-independent cues.
+- Test cold/warm join, cache eviction, Wi-Fi/mobile transition, background tab, expired invites and server restart. Load-test 1/5/10 rooms on separate machine; record tick p95, event loop lag, memory, egress and neighbor service latency. Check real network corrections and device thermals.
+- Roll back variants independently; document sample, date, configuration, observations, failures and decision. No broad release until privacy, moderation and performance gates are reviewed.
