@@ -349,3 +349,19 @@ Each phase is one pull request, or two where noted.
 - [S20] Pearce, Zhu. Counter-Strike Deathmatch with Large-Scale Behavioural Cloning. https://arxiv.org/abs/2104.04258
 - [S21] Hansen. The CMA Evolution Strategy: A Tutorial. https://arxiv.org/abs/1604.00772
 - [S22] Red Blob Games. Introduction to the A* algorithm. https://www.redblobgames.com/pathfinding/a-star/introduction.html
+
+## Stage-two implementation gates
+
+[Advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) supersedes the ordering of earlier proposed phases. First fix arrival-based reaction and synchronized start; expand the existing 60-round harness before tuning, not after. Keep navigation speed and observation parity. Extract utility goal selection and per-goal FSM with current behavior parity before adding belief or new goals. Goal identity includes action and target, state transitions are deterministic, near-ties use seeded weighted choice with a commitment/hysteresis period, and invalid goals are re-evaluated without per-tick random thrashing.
+
+Use bounded per-seat memory: suspicion score and confidence in [0,1], last authorized sighting, recent claims with author/time and bounded TTL (initial experiment 45s). Never treat claims as verified, or a score as calibrated probability. Example tuning only: witnessed player near later mismatch +0.20 suspicion; claim contradicted by authorized log +0.30; verified legitimate delivery −0.05; decay confidence with age. Clamp and deduplicate evidence, clear at rematch, distinguish absence of evidence from evidence of absence. Observation must match the human view including any future LOS rules. No hidden roles, exact hidden positions or private logs.
+
+Proposed selector factors (normalized; hard eligibility first):
+- Deliver: urgency × reachable distance factor × team need × cooperation.
+- Investigate: observed opportunity × evidence need × remaining-time safety.
+- Sabotage: opportunity × concealment × expected delay × budget availability × cover plausibility.
+- Audit: candidate weighted sum 0.35 evidence strength + 0.20 suspicion gap + 0.20 cargo risk + 0.15 time safety + 0.10 social support. Compare thresholds and actual information value; both roles may initiate or decline where eligible. Smuggler may favor a misleading audit if it is advantageous from authorized observations.
+
+Start with current cargo parity, then add audit initiation using normal server validation (currently bot intent supports voting but not calling). For Harbor Office use spatial goal and progress cancellation. No API exposing hidden truth. Later add claim consistency and goal variety; avoid deterministic role-specific movement or timing tells. Difficulty changes bounded memory horizon, reaction/hesitation, evidence integration, planning horizon and mistake rate; movement speed and information access stay equal. Keep reaction-only variant as comparison. No intentional bot mistakes that break validation or force a loss.
+
+Suggested module split only when complexity warrants it: server/bot/{observation,memory,utility,goals/...}. Keep existing bot-controller.ts facade, bot-navigation.ts flow fields and current authoritative handlers. Score on meaningful changes or bounded cadence, not an external request per 50ms tick. Record sampled goal transitions in offline simulator only, not secret production telemetry. Gate on deterministic replay (seed + config + controlled inputs/clock), trace parity for refactor, both role win paths reachable, no stalls or secret leakage, budgeted tick cost, active-human comfort. Defer LLM and RL to optional offline research/advisor evaluation, not production runtime.

@@ -12,7 +12,7 @@
 
 ## Priority from the solo bot evaluation and the December review
 
-The [60-round evaluation](solo-bot-evaluation.md) found Crew wins in 7–21 seconds with an idle human, before most human decisions can occur. Arrival-based bot delays shipped and lengthened those rounds to 11–33 seconds. The [9 December review](review-2026-12-09.md) also closed a crate stall that let a human Smuggler win every round, added a round story to results, and fixed phone and lobby layout problems. Its plan lists the next rule experiments in order: workload against the clock, an effect for deduction, then audit cost. Each needs a rules decision and a baseline comparison.
+The [60-round evaluation](solo-bot-evaluation.md) found Crew wins in 7–21 seconds with an idle human, before most human decisions can occur. The [9 December review](review-2026-12-09.md) closed a crate stall that let a human Smuggler win every round, added a round story to results, fixed phone and lobby layout problems, and shipped a first arrival-based bot delay (rounds now 11–33 seconds). Next, follow the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue): synchronized start and arrival pacing as isolated changes, a reproducible baseline and active humans, then workload count and optional job dependency separately. Do not add idle delays solely to extend a round.
 
 ## Next playtest work
 
@@ -25,4 +25,4 @@ See the [product playtest plan](product.md#playtest) and [voice plan](voice.md).
 
 ## Research-informed next stages
 
-The [design blueprint](design-blueprint.md#roadmap-and-gates) defines staged PRs: documentation; HUD, touch, feedback and telemetry; feature-flagged graybox gameplay experiments; authored asset pipeline; polish. Use the [playtest protocol](playtesting.md) to validate one variable at a time. Complete graybox and core-loop gates before commissioning final map art. Proposed targets are not measured results. Existing hosted-alpha and optional-voice verification remains in scope.
+The [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) supersedes the first [design blueprint](design-blueprint.md#roadmap-and-gates) ordering: synchronized start, arrival pacing, measurement and baseline; scaled workload then optional job dependency; claims and partial audit; utility bot parity then belief/audit; topology and sabotage experiments; authored art after the gates. Use the [playtest protocol](playtesting.md) to validate one variable at a time. Complete graybox and core-loop gates before commissioning final map art. Proposed targets are not measured results. Existing hosted-alpha and optional-voice verification remains in scope.

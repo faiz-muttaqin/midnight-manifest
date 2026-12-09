@@ -47,3 +47,34 @@ Definitions: first meaningful action = first server-confirmed nontrivial job/act
 - Real devices: on an Android phone, Ready and practice enter full screen and landscape; on an Android tablet with a keyboard, the joystick and key hints both show and both move the player; on an iPhone, portrait play works and the rotate hint can be dismissed; on a touchscreen laptop, key hints stay visible. Record browser versions.
 - Test cold/warm join, cache eviction, Wi-Fi/mobile transition, background tab, expired invites and server restart. Load-test 1/5/10 rooms on separate machine; record tick p95, event loop lag, memory, egress and neighbor service latency. Check real network corrections and device thermals.
 - Roll back variants independently; document sample, date, configuration, observations, failures and decision. No broad release until privacy, moderation and performance gates are reviewed.
+
+## Stage-two experiment protocol
+
+Use [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) for sequence. Start measurement before gameplay changes. Preserve the original idle-human fixture and report it separately. Expand with deterministic policies: idle, passive task-only, novice (occasional wrong route/missed cue), cooperator (responds to jobs), suspicious (observation/early audit), adversarial Smuggler (legitimate cover, opportunistic sabotage). These are scripted policies, not validated models of humans.
+
+| Axis | Cases |
+| --- | --- |
+| Seats | 4/6/8 primary; 5/7 compatibility |
+| Layout | Compact / Canal |
+| Role assignment | Rotate all valid Smuggler seats |
+| Difficulty | Easy / Normal / Hard |
+| Human proxy | Idle, passive, novice, cooperative, suspicious, adversarial as appropriate |
+| Audit | Never, evidence-triggered, strategic |
+| Workload | baseline, scaled, one optional dependency |
+| Seed | Paired fixed seeds; expand to dozens per focused cell as useful |
+
+Avoid exhaustive Cartesian explosion: first smoke-test all critical combinations, then sweep one variable at fixed config, then targeted interactions/adversarial edges. Record commit, config, seed, controlled clock/input, results and event trace in reproducible report. Distinguish simulator determinism from network determinism. Verify both outcomes, timeout, ties, no-vote, reconnect, duplicate actions, invalid phases, deadlocks and role secrecy; not a substitute for playtesting.
+
+Recruit initially small qualitative cohorts (e.g. 3 groups per condition at 4 seats, 2–3 at 6/8 each if practical), not statistical proof. Alternate order or separate newcomers to reduce learning effects; report actual n and recruitment limits. Separate all-human, solo+bot and mixed rooms. Capture unaided join, practice, both roles, result and voluntary rematch on real Android/iPhone/desktop; baseline with and without optional external voice. Moderator avoids coaching except to stop an unusable session; record interventions. Ask goal, hardest decision, idle/confused moments, suspicion and reason, most useful information, winner explanation, voluntary rematch. No raw voice recording by default.
+
+Additional candidate measurements:
+- Participation share: per-human confirmed meaningful action counts / team counts, report job type and duration so button spam isn't rewarded; bots separately.
+- Job diversity: distinct meaningful job types by active human; 90% doing at least two is a proposed gate, not industry benchmark.
+- Opportunity to witness: aggregate count of actions with another authorized observer, not raw location trails. Do not log hidden actor identities to client.
+- Claim exchange: aggregate claim and response counts per round; qualitative usefulness/suspicion revision from consented interviews, not inferred certainty.
+- Sabotage conversion: aggregate sabotage→discovery→repair or committed corruption (only variant), duration and counterplay.
+- Audit information value: before/after reasoning via observation/interview; not assumed from number of audits.
+- Post-arrival reaction p50/p95 per difficulty; role intro duration separate from shift; first action measured from actual shared start.
+- Active human time without opportunity (distinguish watching, disconnected, deliberate waiting); flag unexplained >30s, don't punish strategic observation.
+
+Preserve existing 80% role/outcome comprehension and first inspection target; evaluate role win distribution by seat/layout/policy (40–60% warning band only), route dominance, actual and intended voluntary rematch, player reasons. Deduction gate is qualitative: can people cite observation/evidence/claim contradiction rather than random guessing? Do not optimize duration alone. Report uncertainty and no-human-data limitations; promote variants only after review. Keep telemetry privacy-minimal, bounded retention and explicit consent where needed. Instrumentation changes get their own PR and must not alter gameplay.
