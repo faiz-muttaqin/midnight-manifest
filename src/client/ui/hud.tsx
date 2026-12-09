@@ -259,6 +259,17 @@ export function ClosedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: num
   )
 }
 
+/** A jammed station (E2). Text and symbol say it; the station also carries a cross marker in the world. */
+export function JammedStationBanner({ label, ms, receivedAt }: { label: string; ms: number; receivedAt: number }) {
+  return (
+    <p className="banner jammed" role="status">
+      <Icon name="jam" />
+      <span>{label} jammed · anyone can repair it</span>
+      <span aria-hidden="true" className="banner-time"><Countdown ms={ms} receivedAt={receivedAt} /></span>
+    </p>
+  )
+}
+
 /** A pier prepared in the pier-prep experiment (B2): crates load there instantly until the time runs out. */
 export function PreparedPierBanner({ pier, ms, receivedAt }: { pier: Pier; ms: number; receivedAt: number }) {
   return (

@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type ScaleId, type HarbourId,
+  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SABOTAGES, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type SabotageId, type ScaleId, type HarbourId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -92,7 +92,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | HarbourId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
@@ -241,6 +241,19 @@ function Lobby({ view, notice, reconnecting, send }: {
               {view.harbour === "none" ? "No outside disruption during the shift."
                 : "Once, between 0:30 and 2:00, a tide gauge warns 20 s ahead and one pier closes for 15 s. Everyone sees it. Crates in hand stay valid."}
             </p>
+            <label htmlFor="sabotage">Sabotage</label>
+            <select id="sabotage" value={view.sabotage} disabled={reconnecting} aria-describedby="sabotage-description"
+              onChange={(event) => {
+                const variant = SABOTAGES.find((id) => id === event.currentTarget.value)
+                if (variant) send("sabotage", variant)
+              }}>
+              <option value="seals">Seal swaps (current default)</option>
+              <option value="jam">Swaps and station jam (experiment)</option>
+            </select>
+            <p id="sabotage-description" className="field-hint">
+              {view.sabotage === "seals" ? "The Smuggler can swap two seals."
+                : "The Smuggler has 4 points: a swap costs 2, a jam costs 1. A jam stops one station for 20 s. Anyone can repair it in 3 s."}
+            </p>
             <label htmlFor="investigation">Investigation</label>
             <select id="investigation" value={view.investigation} disabled={reconnecting}
               aria-describedby="investigation-description"
@@ -284,6 +297,7 @@ function Lobby({ view, notice, reconnecting, send }: {
         {!isHost && view.scale === "checks" && <p>Weighhouse · Shared scale: quick check (1 s) or full check (3 s)</p>}
         {!isHost && view.orders === "manifest" && <p>Orders · Each crate is ordered to one pier</p>}
         {!isHost && view.harbour === "tide" && <p>Harbour events · One tide window closes a pier for 15 s</p>}
+        {!isHost && view.sabotage === "jam" && <p>Sabotage · Swaps and station jam: anyone can repair a jammed station in 3 s</p>}
         {!isHost && view.investigation !== "M0" &&
           <p>Investigation · Harbor Meeting, clock {view.investigation === "M2" ? "paused" : "keeps running"}</p>}
         {isHost ? (

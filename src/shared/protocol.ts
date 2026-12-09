@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 13
+export const VERSION = 14
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -21,7 +21,8 @@ export type Phase = "lobby" | "intro" | "shift" | "audit" | "meeting" | "results
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
-export type Interaction = "take" | "weigh" | "quick" | "stamp" | "load" | "drop" | "prep"
+export type Interaction = "take" | "weigh" | "quick" | "stamp" | "load" | "drop" | "prep" | "jam" | "repair"
+export type JobAction = "load" | "prep" | "check" | "quick" | "full" | "jam" | "repair"
 
 export type PlayerView = {
   slot: number
@@ -59,8 +60,12 @@ export type Evidence = { crate: number; pier: Pier; reporter: string }
  * round start. `slot` is the acting seat. For "audit", `pier` is the closed pier or null. "tide" (the tide
  * closed `pier`) and "reopened" (the tide window ended) have no seat: the event belongs to the harbour.
  */
-export type StoryKind = "swap" | "found" | "shared" | "loaded" | "prepared" | "audit" | "meeting" | "returned" | "recalled" | "tide" | "reopened"
-export type StoryEvent = { atMs: number; kind: StoryKind; slot: number | null; crate: number | null; pier: Pier | null }
+export type StoryKind = "swap" | "found" | "shared" | "loaded" | "prepared" | "audit" | "meeting" | "returned" | "recalled" | "jammed" | "repaired" | "tide" | "reopened"
+export type StoryEvent = {
+  atMs: number; kind: StoryKind; slot: number | null; crate: number | null; pier: Pier | null
+  /** The station of a jam or repair (E2). */
+  station?: StationId
+}
 
 export type RoomView = {
   code: string
@@ -106,6 +111,10 @@ export type RoomView = {
   nextWave: { inMs: number; count: number } | null
   /** Time left on each prepared pier (prep jobs only). Zero when not prepared. */
   preparedMs: Record<Pier, number>
+  /** Fixed for the shift: current seal swaps, or swaps plus the station jam (E2). */
+  sabotage: SabotageId
+  /** Time left on each jammed station (E2, public). Zero when working. Never says who jammed it. */
+  jammedMs: Record<StationId, number>
   /** The Harbor Meeting in progress. Shows how many seats voted, never who voted for what. */
   meeting: MeetingView | null
   delivered: number
@@ -116,13 +125,16 @@ export type RoomView = {
     carry: number | null
     carrySeal: Seal | null
     verified: boolean
+    /** Sabotage points left (Smuggler only). Swaps cost `SABOTAGE_PLANS[sabotage].swapCost`, a jam `jamCost`. */
     sabotageLeft: number
+    /** Time until the Smuggler may jam again. Zero for Crew and when ready. */
+    jamCooldownMs: number
     found: Evidence | null
     voted: boolean
     /** Your own ballot, for your screen only. */
     vote: Pier | null
-    /** A timed job in progress: loading at an unprepared pier, or preparing one. */
-    job: { action: "load" | "prep" | "check" | "quick" | "full"; pier: Pier | null; ms: number } | null
+    /** A timed job in progress at a station: loading, preparing, jamming or repairing. `pier` is null at the Weighhouse. */
+    job: { action: JobAction; pier: Pier | null; station: StationId; ms: number } | null
     deliveries: number
     sharedFindings: number
   }

@@ -15,7 +15,7 @@ Date: 9 December 2026. Package P6 (card P6 in [R-OPS-01](research/maritime/repor
 | Public and logged | The round story shows "The tide closed West Pier for 15 seconds. Nobody caused it" and "West Pier reopened after the tide" with timestamps and no seat credited. Telemetry gets `harbour` on `round_start` and a `harbour_event` event (`warning`, `closed`, `reopened`, with the pier). |
 | Bots | No change to bot code. They read the same view: an unordered crate goes to the open pier, and a crate ordered to the closed pier walks there and waits, as for an audit closure. |
 
-Protocol version is 13 (new `harbour` and `tide` fields on the room view, two story kinds).
+Protocol version is 14 (new `harbour` and `tide` fields on the room view, two story kinds).
 
 ## Method
 

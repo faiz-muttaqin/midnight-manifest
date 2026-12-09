@@ -26,7 +26,7 @@ export type DeliberationSample = {
 export type Stage = "vote" | "shift" | "off"
 
 export type GoalId =
-  | "vote" | "share" | "hold" | "dispose" | "sabotage" | "weigh" | "load" | "fetch" | "prep" | "strand" | "idle"
+  | "vote" | "share" | "hold" | "dispose" | "sabotage" | "repair" | "weigh" | "load" | "jam" | "fetch" | "prep" | "strand" | "idle"
 
 type Base = {
   readonly view: RoomView
@@ -38,6 +38,8 @@ export type ShiftContext = Base & {
   readonly stage: "shift"
   readonly position: Point
   readonly layout: MarketLayout
+  /** Where every other seat stands, from the same rounded snapshot a client gets. */
+  readonly others: readonly Point[]
   /** Every visible seat's rounded position this tick, and where each was on the previous decision. */
   readonly positions: readonly Movement[]
   readonly previous: ReadonlyMap<number, Point>
