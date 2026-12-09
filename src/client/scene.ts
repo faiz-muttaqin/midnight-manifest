@@ -146,7 +146,29 @@ function buildStations(scene: Scene, { crates, piers, stamps, weighhouse }: Mark
   lantern(scene, last.x + 1, last.z - 1.05)
 }
 
-type Avatar = { figure: Group; rig: CharacterRig; tag: HTMLSpanElement; tagWidth: number; phase: number; last: Point }
+type Avatar = {
+  figure: Group; rig: CharacterRig; tag: HTMLSpanElement; tagWidth: number; phase: number
+  last: Point
+  /** Current yaw of the body. It eases towards `facing`, which is kept while the player is stopped. */
+  yaw: number
+  facing: number
+  carrying: boolean
+}
+
+/** Time constant of the turn easing. A half turn takes roughly a quarter of a second. */
+const TURN_MS = 70
+/** A one-frame jump this long is a respawn or reconnect, not walking: place the avatar without turning it. */
+const TELEPORT_DISTANCE = 2
+/** Slowest speed, in map units per millisecond, that counts as walking and so may turn the avatar. */
+const WALK_SPEED = .00015
+const TAU = Math.PI * 2
+
+/** Moves `from` towards `to` along the shorter arc. `amount` is 0 to 1; both angles are in radians. */
+function turnToward(from: number, to: number, amount: number) {
+  const delta = ((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI
+  const next = from + delta * amount
+  return next > Math.PI ? next - TAU : next < -Math.PI ? next + TAU : next
+}
 
 function buildAvatar(scene: Scene, slot: number) {
   const figure = new Group()
@@ -385,7 +407,7 @@ export class MarketScene {
     tag.setAttribute("aria-hidden", "true")
     tag.style.setProperty("--player", playerColor(slot))
     this.container.append(tag)
-    avatar = { figure, rig, tag, tagWidth: 0, phase: 0, last: { ...position } }
+    avatar = { figure, rig, tag, tagWidth: 0, phase: 0, last: { ...position }, yaw: 0, facing: 0, carrying: false }
     this.avatars.set(slot, avatar)
     return avatar
   }
@@ -408,6 +430,13 @@ export class MarketScene {
     for (const avatar of this.avatars.values()) {
       avatar.figure.visible = false
       avatar.tag.hidden = true
+      avatar.carrying = false
+    }
+    for (const crate of frame.crates) {
+      if (crate.carrier !== null) {
+        const carrier = this.avatars.get(crate.carrier)
+        if (carrier) carrier.carrying = true
+      }
     }
     const shownBefore = this.crates.map((crate) => crate.visible)
     for (const crate of this.crates) crate.visible = false
@@ -420,19 +449,28 @@ export class MarketScene {
       const avatar = this.avatar(slot, position)
       const { figure, rig } = avatar
       figure.visible = true
-      const amount = slot === frame.ownSlot ? 1 : smoothing
+      const jump = Math.hypot(position.x - figure.position.x, position.z - figure.position.z)
+      const teleported = jump > TELEPORT_DISTANCE
+      const amount = teleported || slot === frame.ownSlot ? 1 : smoothing
       figure.position.x += (position.x - figure.position.x) * amount
       figure.position.z += (position.z - figure.position.z) * amount
 
-      // Face the direction of travel, swing arms and legs while walking, hold crates in front.
+      // Face the direction of travel and keep that facing when stopped. The yaw eases along the
+      // shorter arc; reduced motion, a respawn or a reconnect set it directly instead of spinning.
       const dx = figure.position.x - avatar.last.x
       const dz = figure.position.z - avatar.last.z
-      const moving = Math.hypot(dx, dz) > .002
-      if (moving) rig.body.rotation.y = Math.atan2(dx, dz)
+      const distance = Math.hypot(dx, dz)
+      const moving = !teleported && elapsedMs > 0 && distance > elapsedMs * WALK_SPEED
+      if (moving) avatar.facing = Math.atan2(dx, dz)
+      if (avatar.yaw !== avatar.facing) {
+        avatar.yaw = still ? avatar.facing : turnToward(avatar.yaw, avatar.facing, 1 - Math.exp(-elapsedMs / TURN_MS))
+        if (Math.abs(avatar.yaw - avatar.facing) < .002) avatar.yaw = avatar.facing
+        rig.body.rotation.y = avatar.yaw
+      }
       avatar.phase = moving && !still ? avatar.phase + elapsedMs * .018 : 0
-      const carrying = frame.crates.some((crate) => crate.carrier === slot)
-      poseCharacter(rig, avatar.phase, moving, carrying, still, this.clock)
-      avatar.last = { x: figure.position.x, z: figure.position.z }
+      poseCharacter(rig, avatar.phase, moving, avatar.carrying, still, this.clock)
+      avatar.last.x = figure.position.x
+      avatar.last.z = figure.position.z
 
       if (slot === frame.ownSlot) {
         own = { x: figure.position.x, z: figure.position.z }
