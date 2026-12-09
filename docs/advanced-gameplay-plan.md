@@ -110,3 +110,7 @@ After shared intro, Ayu fetches a crate while Bima reads manifest and Noor prepa
 ## Release boundaries
 
 See [playtesting](playtesting.md#stage-two-experiment-protocol), [bot plan](bots.md#stage-two-implementation-gates), [level design](level-design.md#stage-two-information-topology). Promote only measured improvements; retain original controls and settings, mobile targets, reconnect/role privacy, resource caps and rollbacks. No engine rewrite, WebGPU/WASM rewrite, LLM/RL production bots, mandatory voice, many new roles or large map packs absent a measured need.
+
+## Parallel long-term research
+
+[Maritime campaign research](research/maritime/README.md) proposes a shared-core campaign and deduction modes, world port history and richer cargo/assets, and 8–12 chapter progression research. It does not replace the current queue or promote experimental defaults. The implementation tracker records actual shipped status; research specialists produce separate evidence-backed reports, then orchestrator/owner decide prototype packages and cost.

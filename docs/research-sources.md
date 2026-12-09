@@ -77,3 +77,7 @@ Completed Deep Research 2026-12-09, reviewed against PR #18. Links and source de
 | [Colyseus Rooms](https://docs.colyseus.io/room), [SDK](https://docs.colyseus.io/sdk), [WebSocket RFC 6455](https://www.rfc-editor.org/rfc/rfc6455.html) | Existing transport supports room messages; verify pinned API and actual egress |
 
 Local baseline: [world](../src/shared/world.ts), [scene](../src/client/scene.ts), [room](../src/server/market-room.ts), [protocol](../src/shared/protocol.ts). No borrowed competitor assets. Route estimates are report-derived geometry approximations, not rerun or telemetry. No human playtest, live inspection or performance benchmark in this conversion.
+
+## Stage-four seed program (pending specialist research)
+
+[Maritime source catalog](research/maritime/source-catalog.md) records located sources and explicitly unverified leads for global history, port operations, game benchmarks/walkthroughs, difficulty research and archive photo items. It is a seed bibliography, not a completed Deep Research report. See [guidelines](research/maritime/research-guidelines.md) and [research tracker](research/maritime/tracker.md).

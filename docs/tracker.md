@@ -54,3 +54,7 @@ These are not code packages, but releases and promotions depend on them.
 - Phone layouts are checked only in a headless browser. Real Android and iPhone checks are pending: full screen, landscape, keyboard and IME, frame time.
 - Load test of 1, 5 and 10 rooms: the harness (`experiments/load-test.mts`) and a local baseline are done (PR #28, [load test](load-test.md)). The baseline ran on a laptop and does not represent the VPS. The production run is pending the owner's approval and an idle window. Do not set `METRICS=1` on the host or run the harness against production until then.
 - Client-side telemetry is not built. Server telemetry records layout, cargo profile, investigation variant, intro and bot fields.
+
+## Parallel research (not shipped work)
+
+[Maritime research tracker](research/maritime/tracker.md) tracks the owner-directed campaign/port-history/asset research separately. Draft, catalog and role briefs are seeded; specialist work is unassigned. No new gameplay packages are authorized by that draft. Keep the existing queue and verification gates; orchestrator integrates accepted findings and owner-approved prototype scope in later PRs.
