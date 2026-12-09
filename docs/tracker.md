@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #26 (E1B). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with PR #28 (load test harness). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -52,5 +52,5 @@ These are not code packages, but releases and promotions depend on them.
 
 - No human playtests yet: no comprehension, fun or role-balance data. Every simulated round so far is a Crew win.
 - Phone layouts are checked only in a headless browser. Real Android and iPhone checks are pending: full screen, landscape, keyboard and IME, frame time.
-- No load test of 1, 5 or 10 rooms on the production host.
+- Load test of 1, 5 and 10 rooms: the harness (`experiments/load-test.mts`) and a local baseline are done (PR #28, [load test](load-test.md)). The baseline ran on a laptop and does not represent the VPS. The production run is pending the owner's approval and an idle window. Do not set `METRICS=1` on the host or run the harness against production until then.
 - Client-side telemetry is not built. Server telemetry records layout, cargo profile, investigation variant, intro and bot fields.
