@@ -168,6 +168,8 @@ In D1 every score is a constant tier, so selection equals the old priority order
 
 G0 changes to the goals, with no reaction-time change: bots never target a crate that has not arrived (cargo waves); a bot carrying a verified crate with a manifest order goes to its ordered pier, and waits there while an audit has closed it instead of trying to load; and **teammate etiquette** makes `fetch` skip a free crate that a human seat is nearer to and walking towards (nearer than the bot, and closer than on the previous decision, and not already carrying). Etiquette reads only which seats are bots and the rounded positions, applies to both roles so it is no tell, and is a constructor argument (`etiquette`, default on) so the simulator can measure it. See the [G0 pacing report](g0-pacing-report.md).
 
+At the **shared scale** (G0 card P3) bots choose a quick or full check once per crate (the Smuggler always quick; Crew full when nobody waits, when the crate has been in other hands, or when the carried seal looks wrong), wait beside a busy scale instead of trying it, and the Smuggler bot checks and loads a swapped crate instead of setting it down. Details in the [G0 pacing report](g0-pacing-report.md#pr-b-shared-scale-with-quick-or-full-check-rule-experiment-card-p3).
+
 Parity evidence for the refactor (5,184 rounds, every intent identical) is in the [simulation baseline](simulation-baseline.md#d1-bot-refactor-parity).
 
 ### Crew belief model

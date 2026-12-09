@@ -114,3 +114,46 @@ These are hypotheses from the owner review, not proof of fun.
 3. Pair orders with something that makes the piers differ (a closure from a real audit already does, and the bots handle it). Test that in human sessions before tuning.
 4. Take E2 (an alternate sabotage and a budget) for the Smuggler, because no option here changes the Smuggler's win rate (0 of 3,456).
 5. Human sessions per the [playtest protocol](playtesting.md#stage-two-experiment-protocol), with waves and orders as separate arms.
+
+## PR B: shared scale with quick or full check (rule experiment, card P3)
+
+A lobby option, "Weighhouse": **Standard** (default, unchanged) or **Shared scale (experiment)**. In the shared scale:
+
+- The Weighhouse serves **one crate at a time**. A check is a timed job at the scale, so it frees itself when it ends and nobody can camp: a **quick check** takes 1 s and lets the crate load without looking at the seal; a **full check** takes 3 s and also verifies the seal, exactly as the Standard inspection does (a mismatch is evidence, and a second full check replaces the seal). A quick-checked crate can later be upgraded with a full check.
+- The HUD shows who is using the scale, the time left and how many seats wait beside it with an unfinished crate. A **public check log** lists the last checks (crate, quick or full, who). Every seat sees the same.
+- **Consequence (flag for owner decision, touches the win condition, package E3):** a crate whose seal was swapped and that is then loaded after only a quick check is **smuggled aboard**. When the ship leaves with every crate loaded, the Smuggler wins if any smuggled crate is aboard; otherwise the Crew wins. A swap still resets a crate's check, so it must pass the scale again; the carrier chooses the check. The Crew's lever is the full check, and the log shows who skipped it.
+- **Bots** use the same rules and information. Crew bots choose a full check when nobody waits, when the crate has been in anyone else's hands, or when the carrier's seal looks wrong, and otherwise a quick check; the choice is made once per crate. The Smuggler bot always takes a quick check, so a swapped crate is checked and loaded instead of being set down (as it is in the Standard Weighhouse). Bots wait beside a busy scale and never try it. That quick-check habit is public in the log; a human can read it.
+
+Protocol version 11 (new `check`, `scale`, `scaleState`, `scaleLog` view fields; a `quick` interaction; two rejection reasons).
+
+### Results (`g0-scale` suite, 3,456 simulated rounds, Normal bots, etiquette on, 4/6/8 seats, both layouts, Standard and Scaled cargo, 3 seeds; scale single against shared, alone and with waves and orders)
+
+Human Crew, cooperative proxy, 180 rounds per row. Queue wait is time blocked by another seat's check, per check (the R-OPS target is a p90 under 8 s). The Smuggler is a bot:
+
+| Cell | Round p10 / median / p90 (s) | Under 30 s | Queue wait p50 / p90 (s) | Full-check share | Smuggler wins | Mismatches caught |
+| --- | --- | --- | --- | --- | --- | --- |
+| Default Weighhouse | 9 / 17 / 25 | 174 | none | none | 0 | 126 |
+| Shared scale | 15 / 20 / 40 | 160 | 4.8 / 9.6 | 62% | 120 | 6 |
+| Shared scale and orders | 17 / 21 / 40 | 150 | 4.8 / 9.6 | 61% | 122 | 6 |
+| Waves, default Weighhouse | 167 / 170 / 179 | 0 | none | none | 0 | 116 |
+| Waves and shared scale | 170 / 173 / 177 | 0 | 3.0 / 5.5 | 81% | 106 | 4 |
+
+By seat count (shared scale, no waves, cooperative proxy): queue p90 4.9 s at 4 seats, 8.2 s at 6 and 10.5 s at 8. Idle human: 19 s against 21 s. Human Smuggler (cooperative proxy, 36 rounds): the proxy wins 36 of 36 with the shared scale, in every combination.
+
+What this says, plainly:
+
+- **The shared scale makes the Smuggler win, not the round last longer.** In 1,031 shared-scale rounds where the Smuggler swapped a crate, 1,001 smuggled it aboard (97%), because the carrier chooses the check and nothing makes the Smuggler take a full one. The Smuggler bot wins 67% (120 of 180) of default-cadence rounds and 59% with waves. Crew bots cannot stop it: the swapped crate never changes hands. That is a large, unbalanced swing in the win condition, so it should not ship without the owner's decision and a counter-lever.
+- **Round length barely moves.** With the Smuggler not swapping, the round is about 8 s longer (12 s to 20 s median) and 160 of 180 rounds still finish under 30 s. The queue costs seat time (about 16 to 19 s of blocked time per round summed over seats) without lengthening the work much, since the chains are short.
+- **The queue is a mild failure of the R-BENCH P-08 rule.** Seats blocked at the scale have no alternative job unless pier prep is on, and the p90 wait passes 8 s at 6 and 8 seats. Waves relieve it (p90 5.5 s) but waves alone had no work in them.
+- **The check mix is in range.** Full checks are 58 to 94% of checks, inside the 30 to 90% target except in waves rounds. No bot was refused (the bots wait instead of trying a busy scale).
+- **Mismatches caught fall from 126 to 6.** In the Standard Weighhouse every swap is caught the next time the crate is weighed. Here the quick check hides it.
+
+Ways to give the Crew a lever, for the owner to pick (none is built): (1) a quick-checked crate that another seat picks up must get a full check before it can load; (2) a swap needs two steps at different stations (stamp, then a clean look), so the quick check cannot follow it directly; (3) an audit's seal-log hit makes quick-checked crates from that pier fail the departure inspection; (4) the Smuggler's quick check is allowed only when a queue is waiting. Each needs its own seeded comparison.
+
+### Limits
+
+Simulated, one difficulty, 3 seeds per cell. The Smuggler bot has no counter-play to model and always takes a quick check, so its 67% is a ceiling, not a human result. A human Smuggler would also be seen in the log. The proxy Smuggler is a bot brain. Queue waits include only time blocked by another seat. The client was exercised in a browser for the lobby option, the scale pill and the check log; the quick-check button and held-crate chip with a moving avatar were not (the pane was hidden).
+
+```sh
+npx tsx experiments/bot-matrix.mts g0-scale --summary
+```

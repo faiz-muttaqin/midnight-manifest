@@ -1,8 +1,8 @@
 import {
-  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
+  MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
 } from "./world"
 
-export const VERSION = 10
+export const VERSION = 11
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -21,7 +21,7 @@ export type Phase = "lobby" | "intro" | "shift" | "audit" | "meeting" | "results
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
-export type Interaction = "take" | "weigh" | "stamp" | "load" | "drop" | "prep"
+export type Interaction = "take" | "weigh" | "quick" | "stamp" | "load" | "drop" | "prep"
 
 export type PlayerView = {
   slot: number
@@ -42,7 +42,13 @@ export type CrateView = {
   arrived: boolean
   /** The pier this crate is ordered to (manifest orders), or null when any open pier will do. */
   destination: Pier | null
+  /** The last check this crate passed at the shared scale. Public, as the check log is. "none" in the default rules. */
+  check: "none" | "quick" | "full"
 }
+
+/** One check at the shared scale, public to every seat. */
+export type ScaleEntry = { crate: number; kind: "quick" | "full"; slot: number }
+export type ScaleState = { busyMs: number; by: number | null; queue: number }
 
 export type Evidence = { crate: number; pier: Pier; reporter: string }
 
@@ -81,6 +87,12 @@ export type RoomView = {
   arrival: ArrivalId
   /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */
   orders: OrdersId
+  /** Fixed for the shift: the default Weighhouse, or the shared scale with quick and full checks (experiment G0). */
+  scale: ScaleId
+  /** Who is using the shared scale, for how long, and how many seats wait with a crate. Idle in the default rules. */
+  scaleState: ScaleState
+  /** The most recent checks at the shared scale, oldest first. */
+  scaleLog: ScaleEntry[]
   /** The next cargo wave still to arrive (waves arrival only). Null when none is pending. */
   nextWave: { inMs: number; count: number } | null
   /** Time left on each prepared pier (prep jobs only). Zero when not prepared. */
@@ -101,7 +113,7 @@ export type RoomView = {
     /** Your own ballot, for your screen only. */
     vote: Pier | null
     /** A timed job in progress: loading at an unprepared pier, or preparing one. */
-    job: { action: "load" | "prep"; pier: Pier; ms: number } | null
+    job: { action: "load" | "prep" | "quick" | "full"; pier: Pier | null; ms: number } | null
     deliveries: number
     sharedFindings: number
   }

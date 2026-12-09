@@ -65,6 +65,17 @@ export function waveOf(index: number, count: number) {
 export type OrdersId = "any" | "manifest"
 export const ORDERS: readonly OrdersId[] = ["any", "manifest"]
 
+/**
+ * Weighhouse variants (experiment G0, card P3). `single` is the default: one instant, full check, with no
+ * limit on how many seats use it at once. `shared` serves one crate at a time: a quick check (1 s) lets a crate
+ * load without verifying its seal, and a full check (3 s) also verifies the seal. A swapped crate that is
+ * loaded after only a quick check is smuggled aboard, and the Smuggler wins when the ship leaves with one.
+ */
+export type ScaleId = "single" | "shared"
+export const SCALES: readonly ScaleId[] = ["single", "shared"]
+export const QUICK_CHECK_MS = 1_000
+export const FULL_CHECK_MS = 3_000
+
 /** Static places a quick claim can name (C0b). Live positions are never offered. */
 export type PlaceId = "warehouse" | "weighhouse" | "west_pier" | "east_pier" | "west_stamp" | "east_stamp" |
   "north_crossing" | "canal_walk"
