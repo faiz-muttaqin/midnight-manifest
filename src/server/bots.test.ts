@@ -215,7 +215,7 @@ function botView(role: "crew" | "smuggler"): RoomView {
   return {
     code: "TEST22", phase: "shift", clockMs: 300_000, introMs: 0, auditMs: 0, remainingClosureMs: 0,
     closedPier: null, auditUsed: false, auditReport: null, players: [], host: 0, minimumPlayers: 4,
-    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
+    fillWithBots: true, botDifficulty: "normal", layout: "compact", cargoProfile: "baseline", investigation: "M0", jobs: "standard", arrival: "start", orders: "any", scale: "single", scaleState: { busyMs: 0, by: null, queue: 0 }, nextWave: null, preparedMs: { west: 0, east: 0 }, meeting: null, delivered: 0, evidence: [],
     crates: layout.crates.map(({ position, seal, kg }, id) =>
       ({ id, position, carrier: null, loaded: false, expectedSeal: seal, kg, arrived: true, destination: null })),
     me: {
@@ -608,4 +608,39 @@ test("a reserved crate is released once nobody has taken it for 30 s, and a bot 
   const carrying = fourSeats((view) => { view.crates[0].carrier = 1 })
   decideWith(carrying, 100)
   assert.equal(decideWith(doneOne, 200), "idle", "already one of the team's one chain, so over a fair share of 1/4 plus the allowance")
+})
+
+// G0 card P3, step B1: bots wait beside a busy scale, like a human would, and inspect when it is free.
+test("a bot waits beside a busy shared scale and does not try it, then inspects when it is free", () => {
+  const layout = MARKET_LAYOUTS.find((entry) => entry.id === "compact")!
+  const carrying = (edit: (view: RoomView) => void) => seatedView("crew", (view) => {
+    view.scale = "shared"
+    view.me.carry = 0; view.me.carrySeal = view.crates[0].expectedSeal
+    view.crates[0].carrier = 1
+    edit(view)
+  })
+  const busy = carrying((v) => { v.scaleState = { busyMs: 2_000, by: 2, queue: 1 } })
+  const bot = new BotController(3, "hard")
+  bot.reset(0, "hard")
+  const position = { ...layout.weighhouse }
+  for (let now = 0; now < 6_000; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view: busy, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    assert.equal(intent.action, undefined, "never acts while another seat uses the scale")
+  }
+  const free = carrying(() => {})
+  let action: string | null = null
+  for (let now = 6_000; now < 12_000 && !action; now += 2 * TICK_MS) {
+    const intent = bot.decide({ view: free, positions: [{ slot: 1, position: quantizedPosition(position) }], now })
+    if (intent.action?.type === "interact") action = intent.action.interaction
+  }
+  assert.equal(action, "weigh")
+  // The default Weighhouse never waits, whatever the scale state says.
+  const single = carrying((v) => { v.scale = "single"; v.scaleState = { busyMs: 2_000, by: 2, queue: 1 } })
+  const other = new BotController(3, "hard")
+  other.reset(0, "hard")
+  let acted = false
+  for (let now = 0; now < 6_000 && !acted; now += 2 * TICK_MS) {
+    acted = Boolean(other.decide({ view: single, positions: [{ slot: 1, position: quantizedPosition(position) }], now }).action)
+  }
+  assert.ok(acted)
 })

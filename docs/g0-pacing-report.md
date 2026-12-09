@@ -149,4 +149,43 @@ What this says:
 
 ```sh
 npx tsx experiments/bot-matrix.mts g0-share --summary
+
+## PR B1: shared scale, capacity only (rule experiment, card P3 step 1)
+
+One factor: a lobby option, "Weighhouse", with **Standard** (default, unchanged) or **Shared scale (experiment)**. The shared scale serves **one crate at a time**. An inspection becomes a 2 s timed job at the scale (the duration is fictional, the average of the 1 s and 3 s checks in the P3 card, so a later quick or full check can be compared with it). Everything else is today's rule: a mismatch still records a private finding, a second inspection replaces the seal, nothing changes about what may be loaded, and nobody gains a new way to win.
+
+- **Occupancy and queue:** the HUD shows "Scale free" or who is inspecting with a countdown, and how many seats wait beside it with an uninspected crate.
+- **Release:** the job ends by itself. A seat that walks away, loses the crate, disconnects, or is caught in an audit or meeting releases the scale at once, with no result applied. Start and commit both check reach (within the Weighhouse range), that the seat still carries the same crate, and the phase. A seat cannot start a second timer, and the result commits once.
+- **Bots:** same rule and the same public information. A bot waits beside a busy scale and never tries it, and inspects as usual when it is free.
+- Protocol version 11 (`scale`, `scaleState`, a `check` job, a `scale_busy` rejection reason).
+
+### Results (`g0-scale` suite, 6,912 simulated rounds, Normal bots, etiquette on, 4/6/8 seats, both layouts, Standard and Scaled cargo, 3 seeds, scale single against shared, alone and with waves, orders and pier prep, idle and cooperative proxies, human Crew and Smuggler)
+
+Human Crew, cooperative proxy, default cargo cadence (180 rounds per row). Queue wait is time blocked by another seat's inspection, per inspection (the R-OPS target is a p90 under 8 s). "Blocked" is seat-seconds per round, summed over seats:
+
+| Cell | Round p10 / median / p90 (s) | Under 30 s | Queue wait p50 / p90 (s) | Blocked per round (s) | Actions per seat per minute | Bot idle share |
+| --- | --- | --- | --- | --- | --- | --- |
+| Default Weighhouse | 9 / 17 / 25 | 174 | none | 0 | 10.8 | 0.59 |
+| Shared scale | 15 / 22 / 29 | 173 | 3.0 / 9.7 | 14.6 | 8.1 | 0.65 |
+| Shared scale and orders | 15 / 24 / 34 | 147 | 3.0 / 9.1 | 14.2 | 7.4 | 0.63 |
+| Waves, default Weighhouse | 167 / 170 / 179 | 0 | none | 0 | 1.0 | 0.95 |
+| Waves and shared scale | 169 / 172 / 182 | 0 | 2.0 / 3.8 | 2.5 | 1.0 | 0.94 |
+
+Idle human: median 19 s against 26 s, and 168 against 141 of 180 rounds under 30 s. T2 (the proxy's share of the team's work) is unchanged: 180 of 180 rounds reach half a fair share in both. Smuggler opportunities are unchanged (a bot Smuggler took a crate with swaps left in 126 of 180 rounds in both), the Smuggler still wins 0 of 6,912 rounds, and no action was refused.
+
+By seats and cargo (start, any pier, cooperative proxy): with the default 3 crates the scale is rarely contended (queue p90 2 to 4 s, rounds +3 to 5 s). The one place it binds is **Scaled cargo with 6 to 8 seats**: 8 seats takes the median round from 19 s to 29 s, the queue p90 to 11.4 s, and seats lose 40 s per round to waiting. With pier prep on, blocked time hardly moves (14.6 to 13.5 s per round): bots in the queue are carrying a crate and do not take a prep job.
+
+What this says:
+
+- **Capacity alone does not break the three parallel chains at the default workload.** The round grows by 5 to 7 s and still ends under 30 s in 173 of 180 rounds. Three crates through a 2 s scale rarely collide.
+- **It costs seat time without adding choice.** Actions per seat per minute fall (10.8 to 8.1) and seats spend about 15 s per round blocked with nothing else to do. That fails the R-BENCH P-08 rule (no seat idle without an alternative job) unless a second job exists. The p90 queue passes the 8 s target at the default cadence (9.7 s) and at 8 seats with Scaled cargo (11.4 s).
+- **It leaves the Smuggler where it was.** No new opportunity, no new win path, as intended for a one-factor test.
+- **Next:** the shared scale only matters with more crates than hands, or with a second reason to choose (card P3's quick or full check, which is a separate toggle, B2). Do not promote this alone.
+
+### Limits
+
+Simulated, Normal bots, 3 seeds per cell, a bot-brained proxy that is faster than a person. The 2 s service time is a placeholder: the queue numbers scale directly with it. "Idle while queued" counts a seat standing beside a busy scale with an uninspected crate; a human could choose to drop the crate and fetch another, which the bots do not.
+
+```sh
+npx tsx experiments/bot-matrix.mts g0-scale --summary
 ```
