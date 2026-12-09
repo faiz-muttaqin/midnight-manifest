@@ -43,3 +43,7 @@ The inputs and grid are already in memory. The test excludes startup, buffer cop
 ## Solo bot pacing evaluation
 
 Run `npx tsx experiments/solo-bot-evaluation.mts > /tmp/midnight-results.json` for 60 seeded scenarios using the live room rules with an idle human seat. [Method, results and development priorities](../docs/solo-bot-evaluation.md).
+
+## Bot matrix (A3)
+
+`npx tsx experiments/bot-matrix.mts [smoke|baseline|difficulty] > /tmp/matrix.json` runs the live room rules across seat counts, layouts, difficulties, rotated Smuggler seats and scripted human proxies (idle, cooperative, suspicious, hoarder), with paired seeds. The output records the suite, commit, Node version, and every round with its story. [Method and baseline results](../docs/simulation-baseline.md).
