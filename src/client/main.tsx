@@ -22,6 +22,8 @@ import { type Notice } from "./ui/types"
 import "./styles.css"
 
 initSettings()
+// Dev-only render statistics (V0): a separate chunk that only `?stats` in the URL loads. See docs/render-baseline.md.
+if (new URLSearchParams(location.search).has("stats")) void import("./dev-stats")
 
 const GameScreen = lazy(() => import("./play").then((module) => ({ default: module.GameScreen })))
 const PracticeScreen = lazy(() => import("./play").then((module) => ({ default: module.PracticeScreen })))
