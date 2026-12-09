@@ -146,6 +146,15 @@ function buildStations(scene: Scene, { crates, piers, stamps, weighhouse }: Mark
   lantern(scene, last.x + 1, last.z - 1.05)
 }
 
+type Box = { left: number; right: number; top: number; bottom: number }
+
+/** True when a label of this size, anchored at (left, top), would cover a box already placed. */
+function overlaps(taken: Box[], left: number, top: number, entry: { width: number; height: number }) {
+  const half = entry.width / 2
+  return taken.some((other) => left - half < other.right && left + half > other.left &&
+    top - entry.height * 1.15 < other.bottom && top - entry.height * .15 > other.top)
+}
+
 type Avatar = {
   figure: Group; rig: CharacterRig; tag: HTMLSpanElement; tagWidth: number; phase: number
   last: Point
@@ -236,6 +245,8 @@ export class MarketScene {
   }))
   private ripples: InstancedMesh
   private labels: { label: HTMLSpanElement; position: Point; edge: boolean; side: string; width: number; height: number }[] = []
+  /** Boxes of the labels placed this pass, reused so camera moves do not allocate arrays. */
+  private taken: Box[] = []
   private closed: Record<Pier, Group>
   private size = { width: 1, height: 1 }
   private resize: ResizeObserver
@@ -366,32 +377,56 @@ export class MarketScene {
     this.camera.updateMatrixWorld()
   }
 
+  /**
+   * Places the station and map labels. Station labels have priority: when one is off screen it waits at
+   * the edge of the clear band (below the HUD top bar) and stacks below another label it would cover.
+   * Minor labels (Stamp table, Canal Walk, North Crossing) are hidden when they would sit under the
+   * HUD, leave the screen or cover another label.
+   */
   private placeLabels() {
     const { width, height } = this.size
-    for (const entry of this.labels) {
-      const { label, position } = entry
-      let { left, top } = this.screen(position.x, .35, position.z)
-      let side = ""
-      if (entry.edge) {
+    const taken = this.taken
+    taken.length = 0
+    const clearTop = this.insets.top
+    for (const pass of [true, false]) {
+      for (const entry of this.labels) {
+        if (entry.edge !== pass) continue
+        const { label, position } = entry
         if (!entry.width) {
-          entry.width = label.offsetWidth + 16
+          label.style.display = ""
+          entry.width = label.offsetWidth + (entry.edge ? 16 : 0)
           entry.height = label.offsetHeight
         }
+        let { left, top } = this.screen(position.x, .35, position.z)
+        let side = ""
         const half = entry.width / 2 + 4
-        const highest = this.insets.top + entry.height * 1.15 + 4
-        const lowest = height - this.insets.bottom - 4
-        if (left < half) [side, left] = ["left", half]
-        else if (left > width - half) [side, left] = ["right", width - half]
-        if (top < highest) [side, top] = [side || "up", highest]
-        else if (top > lowest && lowest > highest) [side, top] = [side || "down", lowest]
+        if (entry.edge) {
+          const highest = clearTop + entry.height * 1.15 + 4
+          const lowest = height - this.insets.bottom - 4
+          if (left < half) [side, left] = ["left", half]
+          else if (left > width - half) [side, left] = ["right", width - half]
+          if (top < highest) [side, top] = [side || "up", highest]
+          else if (top > lowest && lowest > highest) [side, top] = [side || "down", lowest]
+          // Several labels can wait at the same edge: stack them instead of printing over each other.
+          while (side && top < lowest && overlaps(taken, left, top, entry)) top += entry.height + 3
+        }
+        // Label box, with the CSS anchor at the bottom centre (translate -50%, -115%).
+        const box = { left: left - half + 4, right: left + half - 4, top: top - entry.height * 1.15, bottom: top - entry.height * .15 }
+        const show = entry.edge || (box.left >= 0 && box.right <= width && box.top >= clearTop && box.bottom <= height &&
+          !taken.some((other) => box.left < other.right + 2 && box.right > other.left - 2 &&
+            box.top < other.bottom + 2 && box.bottom > other.top - 2))
+        const display = show ? "" : "none"
+        if (label.style.display !== display) label.style.display = display
+        if (!show) continue
+        taken.push(box)
+        if (side !== entry.side) {
+          entry.side = side
+          if (side) label.dataset.edge = side
+          else delete label.dataset.edge
+        }
+        label.style.left = left + "px"
+        label.style.top = top + "px"
       }
-      if (side !== entry.side) {
-        entry.side = side
-        if (side) label.dataset.edge = side
-        else delete label.dataset.edge
-      }
-      label.style.left = left + "px"
-      label.style.top = top + "px"
     }
   }
 
@@ -464,6 +499,16 @@ export class MarketScene {
     return PIERS_LIST.map((pier) => piers[pier]).find((pier) => within(own, pier)) ?? null
   }
 
+  /** Moves a name tag up in steps of one tag height until it covers no other tag, nor a label when asked to avoid them. */
+  private stackTag(top: number, left: number, right: number, placed: { left: number; right: number; top: number }[],
+                   avoidLabels: boolean, step = -19) {
+    let next = top
+    while (placed.some((tag) => left < tag.right + 3 && right > tag.left - 3 && Math.abs(next - tag.top) < 19) ||
+      (avoidLabels && this.taken.some((box) => left < box.right + 3 && right > box.left - 3 &&
+        next - 19 < box.bottom && next > box.top))) next += step
+    return next
+  }
+
   render(frame: Frame, elapsedMs: number) {
     const still = prefersReducedMotion()
     if ((document.documentElement.dataset.camera === "perspective") !== this.perspective) this.resizeCanvas()
@@ -530,17 +575,31 @@ export class MarketScene {
       const avatar = this.avatars.get(slot)
       const name = frame.names?.[slot]
       if (!avatar || !name || slot === frame.ownSlot) continue
-      const { left, top } = this.screen(avatar.figure.position.x, 1.2, avatar.figure.position.z)
+      const { left: anchorLeft, top } = this.screen(avatar.figure.position.x, 1.2, avatar.figure.position.z)
+      // Off screen or under the HUD top bar: no tag. Near a side edge: keep the tag inside the screen.
+      if (anchorLeft < 0 || anchorLeft > this.size.width || top < this.insets.top || top > this.size.height + 20) continue
       avatar.tag.hidden = false
       if (avatar.tag.textContent !== name) {
         avatar.tag.textContent = name
         avatar.tagWidth = avatar.tag.offsetWidth
       }
+      const margin = avatar.tagWidth / 2 + 3
+      const left = this.size.width > margin * 2 ? Math.max(margin, Math.min(this.size.width - margin, anchorLeft)) : anchorLeft
       const labelLeft = left - avatar.tagWidth / 2
       const labelRight = left + avatar.tagWidth / 2
-      let labelTop = top
-      while (placed.some((label) => labelLeft < label.right + 3 && labelRight > label.left - 3 &&
-        Math.abs(labelTop - label.top) < 19)) labelTop -= 19
+      // Step up past other name tags and past the map and station labels already on screen. If that
+      // would push the tag under the HUD, try under the feet, then accept covering a label rather than losing the name.
+      let labelTop = this.stackTag(top, labelLeft, labelRight, placed, true)
+      if (labelTop - 19 < this.insets.top) {
+        // No room above: put the tag under the feet instead.
+        const feet = this.screen(avatar.figure.position.x, 0, avatar.figure.position.z).top + 20
+        const below = this.stackTag(feet, labelLeft, labelRight, placed, true, 19)
+        labelTop = below < this.size.height - 4 ? below : this.stackTag(top, labelLeft, labelRight, placed, false)
+      }
+      if (labelTop - 19 < this.insets.top) {
+        avatar.tag.hidden = true
+        continue
+      }
       placed.push({ left: labelLeft, right: labelRight, top: labelTop })
       avatar.tag.style.transform = "translate(" + left.toFixed(1) + "px," + labelTop.toFixed(1) + "px) translate(-50%,-100%)"
     }
