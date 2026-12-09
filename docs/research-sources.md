@@ -39,3 +39,24 @@ Synthesis of Deep Research completed 2026-12-09. Links were present in the resea
 ## Local baseline
 
 [Product](product.md), [Engineering](engineering.md), [Delivery](delivery.md), [Voice](voice.md), [Storyboard](../storyboard/index.html), [scene](../src/client/scene.ts), [play UI](../src/client/play.tsx), [world](../src/shared/world.ts), [server](../src/server/market-room.ts) and [integration tests](../src/server/market-room.test.ts). The research inspected code and docs; it did not run or benchmark the game. Numerical proposals are starting hypotheses and should be revised with measured data.
+
+## Stage two: advanced game design and AI
+
+Deep Research stage two completed 2026-12-09. The following links and descriptions come from the completed report; not independently re-opened during this documentation conversion. Developer interviews are qualitative precedent; frameworks and AI talks are design tools, not evidence of Midnight Manifest-specific numerical targets.
+
+| Reference | Use and limitation |
+| --- | --- |
+| Hunicke, LeBlanc, Zubek (2004), [MDA: A Formal Approach to Game Design and Game Research](https://aaai.org/papers/ws04-04-001-mda-a-formal-approach-to-game-design-and-game-research/) | Connect rules to dynamics and intended experience; not a balance guarantee |
+| [Innersloth developer interview, Nintendo (2021)](https://www.nintendo.com/en-ca/whatsnew/among-us-dev-recounts-how-the-game-took-flight/) | Tasks as reasons to move and encounter others |
+| Ghost Town Games, [Building truly cooperative play in Overcooked (2016)](https://www.gamedeveloper.com/design/game-design-deep-dive-building-truly-cooperative-play-in-i-overcooked-i-) and [IGF interview (2017)](https://www.gamedeveloper.com/design/road-to-the-igf-ghost-town-games-i-overcooked-i-) | Interdependence and playtest-driven constraints; test soft dependencies here |
+| [Designing for deception in Project Winter (2019)](https://www.gamedeveloper.com/design/q-a-designing-for-deception-in-werewolf-inspired-i-project-winter-i-) | Trait​or tools and survivor counterplay; not copying exile/elimination |
+| [Among Us VR GDC discussion (2023)](https://www.gamedeveloper.com/marketing/bringing-sus-vibes-to-a-new-perspective-with-among-us-vr) | Spatial communication and interaction; VR findings not directly transferable to browser |
+| [Keeping the Story Straight: A Comparison of Commitment Strategies for a Social Deduction Game](https://cdn.aaai.org/ojs/13015/13015-52-16532-1-2-20201228.pdf) | Claim consistency and adapting to partial information |
+| Yoo & Kim (2024), [Finding deceivers in social context with large language models and how to find them: the case of the Mafia game](https://doi.org/10.1038/s41598-024-81997-5) | Language-based deception research; not justification for LLM runtime bots |
+| Dill & Mark, [Improving AI Decision Modeling Through Utility Theory](https://gdcvault.com/play/1012841/Improving-AI-Decision-Modeling-Through) and [Game AI Pro: An Introduction to Utility Theory](https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter09_An_Introduction_to_Utility_Theory.pdf) | Response curves, scoring and weighted choices |
+| [Thinking Like Players: How Halo Infinite's Bots Make Decisions (GDC 2022)](https://media.gdcvault.com/GDC%2B2022/Speaker%2BSlides/ThinkingLikePlayersHowHaloInfinitesBotsMakeDecision_ChinDeyerle_Brie.pdf) | Utility behavior selection precedent; different genre |
+| Damian Isla, [Handling Complexity in the Halo 2 AI (GDC 2005)](https://www.gamedeveloper.com/programming/gdc-2005-proceeding-handling-complexity-in-the-i-halo-2-i-ai) | Hierarchical behavior execution |
+| [Playtesting and Metrics](https://www.gdcvault.com/play/1015996/Playtesting-and-Metrics-Getting-the), [Implementing an In-House Playtesting Process](https://www.gdcvault.com/play/1016703/Implementing-an-In-House-Playtesting), [Games User Research process](https://gdcvault.com/play/1021677/Every-Game-Is-A-Hit) | Combine observation and telemetry from early iteration |
+| [Android technical quality](https://developer.android.com/quality/technical), [Apple game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls) | Device performance and accessible controls; native platform guidance is not identical to web measurements |
+
+Local evidence: [solo bot evaluation](solo-bot-evaluation.md), [bot controller](../src/server/bot-controller.ts), [market room](../src/server/market-room.ts), [protocol](../src/shared/protocol.ts), [role reveal](../src/client/ui/role-reveal.tsx). See [advanced gameplay plan](advanced-gameplay-plan.md) for synthesis and reviewed decisions. No new benchmark or human result in this PR.

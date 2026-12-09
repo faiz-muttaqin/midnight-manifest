@@ -27,9 +27,12 @@ A short cooperative logistics mystery in a fictional Southeast Asian lantern mar
 | [Asset pipeline](asset-pipeline.md) | Authoring, compression, budget, provenance |
 | [Playtesting](playtesting.md) | Experiments, metrics, verification |
 | [Research sources](research-sources.md) | References, rationale and limitations |
+| [Advanced gameplay plan](advanced-gameplay-plan.md) | Stage-two research, ordered experiment queue and rule specifications |
 | [Bots](bots.md) | Seat-filling bots: architecture, fairness, LLM option, learning and phases |
 
 ## Roadmap and gates
+
+The table below records the first research iteration and completed foundation. For current implementation priority, follow the [stage-two dependency-aware queue](advanced-gameplay-plan.md#dependency-aware-implementation-queue), which supersedes the earlier ordering. P0 is synchronized start, arrival pacing, experiment instrumentation and active-human baseline, then isolated workload experiments.
 
 | Priority / PR | Scope | Gate |
 | --- | --- | --- |
@@ -47,7 +50,7 @@ Accessibility is required from B onward, not a later retrofit. No need to wait f
 
 | Existing or proposed path | Responsibility |
 | --- | --- |
-| src/client/play.tsx, src/client/ui/ (new) | HUD, role reveal, evidence sheet, audit, contextual actions |
+| src/client/play.tsx, src/client/ui/ | HUD, role reveal, evidence sheet, audit, contextual actions |
 | src/client/world-board.tsx | Keyboard and pointer control lifecycle |
 | src/client/scene.ts | Avatar animation, markers, occlusion and renderer lifecycle |
 | src/client/styles.css | Tokens, safe areas, responsive layout |
@@ -55,6 +58,6 @@ Accessibility is required from B onward, not a later retrofit. No need to wait f
 | src/shared/protocol.ts | Explicit claim types, authorized views, versioned movement if needed |
 | src/server/market-room.ts | Authoritative job state, audit, sabotage and visibility |
 | src/client/telemetry.ts (new) | Privacy-minimal metrics; distinguish client attempts from server-confirmed events |
-| src/client/assets/ (new) | GLB loaders, asset manifests and pack lifecycle |
+| src/client/assets/ (existing; future GLB loaders) | GLB loaders, asset manifests and pack lifecycle |
 
 Open questions: Are there enough meaningful decisions without overloading newcomers? Can both roles use multiple viable strategies? Is no-voice deduction satisfying? Do smaller screens hide important cues? Can the artwork meet the target on real Android and iOS hardware? Resolve these with the private playtest before wider alpha.

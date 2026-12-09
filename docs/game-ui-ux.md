@@ -81,3 +81,7 @@ Example CSS (proposal):
 ```
 
 Use pointer capture on movement, independent pointer IDs for movement/action, cancel on blur/background/phase change. Test keyboard-only UI, focus restoration, safe areas, 320–430 CSS px portrait widths, landscape, tablet and desktop, text zoom and longer Indonesian/English labels. Check that overlay controls do not intercept unrelated world interaction. See [game feel](game-feel.md) and [playtesting](playtesting.md).
+
+## Stage-two UX proposals
+
+[Advanced gameplay plan](advanced-gameplay-plan.md) introduces a server-synchronized role_intro candidate: Skip dismisses art only; all clients and bots wait for shared start, countdown and controls reflect authoritative phase. Role remains reopenable. Dynamic cargo HUD and goal text must reflect actual target and distinct IDs in workload variants. Structured claim composer should use small menus of known players/places, author attribution, send confirmation, rate-limit feedback, mute and clear visual/text distinction from facts; never imply that accepted claims are verified. Harbor Office candidate needs an understandable progress/cancel state and partial log, with no forced global overlay. Preserve current UI baseline and test on real mobile screens, sound off, keyboard/touch and reduced motion.

@@ -51,3 +51,5 @@ The playable build uses two layouts of Lantern Market, typed display names, priv
 ## Next design iteration (research proposal)
 
 Start with the [design and development blueprint](docs/design-blueprint.md) for the December 2026 research synthesis, UI/gameplay proposals, asset production, sources and staged roadmap. Current playable rules above are unchanged.
+
+The [advanced gameplay plan](docs/advanced-gameplay-plan.md) is the current next-iteration queue (stage-two research). Start with synchronized start, bot arrival pacing and measured participation, then test isolated cargo and social-deduction variants. No changes to playable rules are implied.

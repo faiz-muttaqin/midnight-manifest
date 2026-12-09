@@ -48,3 +48,7 @@ npm start        # production server, serves dist/ and WebSockets on :2567
 - Colour is never the only cue: pair it with text or shape. Keep targets at least 44 CSS px and honour reduced motion (`document.documentElement.dataset.motion`).
 - Record provenance for every generated asset (tool, prompt, date, edits) next to the asset.
 - `package.json` pins `vite` and overrides two transitive packages because the local npm safe-chain blocks packages younger than its minimum age. Remove the overrides once newer versions age past that window.
+
+## Current implementation priority
+
+Use [advanced gameplay plan](docs/advanced-gameplay-plan.md) as the dependency-aware queue. A1/A2/A3 are separate P0 work packages; preserve the baseline and compare paired seeds. Begin instrumentation and human recruitment before major rule experiments. All candidate values are hypotheses. Do not implement the whole roadmap in one PR; update product rules, protocol compatibility and tests only when changing behavior. Keep bots on the same authorized information and validated actions as human seats.
