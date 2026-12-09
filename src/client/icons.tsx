@@ -136,6 +136,12 @@ const paths = {
       <path d="M3.5 3.5l17 17" />
     </>
   ),
+  jam: (
+    <>
+      <path d="M14.5 5.5a4 4 0 0 0 4.6 5.3l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.6-8.6A4 4 0 0 0 14.5 5.5z" />
+      <path d="M4 4l4 4M8 4L4 8" />
+    </>
+  ),
   closedPier: (
     <>
       <rect x="3" y="9" width="18" height="4" rx="1" />

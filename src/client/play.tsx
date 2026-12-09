@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { type ClaimRequest, type CrateView, type Interaction, type RoomView } from "../shared/protocol"
 import {
-  CRATES, PIERS_LIST, WEIGHHOUSE, getLayout, pierLabel, step, within, type Pier, type Point,
+  CRATES, PIERS_LIST, SABOTAGE_PLANS, STATIONS, STATION_LABELS, WEIGHHOUSE, getLayout, pierLabel, stationAt, stationPier, step, swapsLeft,
+  within, type Pier, type Point, type StationId,
 } from "../shared/world"
 import { Icon } from "./icons"
 import { type MovementSession } from "./session"
 import {
-  CargoPill, ClockPill, WavePill, ScalePill, ScaleLog, ClosedPierBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
+  CargoPill, ClockPill, WavePill, ScalePill, ScaleLog, ClosedPierBanner, JammedStationBanner, PreparedPierBanner, StartingBanner, ConnectionPill, ContextAction, EvidenceButton, HeldCrate, Objective,
   ReconnectOverlay, RoleChip, RotateHint, SettingsButton, Toast, TopHud, FullscreenButton, type ContextChoice,
 } from "./ui/hud"
 import { RoleReveal } from "./ui/role-reveal"
@@ -17,24 +18,39 @@ import { WorldBoard } from "./world-board"
 
 type Choice = ContextChoice & { action: Interaction }
 
+const stationNoun = (station: StationId) => station === "weighhouse" ? "scale" : "pier"
+
 function nearbyAction(view: RoomView, position: Point): Choice | null {
-  const { weighhouse, stamps, piers } = getLayout(view.layout)
+  const layout = getLayout(view.layout)
+  const { weighhouse, stamps, piers } = layout
   if (view.phase !== "shift" || view.me.job) return null
+  // E2: anyone can repair a jammed station, with or without a crate. It comes before that station's usual action.
+  const station = stationAt(layout, position)
+  if (station && view.jammedMs[station] > 0) return { action: "repair", verb: "Repair " + stationNoun(station) + " (3 s)", icon: "jam" }
   if (view.me.carry === null) {
     if (view.crates.some((crate) => crate.arrived && crate.carrier === null && !crate.loaded && within(position, crate.position))) {
       return { action: "take", verb: "Pick up", icon: "hand" }
     }
     // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
     const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
-    return view.jobs === "prep" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0
-      ? { action: "prep", verb: "Prepare pier", icon: "lantern" } : null
+    if (view.jobs === "prep" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0) {
+      return { action: "prep", verb: "Prepare pier", icon: "lantern" }
+    }
+    // E2: the Smuggler can jam a station with empty hands. Only the Smuggler's own button shows this.
+    const { jamCost } = SABOTAGE_PLANS[view.sabotage]
+    const stationPierName = station && stationPier(station)
+    if (station && view.me.role === "smuggler" && jamCost !== null && view.me.sabotageLeft >= jamCost &&
+      view.me.jamCooldownMs === 0 && !(stationPierName && stationPierName === view.closedPier)) {
+      return { action: "jam", verb: "Jam " + stationNoun(station), icon: "jam" }
+    }
+    return null
   }
   if (within(position, weighhouse)) {
     if (view.scale !== "checks") return { action: "weigh", verb: "Inspect seal", icon: "scale" }
     // With quick and full checks, the full check is the main action; the quick check is offered beside it.
     if (view.crates[view.me.carry]?.check !== "full") return { action: "weigh", verb: "Full check (3 s)", icon: "scale" }
   }
-  if (view.me.role === "smuggler" && view.me.sabotageLeft > 0 &&
+  if (view.me.role === "smuggler" && swapsLeft(view.sabotage, view.me.sabotageLeft) > 0 &&
     PIERS_LIST.some((pier) => within(position, stamps[pier]))) {
     return { action: "stamp", verb: "Swap seal", icon: "stamp" }
   }
@@ -56,17 +72,30 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     if (job.action === "quick" || job.action === "full") {
       return (job.action === "quick" ? "Quick check" : "Full check") + " at the scale. Stay close until it finishes"
     }
-    return (job.action === "load" ? "Loading at " : "Preparing ") + pierLabel(job.pier!) + ". Stay close until it finishes"
+    const verb = { load: "Loading at ", prep: "Preparing ", jam: "Working at ", repair: "Repairing " }[job.action]
+    return verb + (job.pier ? pierLabel(job.pier) : "the Weighhouse") + ". Stay close until it finishes"
   }
+  // E2: a jam blocks the station this seat needs next. Say so, and that anyone can repair it.
+  const jammed = STATIONS.filter((station) => view.jammedMs[station] > 0)
+  const openPiers = PIERS_LIST.filter((pier) => pier !== view.closedPier)
+  const blocked = carry === null ? null : !verified ? (view.jammedMs.weighhouse > 0 ? "weighhouse" : null)
+    : (view.crates[carry].destination ? [view.crates[carry].destination!] : openPiers)
+      .every((pier) => view.jammedMs[pier === "west" ? "west_pier" : "east_pier"] > 0)
+      ? ((view.crates[carry].destination ?? openPiers[0]) === "east" ? "east_pier" : "west_pier") : null
+  if (blocked) return "Jammed: " + STATION_LABELS[blocked] + ". Anyone can repair it in 3 s, or wait for it to clear"
+  const plan = SABOTAGE_PLANS[view.sabotage]
+  const jamHint = role === "smuggler" && plan.jamCost !== null && sabotageLeft >= plan.jamCost
+    ? view.me.jamCooldownMs > 0 ? ". Your jam is cooling down" : ", or jam a station when nobody is watching" : ""
   if (carry === null) {
-    if (view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)) {
-      return "No cargo at the Warehouse yet. The next wave is on its way" +
-        (view.jobs === "prep" ? ". Help by preparing a pier" : "")
-    }
-    return view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
-      ? "No free crate. Help by preparing a pier" : "Pick up a crate at the Warehouse"
+    const wait = view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)
+    const text = wait
+      ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs === "prep" ? ". Help by preparing a pier" : "")
+      : view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
+        ? "No free crate. Help by preparing a pier" : "Pick up a crate at the Warehouse"
+    return text +
+      (jammed.length && role !== "smuggler" ? ". " + STATION_LABELS[jammed[0]][0].toUpperCase() + STATION_LABELS[jammed[0]].slice(1) + " is jammed: repair it to help" : "") + jamHint
   }
-  const stamp = role === "smuggler" && sabotageLeft > 0 ? ", or swap its seal at a stamp table by a pier" : ""
+  const stamp = role === "smuggler" && swapsLeft(view.sabotage, sabotageLeft) > 0 ? ", or swap its seal at a stamp table by a pier" : ""
   if (found?.crate === carry && !sharedFinding) {
     return "Seal mismatch. Share it in Evidence, or inspect again to replace the seal" + stamp
   }
@@ -122,6 +151,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
     view.phase === "intro" || view.phase === "shift" ? "auto" : null)
   const [evidenceOpen, setEvidenceOpen] = useState(false)
   const { pending, guard, begin } = usePending(view, notice)
+  const jammedStations = useMemo(
+    () => STATIONS.filter((station) => view.jammedMs[station] > 0), [view.jammedMs.weighhouse > 0, view.jammedMs.west_pier > 0, view.jammedMs.east_pier > 0])
   const names = useMemo(
     () => Object.fromEntries(view.players.map((player) =>
       [player.slot, player.bot ? player.name + " · Bot" : player.name])) as Record<number, string>,
@@ -158,7 +189,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         active={active}
         advance={(mask, ms) => ({
           players: movement.advance(mask, ms), ownSlot: view.me.slot,
-          crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, names,
+          crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, jammed: jammedStations, names,
         })}
         onPosition={setPosition} interact={interact}
         overlay={<>
@@ -183,6 +214,10 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               {view.phase === "intro" && <StartingBanner ms={view.introMs} receivedAt={receivedAt} />}
               {view.jobs === "prep" && PIERS_LIST.filter((pier) => view.preparedMs[pier] > 0).map((pier) => (
                 <PreparedPierBanner key={pier} pier={pier} ms={view.preparedMs[pier]} receivedAt={receivedAt} />
+              ))}
+              {STATIONS.filter((station) => view.jammedMs[station] > 0).map((station) => (
+                <JammedStationBanner key={station} label={STATION_LABELS[station][0].toUpperCase() + STATION_LABELS[station].slice(1)}
+                  ms={view.jammedMs[station]} receivedAt={receivedAt} />
               ))}
               {view.closedPier && (
                 <ClosedPierBanner pier={view.closedPier} ms={view.remainingClosureMs} receivedAt={receivedAt} />
@@ -211,7 +246,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
-      {reveal && <RoleReveal role={role} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length}
+      {reveal && <RoleReveal role={role} sabotage={view.sabotage} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length}
         startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
       {evidenceOpen && view.phase === "shift" && (
         <EvidenceSheet view={view} reconnecting={reconnecting} send={send} onClose={() => setEvidenceOpen(false)} />

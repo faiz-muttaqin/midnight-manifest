@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
 import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
 import {
-  ARRIVALS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SCALES, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+  ARRIVALS, INVESTIGATIONS, JOBS, MAX_CRATES, MAX_PLAYERS, ORDERS, SABOTAGES, SCALES, STATIONS, type ArrivalId, type CargoProfileId, type OrdersId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier,
+  type SabotageId, type StationId,
 } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
@@ -19,6 +20,8 @@ export const TELEMETRY_EVENTS = [
   "crate_return",
   "pier_prepared",
   "sabotage",
+  "station_jam",
+  "station_repair",
   "evidence_found",
   "evidence_shared",
   "audit_called",
@@ -34,7 +37,7 @@ export const TELEMETRY_EVENTS = [
 ] as const
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number]
 
-const INTERACTION_LABELS = ["take", "drop", "weigh", "quick", "stamp", "load", "prep"] as const
+const INTERACTION_LABELS = ["take", "drop", "weigh", "quick", "stamp", "load", "prep", "jam", "repair"] as const
 const ACTION_LABELS = [...INTERACTION_LABELS, "audit", "start", "other"] as const
 export type ActionLabel = (typeof ACTION_LABELS)[number]
 
@@ -52,6 +55,11 @@ export const REJECTION_REASONS = [
   "not_all_ready",
   "busy",
   "already_prepared",
+  "station_jammed",
+  "jam_cooldown",
+  "already_jammed",
+  "not_jammed",
+  "hands_full",
   "wrong_pier",
   "scale_busy",
   "already_checked",
@@ -73,7 +81,7 @@ export type TelemetryFields = {
   room_join: { players: number }
   round_start: {
     players: number; minimumPlayers: number; at: string; introMs: number; layout?: LayoutId
-    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; scale?: ScaleId; botSeats?: number; botDifficulty?: BotDifficulty
+    cargoProfile?: CargoProfileId; crates?: number; investigation?: InvestigationId; jobs?: JobsId; arrival?: ArrivalId; orders?: OrdersId; scale?: ScaleId; sabotage?: SabotageId; botSeats?: number; botDifficulty?: BotDifficulty
   }
   crate_pickup: { crate: number }
   crate_inspect: { crate: number; outcome: "verified" | "mismatch" | "quick" }
@@ -81,6 +89,8 @@ export type TelemetryFields = {
   crate_return: { crate: number; cause: "timeout" | "departed" }
   pier_prepared: { pier: Pier }
   sabotage: { pier: Pier }
+  station_jam: { station: StationId }
+  station_repair: { station: StationId; ms: number }
   evidence_found: { crate: number }
   evidence_shared: { crate: number }
   audit_called: { variant: InvestigationId }
@@ -143,7 +153,7 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   round_start: {
     players: playerCount, minimumPlayers: integer(2, MAX_PLAYERS), at: isoTime, introMs: integer(0, 60_000), botSeats: playerCount,
     cargoProfile: oneOf(["baseline", "scaled"]), crates: integer(1, MAX_CRATES), investigation: oneOf(INVESTIGATIONS),
-    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), scale: oneOf(SCALES),
+    jobs: oneOf(JOBS), arrival: oneOf(ARRIVALS), orders: oneOf(ORDERS), scale: oneOf(SCALES), sabotage: oneOf(SABOTAGES),
     layout: oneOf(["compact", "canals"]), botDifficulty: oneOf(["easy", "normal", "hard"]),
   },
   crate_pickup: { crate: crateId },
@@ -152,6 +162,9 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   crate_return: { crate: crateId, cause: oneOf(["timeout", "departed"]) },
   pier_prepared: { pier: oneOf(PIER_NAMES) },
   sabotage: { pier: oneOf(PIER_NAMES) },
+  station_jam: { station: oneOf(STATIONS) },
+  // `ms` is how long the station stayed jammed.
+  station_repair: { station: oneOf(STATIONS), ms: integer(0, 3_600_000) },
   evidence_found: { crate: crateId },
   evidence_shared: { crate: crateId },
   audit_called: { variant: oneOf(INVESTIGATIONS) },

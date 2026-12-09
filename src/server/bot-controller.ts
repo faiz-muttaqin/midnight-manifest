@@ -77,7 +77,8 @@ export class BotController {
       seen.add(crate.carrier)
       memory.handlers.set(crate.id, seen)
     }
-    return { stage: "shift", view, now, position, layout: getLayout(view.layout), positions, previous: memory.seen }
+    const others = positions.filter((player) => player.slot !== view.me.slot).map((player) => player.position)
+    return { stage: "shift", view, now, position, layout: getLayout(view.layout), positions, previous: memory.seen, others }
   }
 
   /** Records who carried what, who moved, and when cargo arrived, from the view alone. */

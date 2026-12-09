@@ -734,6 +734,9 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .claim-composer label { width: 100%; font-weight: 700; }
 .claim-composer select { flex: 1 1 140px; min-height: 44px; }
 .claim-composer button { flex: 0 0 auto; min-height: 44px; }
+/* E2 station jam: an amber dashed border, the wrench symbol and the words carry the meaning, not colour alone. */
+.banner.jammed { border-style: dashed; border-color: #ffb454; background: #4a2f12f2; color: #fff1dc; }
+.map-label.jammed { border-style: dashed; border-color: #ffb454; color: #ffe2b8; }
 /* B2 pier prep: a prepared pier loads instantly. Text and icon carry the meaning, not colour. */
 .banner.prepared { border-style: solid; border-color: #7fc9a2; background: #173f35f2; color: #e9fff2; }
 
