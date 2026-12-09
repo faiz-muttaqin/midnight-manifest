@@ -9,7 +9,8 @@ import {
   ROOM_TYPE, VERSION, decodeInput, decodeSnapshot, encodeInput, encodeSnapshot, newer, type RoomView,
 } from "../shared/protocol"
 import { CRATES, MOVE, PIERS, SPAWNS, STAMPS, WEIGHHOUSE, type Point } from "../shared/world"
-import { MarketRoom } from "./market-room"
+import { MarketRoom, setTelemetry } from "./market-room"
+import { createTelemetry, type EventScope, type TelemetryEvent } from "./telemetry"
 
 test("compact inputs and snapshots round trip across sequence wrap", () => {
   assert.deepEqual(decodeInput(encodeInput(65535, MOVE.right)), { sequence: 65535, mask: MOVE.right })
@@ -82,6 +83,11 @@ class Player {
 }
 
 test("four players can repair sabotage, audit a pier, finish the shift, and rematch", { timeout: 55_000 }, async () => {
+  const recorded: { name: TelemetryEvent; fields?: Record<string, unknown>; scope?: EventScope }[] = []
+  const previousTelemetry = setTelemetry({
+    ...createTelemetry({ build: "test" }),
+    event: (name, fields, scope) => { recorded.push({ name, fields: fields as Record<string, unknown>, scope }) },
+  })
   const http = createServer()
   const server = new Server({ greet: false, gracefullyShutdown: false, transport: new WebSocketTransport({ server: http }) })
   const connections: Room[] = []
@@ -177,8 +183,32 @@ test("four players can repair sabotage, audit a pier, finish the shift, and rema
     await until(() => players.every((player) => player.view.phase === "lobby"), "rematch lobby")
     assert.ok(host.view.players.every((player) => !player.ready))
     assert.equal(host.view.me.role, null)
+
+    const names = recorded.map((event) => event.name)
+    assert.equal(names[0], "room_create")
+    assert.equal(names.filter((name) => name === "room_join").length, 4)
+    assert.deepEqual(recorded.find((event) => event.name === "interaction_rejected")?.fields,
+      { action: "take", reason: "not_near_crate" })
+    const milestones = new Set<TelemetryEvent>([
+      "round_start", "crate_pickup", "crate_inspect", "sabotage", "audit_called", "audit_resolved", "round_end", "rematch",
+    ])
+    const sequence = names.filter((name) => milestones.has(name))
+    assert.deepEqual(sequence.slice(0, 7), [
+      "round_start", "crate_pickup", "sabotage", "crate_pickup", "crate_inspect", "audit_called", "audit_resolved",
+    ])
+    assert.deepEqual(sequence.slice(-2), ["round_end", "rematch"])
+    assert.equal(names.at(-1), "rematch")
+    assert.equal(recorded.find((event) => event.name === "round_end")?.fields?.winner, "crew")
+    assert.ok(names.indexOf("reconnect_start") > -1 && names.indexOf("reconnect_start") < names.indexOf("reconnect_success"))
+
+    const roundEvents = recorded.slice(names.indexOf("round_start"))
+    assert.equal(new Set(roundEvents.map((event) => event.scope?.round)).size, 1)
+    assert.match(String(roundEvents[0].scope?.round), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+    const times = roundEvents.map((event) => event.scope?.t ?? -1)
+    assert.ok(times.every((time, index) => index === 0 || time >= times[index - 1]))
   } finally {
     await Promise.allSettled(connections.map((room) => room.leave()))
     await server.gracefullyShutdown(false)
+    setTelemetry(previousTelemetry)
   }
 })
