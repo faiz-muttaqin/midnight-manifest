@@ -60,3 +60,20 @@ Deep Research stage two completed 2026-12-09. The following links and descriptio
 | [Android technical quality](https://developer.android.com/quality/technical), [Apple game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls) | Device performance and accessible controls; native platform guidance is not identical to web measurements |
 
 Local evidence: [solo bot evaluation](solo-bot-evaluation.md), [bot controller](../src/server/bot-controller.ts), [market room](../src/server/market-room.ts), [protocol](../src/shared/protocol.ts), [role reveal](../src/client/ui/role-reveal.tsx). See [advanced gameplay plan](advanced-gameplay-plan.md) for synthesis and reviewed decisions. No new benchmark or human result in this PR.
+
+## Stage three: meetings, map and camera
+
+Completed Deep Research 2026-12-09, reviewed against PR #18. Links and source descriptions from the report, not independently reopened for this conversion. See [decision record](meeting-camera-research.md) for experimental design and limitations.
+
+| Source | Transferable lesson / limits |
+| --- | --- |
+| [Among Us official](https://www.innersloth.com/games/among-us/); developer updates [2018-10-10](https://www.innersloth.com/hats-in-my-version-2018-10-10/), [2018-10-16](https://www.innersloth.com/gamebreaking-fixes-in-among-us-2018-10-16/), [2019-07-04](https://www.innersloth.com/bug-fixes-for-among-us-2019-7-4/) | Protected discussion, voting deadlines, emergency cooldown; historical settings, not universal tuning |
+| [Town of Salem gameplay](https://www.blankmediagames.com/gameplay/), [Project Winter official](https://projectwinter.co/about.html), [developer Q&A](https://www.gamedeveloper.com/design/q-a-designing-for-deception-in-werewolf-inspired-i-project-winter-i-) | Separate discussion and decision; investigation or access restrictions as alternatives to immediate removal; Project Winter itself includes lethal mechanics |
+| [Goose Goose Duck](https://store.steampowered.com/app/1568590/Goose_Goose_Duck/), [Super Sus](https://store.steampowered.com/app/2920270/Super_Sus/), [Deceit 2](https://store.steampowered.com/app/2064870/Deceit_2/), [Unrailed!](https://store.steampowered.com/app/1016920/Unrailed/) | Compare continuous cooperation and social communication; official descriptions establish features, not causal fun evidence |
+| [Overcooked postmortem](https://mcvuk.com/development-news/the-develop-post-mortem-overcooked/), [Ghost Town Games IGF interview](https://www.gamedeveloper.com/design/road-to-the-igf-ghost-town-games-i-overcooked-i-) | Shared-screen readability and level iteration; not a reason for global visibility in hidden-role networking |
+| [Toward a Design Theory of Game-Mediated Social Experiences: A Study of Among Us (CHI PLAY 2021)](https://doi.org/10.1145/3450337.3483469) | Small qualitative study supports evaluating richer communication; not mandatory voice |
+| [Voice in Virtual Worlds (2015)](https://doi.org/10.1080/07370024.2014.987346) | Voice/text affordances and tradeoffs |
+| [Design guidelines for landmarks to support navigation in virtual environments](https://doi.org/10.1145/302979.303062) | Readable landmarks as orientation aid; not proof of viewport size |
+| [Colyseus Rooms](https://docs.colyseus.io/room), [SDK](https://docs.colyseus.io/sdk), [WebSocket RFC 6455](https://www.rfc-editor.org/rfc/rfc6455.html) | Existing transport supports room messages; verify pinned API and actual egress |
+
+Local baseline: [world](../src/shared/world.ts), [scene](../src/client/scene.ts), [room](../src/server/market-room.ts), [protocol](../src/shared/protocol.ts). No borrowed competitor assets. Route estimates are report-derived geometry approximations, not rerun or telemetry. No human playtest, live inspection or performance benchmark in this conversion.

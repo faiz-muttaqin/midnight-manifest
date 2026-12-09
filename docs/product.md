@@ -68,3 +68,5 @@ Initial iteration targets are 80% of new players completing an inspection within
 ## Next iteration proposals
 
 See [gameplay design](gameplay-design.md), [UI/UX](game-ui-ux.md), [level design](level-design.md) and [playtesting](playtesting.md) for research-driven experiments. These do not replace the current round rules until validated and implemented. Preserve no elimination, private invites and optional voice while testing participation and deduction.
+
+The [stage-three meeting and camera proposal](meeting-camera-research.md) adds an experimental Harbor Meeting, optional private-room text, bounded follow camera and server-authorized visibility to the roadmap. None is a current rule: existing audit is a single 25-second pier vote with movement frozen, departure clock running, no chat or dedicated discussion. Keep current playable controls and no elimination until an implementation PR updates this contract.

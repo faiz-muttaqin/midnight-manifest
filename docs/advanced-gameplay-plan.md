@@ -8,7 +8,7 @@ Midnight Manifest is a cooperative logistics mystery in an original fictional So
 
 Every core activity SHOULD provide at least one of: dependency between players, meaningful tradeoff, useful incomplete information, or believable opportunity for deception. Never add a mechanic merely to consume round time. Prefer voluntary rematch and memorable social interactions over artificial retention pressure.
 
-**Verified baseline:** the 60-round [idle-human evaluation](solo-bot-evaluation.md) found 60 Crew wins, 7.1–21.4s duration, no audit; in all 30 bot-Smuggler rounds one swap was used. Both layouts, three difficulty settings, two idle human roles, five seeds per combination. This is not active-human balance evidence or a fun measurement. Server starts shift and departure clock immediately, while the client auto-dismisses role reveal after 2.5s. Bot reaction timing can expire during travel; current bot can share and vote but cannot call audit. Cargo HUD and several code paths assume exactly three crates. Positions of all online players are currently sent to clients; per-seat private role/carry data is already filtered.
+**Verified baseline:** the 60-round [idle-human evaluation](solo-bot-evaluation.md) found 60 Crew wins, 7.1–21.4s duration, no audit; in all 30 bot-Smuggler rounds one swap was used. Both layouts, three difficulty settings, two idle human roles, five seeds per combination. This is not active-human balance evidence or a fun measurement. At the historical baseline the shift clock started before role reveal, bot reaction could expire during travel and cargo was fixed at three. A1/A2 and B1 subsequently addressed these as described below. At PR #18 all online positions are still sent to clients, per-seat role/carry data is filtered, and audit has no discussion or chat.
 
 **Design hypotheses:** parallel independent crate pipelines permit an objective race; scaled workload and soft cooperation may improve participation; visible/risky route tradeoffs and partial evidence may generate richer deduction. Neither the six-minute cap nor a 40–60% win band is an established ideal. Measure both roles, active humans and real devices.
 
@@ -28,6 +28,8 @@ MDA is an analytical framework, not empirical proof of these outcomes. See [rese
 
 ## Dependency-aware implementation queue
 
+Stage-three update (2026-12-09): [meeting, communication, map and camera](meeting-camera-research.md) adds C0 as a P0 experiment, keeps B2 parallel and splits E1. Current runtime baseline is PR #18, protocol VERSION 6; the original 60-round evaluation predates A1/A2/B1. The stage-three specification takes precedence for communication and topology.
+
 IDs below are proposed work packages, not GitHub PR numbers. Each is separately reviewable; update product rules and tests whenever actual behavior changes. Keep versioned room configs fixed during a shift; default remains baseline until promoted after review.
 
 | ID | Priority | Scope | Depends on | Gate |
@@ -37,11 +39,15 @@ IDs below are proposed work packages, not GitHub PR numbers. Each is separately 
 | A3 | P0 | Experiment harness, telemetry and first active human baseline. **Harness and simulated baseline implemented** ([simulation baseline](simulation-baseline.md)); the human baseline still needs recruited groups. | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
 | B1 | P0 | Seat-scaled cargo count only. **Implemented as the non-default "Scaled" lobby profile** (one crate per seat, 3–8); compared in [simulation baseline](simulation-baseline.md#b1-scaled-cargo). | A1, A3; fixed A2 policy in assisted comparison | Dynamic HUD/protocol/scene, 4/6/8 completion and participation |
 | B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | B1 comparison | Meaningful help and solo fallback, no mandatory partner bottleneck |
-| C1 | P1 | Structured claims | A3; stable job baseline | Authored claims distinct from facts, rate limits and mute, mobile usability |
-| C2 | P1 | Harbor Office partial audit vs baseline | A3, C1 for evaluating deduction; use same rules across comparison | No global freeze/forced closure in variant, useful information without identifying culprit |
+| C0 | P0 experiment | Evidence-gated Harbor Meeting; C0a phase/clock, C0b quick claims, C0c optional private-room text | A3 measurement; B2 parallel; human baseline before promotion | Protected discussion, bounded pause/clock comparison, validated communication, retain current audit |
+| C1 | P1 | Extend structured claims beyond C0 minimum | C0b; stable job baseline | Authored claims distinct from facts, audience rules, mobile usability |
+| C2 | P1 | Harbor Office / audit consequence alternatives | A3, C0/C1; same rules across comparison | Compare world audit without global freeze/closure, useful information without identifying culprit |
 | D1 | P1 | Utility/FSM extraction with behavior parity | A2, A3 | Same observations, action trace parity where intended, bounded CPU |
-| D2 | P1 | Bounded memory, audit initiation and decision difficulty | D1; C1/C2 for claim/office goals | No hidden data, both roles can initiate or decline audit, reproducible goal decisions |
-| E1 | P1 | Social topology: open vs occluded graybox | A3; compare with stable jobs/claims | Recipient-filtered snapshots and all derived state, meaningful encounters, fair routes |
+| D2 | P1 | Bounded memory, audit initiation, meeting claims and decision difficulty | D1; C0/C1 for claims, C2 for office; authorized observation before eyewitness claims | No hidden data, both roles can initiate or decline audit, reproducible goal decisions |
+| E1A | P1 | Geometry-only graybox comparison | A3; stable jobs/camera/visibility | Compact/Canal/medium route and encounter evidence |
+| E1B | P1 | Camera-only bounded follow comparison | A3; fixed geometry/visibility | Fixed orientation, mobile readability, navigation and comfort |
+| E1C | P1 | Server-authorized visibility comparison | A3; fixed geometry/camera; does not require D2 completion | Recipient-filtered snapshots and all derived state; bot parity |
+| E1D | P1 | Combined social topology | E1A/B/C isolated evidence | Meaningful encounters, fair routes and no information leaks |
 | E2 | P1 | One alternate sabotage and budget comparison | B2, A3 | Trace, counterplay, bounded impact, no role tell |
 | E3 | P2 / conditional | Active Smuggler win experiment | E2 and human comprehension gate | Explicit provisional/commit rules, recovery, no ambiguous result |
 | F | P1 | Game feel and authored asset pass | Core-loop and graybox gates for expensive art | Device FPS, legibility, motion/audio accessibility, collider alignment |
@@ -78,6 +84,8 @@ Make CargoProfile versioned and immutable per round; maintain stable crate IDs a
 Then compare one optional dependency: prep pier as a time-limited shared bonus to loading, or read manifest as a useful inspection assist. Both roles can perform the legitimate action; solo progress remains possible, with no hard requirement for another player. Server owns reservation, completion, expiry and cooldown. If physical cooperation is unhelpful or frustrating, revert. Do not add a job solely to occupy idle players.
 
 ## C1/C2 — information and audit
+
+For the first communication experiment implement C0's minimum quick claims and protected meeting as specified in [iteration 3](meeting-camera-research.md#c0--harbor-meeting). C1 extends that work; C2 retains the world-audit comparison after communication baseline. The proposals below are not simultaneous changes.
 
 Separate three categories visibly, in the protocol and in memory:
 - System fact: immutable authenticated event with authorized fields, e.g. seal mismatch verified.

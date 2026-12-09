@@ -54,4 +54,4 @@ The playable build uses two layouts of Lantern Market, typed display names, priv
 
 Start with the [design and development blueprint](docs/design-blueprint.md) for the December 2026 research synthesis, UI/gameplay proposals, asset production, sources and staged roadmap. Current playable rules above are unchanged.
 
-The [advanced gameplay plan](docs/advanced-gameplay-plan.md) is the current next-iteration queue (stage-two research). Start with synchronized start, bot arrival pacing and measured participation, then test isolated cargo and social-deduction variants. No changes to playable rules are implied.
+The [advanced gameplay plan](docs/advanced-gameplay-plan.md) is the current next-iteration queue. A1/A2 and B1 experiment are implemented; active-human baseline remains outstanding. [Meeting, map and camera research](docs/meeting-camera-research.md) adds C0 Harbor Meeting as a P0 experiment alongside B2, and separates E1 geometry, camera and authorized visibility. No new playable rules are implied.
