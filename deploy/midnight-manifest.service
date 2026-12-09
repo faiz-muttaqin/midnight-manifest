@@ -1,0 +1,35 @@
+[Unit]
+Description=Midnight Manifest game server (Express, Colyseus WebSocket, production web build)
+Documentation=file:///root/projects/midnight-manifest/docs/deploy.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/projects/midnight-manifest
+EnvironmentFile=-/root/projects/midnight-manifest/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env npm start
+Restart=on-failure
+RestartSec=3s
+KillSignal=SIGTERM
+TimeoutStopSec=15
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=midnight-manifest
+
+# Hardening. The service runs as root because the app lives under /root,
+# like the other services on this host, so ProtectHome is not used.
+# MemoryDenyWriteExecute is deliberately not set: the V8 JIT needs writable
+# and executable memory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

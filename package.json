@@ -33,6 +33,10 @@
     "@types/three": "^0.187.0",
     "concurrently": "^9.2.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2"
+    "vite": "8.4.1"
+  },
+  "overrides": {
+    "@better-auth/utils": "0.5.1",
+    "@rolldown/pluginutils": "1.1.1"
   }
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { MOVE, type Point } from "../shared/world"
 import { type Frame, MarketScene } from "./scene"
+import { useTouchControls } from "./settings"
+import { STICK_RADIUS, StickTracker } from "./ui/stick"
 
 const keyMask: Record<string, number> = {
   ArrowUp: MOVE.up, KeyW: MOVE.up,
@@ -21,17 +23,28 @@ type Props = {
   onPosition: (position: Point) => void
   active: boolean
   interact: () => void
-  actionLabel: string | null
-  children?: ReactNode
+  /** HUD drawn over the map. Its wrapper lets pointer events through. */
+  overlay?: ReactNode
+  /** Objective and held crate, in the tray. */
+  info?: ReactNode
+  /** Primary buttons, on the right of the tray. */
+  side?: ReactNode
 }
+
+const clampTo = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
 
 export function WorldBoard(props: Props) {
   const container = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
+  /** Active touch pointers by id: D-pad buttons and the joystick each hold one entry. */
   const touches = useRef(new Map<number, number>())
+  const stick = useRef({ id: null as number | null, x: 0, y: 0, tracker: new StickTracker() })
+  const knob = useRef<HTMLDivElement>(null)
   const current = useRef(props)
   const [pressed, setPressed] = useState(0)
   const [problem, setProblem] = useState(false)
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null)
+  const touch = useTouchControls()
   current.current = props
 
   function touchMask() {
@@ -49,6 +62,48 @@ export function WorldBoard(props: Props) {
   function touchUp(event: PointerEvent<HTMLButtonElement>) {
     touches.current.delete(event.pointerId)
     setPressed(touchMask())
+  }
+
+  function releaseStick(pointerId?: number) {
+    const state = stick.current
+    if (state.id === null || (pointerId !== undefined && pointerId !== state.id)) return
+    touches.current.delete(state.id)
+    state.id = null
+    state.tracker.reset()
+    setOrigin(null)
+  }
+
+  function stickDown(event: PointerEvent<HTMLDivElement>) {
+    const state = stick.current
+    if (!current.current.active || state.id !== null) return
+    if (event.pointerType === "mouse" && event.button !== 0) return
+    event.preventDefault()
+    const zone = event.currentTarget
+    const rect = zone.getBoundingClientRect()
+    const x = clampTo(event.clientX - rect.left, STICK_RADIUS, rect.width - STICK_RADIUS)
+    const y = clampTo(event.clientY - rect.top, STICK_RADIUS, rect.height - STICK_RADIUS)
+    zone.setPointerCapture(event.pointerId)
+    state.id = event.pointerId
+    state.x = rect.left + x
+    state.y = rect.top + y
+    state.tracker.reset()
+    touches.current.set(event.pointerId, 0)
+    setOrigin({ x, y })
+  }
+
+  function stickMove(event: PointerEvent<HTMLDivElement>) {
+    const state = stick.current
+    if (event.pointerId !== state.id) return
+    const dx = event.clientX - state.x
+    const dy = event.clientY - state.y
+    touches.current.set(state.id, state.tracker.mask(dx, dy))
+    const distance = Math.hypot(dx, dy)
+    const scale = distance > STICK_RADIUS ? STICK_RADIUS / distance : 1
+    if (knob.current) knob.current.style.transform = "translate(" + dx * scale + "px," + dy * scale + "px)"
+  }
+
+  function stickUp(event: PointerEvent<HTMLDivElement>) {
+    releaseStick(event.pointerId)
   }
 
   useEffect(() => {
@@ -82,6 +137,7 @@ export function WorldBoard(props: Props) {
     const clear = () => {
       keys.current.clear()
       touches.current.clear()
+      releaseStick()
       setPressed(0)
       current.current.advance(0, 0)
     }
@@ -113,30 +169,49 @@ export function WorldBoard(props: Props) {
     if (props.active) return
     keys.current.clear()
     touches.current.clear()
+    releaseStick()
     setPressed(0)
   }, [props.active])
 
   return (
-    <div className="board-wrap">
-      <div className="market" ref={container} aria-label="Lantern Market game map">
-        {problem && <p className="canvas-error" role="alert">The 3D map needs WebGL 2. Try a browser with hardware acceleration enabled.</p>}
-        {props.children}
-      </div>
-      <div className="board-controls">
-        <div className="direction-pad" aria-label="Movement controls">
-          {controls.map(([name, icon, mask]) => (
-            <button key={name} className={"direction direction-" + name.toLowerCase()}
-              type="button" aria-label={"Move " + name.toLowerCase()} disabled={!props.active || problem}
-              data-pressed={Boolean(pressed & mask)} onPointerDown={(event) => touchDown(event, mask)}
-              onLostPointerCapture={touchUp} onPointerUp={touchUp} onPointerCancel={touchUp}>
-              {icon}
-            </button>
-          ))}
+    <div className="shift" data-touch={touch.visible}>
+      <div className="shift-world">
+        <div className="market" ref={container} aria-label="Lantern Market game map">
+          {problem && <p className="canvas-error" role="alert">The 3D map needs WebGL 2. Try a browser with hardware acceleration enabled.</p>}
         </div>
-        <button className="primary interact" type="button" onClick={props.interact}
-          disabled={!props.active || !props.actionLabel || problem}>
-          {props.actionLabel ?? "Move to a station"} <kbd>E</kbd>
-        </button>
+        {props.overlay}
+      </div>
+      <div className="shift-tray">
+        <div className="tray-info">
+          {props.info}
+          {!touch.visible && <small className="keys-hint">WASD or arrow keys to move · E to interact</small>}
+        </div>
+        {touch.visible && (
+          <div className="move-zone">
+            {touch.mode === "joystick" ? (
+              <div className="stick-zone" aria-hidden="true" onPointerDown={stickDown} onPointerMove={stickMove}
+                onPointerUp={stickUp} onPointerCancel={stickUp} onLostPointerCapture={stickUp}>
+                {origin ? (
+                  <div className="stick-base" style={{ left: origin.x, top: origin.y }}>
+                    <div className="stick-knob" ref={knob} />
+                  </div>
+                ) : <span className="stick-hint">Drag to move</span>}
+              </div>
+            ) : (
+              <div className="direction-pad" role="group" aria-label="Movement controls">
+                {controls.map(([name, icon, mask]) => (
+                  <button key={name} className={"direction direction-" + name.toLowerCase()}
+                    type="button" aria-label={"Move " + name.toLowerCase()} disabled={!props.active || problem}
+                    data-pressed={Boolean(pressed & mask)} onPointerDown={(event) => touchDown(event, mask)}
+                    onLostPointerCapture={touchUp} onPointerUp={touchUp} onPointerCancel={touchUp}>
+                    {icon}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="tray-side">{props.side}</div>
       </div>
     </div>
   )

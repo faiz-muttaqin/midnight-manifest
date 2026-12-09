@@ -40,8 +40,10 @@ Test a warm open, one changed asset, partial download, blocked or evicted storag
 | `MIN_PLAYERS` | `4` | Minimum players required to start a room. Set to 2–8 for test sessions. |
 | `MAX_ROOMS` | `24` | In-memory admission cap for the process. Set this using measured capacity. |
 | `VITE_GAME_URL` | Same origin in production | Optional build-time override for a separate game endpoint. Development defaults to port 2567. |
+| `BUILD_ID` | `dev` | Build label shown by `/health` and in telemetry. `deploy/deploy.sh` sets it to the short commit SHA. |
+| `TELEMETRY_DIR` | Unset (off) | Directory for privacy-minimal JSON Lines events (`events-YYYY-MM-DD.jsonl`). No names, session IDs, IPs or positions are recorded. See [playtesting](playtesting.md#privacy-minimal-telemetry). |
 
-Run `npm run build` then `npm start`. Put a TLS reverse proxy in front of the service and forward the WebSocket upgrade and matching HTTP requests. Share the public URL through the room invite. The default bind address expects that proxy to run on the same host. The server keeps room state in memory. `GET /health` is a lightweight health endpoint.
+Run `npm run build` then `npm start`. Put a TLS reverse proxy in front of the service and forward the WebSocket upgrade and matching HTTP requests. Share the public URL through the room invite. The default bind address expects that proxy to run on the same host. The server keeps room state in memory. `GET /health` returns status, build, uptime and the open room count. The server drains rooms and flushes telemetry on `SIGTERM`. See [deployment](deploy.md) for the service, nginx and rollback steps.
 
 Alpha targets include a lobby shell under 300 KiB transferred, a future first playable asset pack under 4 MiB, and p95 frame time under 33 ms on a representative entry-level Android device. Test four and eight players at about 150 ms RTT with jitter and loss, then use a separate machine to load-test one, five and ten rooms. Measure p95 tick work, event loop delay, process memory, egress and the response latency of other services on the host. Measure reconnect during Wi-Fi to mobile transitions. These are acceptance targets for the alpha and require hardware and hosting measurements. [Colyseus load testing](https://docs.colyseus.io/tools/loadtest/)
 

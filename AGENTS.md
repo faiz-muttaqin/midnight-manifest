@@ -1,0 +1,46 @@
+# Agent guide
+
+Midnight Manifest is a browser social-deduction game for 4 to 8 players: Vite, TypeScript, React 19, imperative Three.js (WebGL 2) and Colyseus 0.18 over WebSocket. The server is authoritative. All docs and in-game text are in English.
+
+## Fast context
+
+- A local knowledge graph lives in `graphify-out/` (gitignored, so it exists only on machines where it was built). Read `graphify-out/GRAPH_REPORT.md` first for god nodes, communities and cross-file links, or query it with `graphify query "<question>"`.
+- Refresh after code changes with `graphify update .` (AST only, no LLM cost). A full rebuild that re-reads the docs is `/graphify .` in Claude Code.
+- Product rules: [docs/product.md](docs/product.md). Next-iteration proposals: [docs/design-blueprint.md](docs/design-blueprint.md). Treat blueprint values as hypotheses, not current rules.
+
+## Commands
+
+```sh
+npm ci           # Node 22.12 or newer
+npm run dev      # game server on :2567 and Vite on :5173
+npm run check    # tsc --noEmit
+npm test         # server integration and unit tests (node:test via tsx)
+npm run build    # check + vite build into dist/
+npm start        # production server, serves dist/ and WebSockets on :2567
+```
+
+`MIN_PLAYERS=2 npm run dev` lets two browser tabs start a shift.
+
+## Source map
+
+| Path | Responsibility |
+| --- | --- |
+| `src/shared/world.ts` | Map constants, colliders, `step()` movement shared by client and server |
+| `src/shared/protocol.ts` | `RoomView` sent to each client, binary input and snapshot codec |
+| `src/server/market-room.ts` | Authoritative room: roles, cargo, sabotage, audit, results, reconnect |
+| `src/server/index.ts` | Express + Colyseus entry, `/health`, static `dist/` |
+| `src/client/main.tsx` | App shell: landing, lobby, results, connection lifecycle |
+| `src/client/play.tsx`, `src/client/ui/` | Shift and practice screens, HUD, sheets, overlays |
+| `src/client/world-board.tsx` | Keyboard, D-pad and joystick input, render loop |
+| `src/client/scene.ts` | Three.js market, avatars, name tags, interaction ring |
+| `src/client/icons.tsx` | SVG icon family, seal shapes, brand mark |
+| `src/client/assets/art/` | Raster art with provenance in its README |
+| `deploy/`, `docs/deploy.md` | systemd unit, nginx example, deploy and rollback script |
+
+## Rules for changes
+
+- Do not change game rules, timings or the wire protocol without updating `docs/product.md` and the integration test.
+- The client never decides outcomes. Validate every action on the server and filter private data per recipient.
+- Colour is never the only cue: pair it with text or shape. Keep targets at least 44 CSS px and honour reduced motion (`document.documentElement.dataset.motion`).
+- Record provenance for every generated asset (tool, prompt, date, edits) next to the asset.
+- `package.json` pins `vite` and overrides two transitive packages because the local npm safe-chain blocks packages younger than its minimum age. Remove the overrides once newer versions age past that window.

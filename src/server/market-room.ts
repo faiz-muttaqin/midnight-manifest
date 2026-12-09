@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto"
+import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   NAMES, VERSION, decodeInput, encodeSnapshot, newer,
@@ -8,6 +8,10 @@ import {
   AUDIT_MS, CLOSURE_MS, CRATES, MAX_PLAYERS, PIERS, PIERS_LIST, ROUND_MS, SPAWNS, STAMPS,
   TICK_MS, WEIGHHOUSE, pierLabel, step, within, type Pier, type Point, type Seal,
 } from "../shared/world"
+import {
+  BUILD_ID_PATTERN, actionLabel, createTelemetry, type ActionLabel, type RejectionReason,
+  type Telemetry, type TelemetryEvent, type TelemetryFields,
+} from "./telemetry"
 
 type Player = {
   slot: number
@@ -50,7 +54,26 @@ const configuredMinimum = Number(process.env.MIN_PLAYERS ?? 4)
 const minimumPlayers = Number.isInteger(configuredMinimum) &&
   configuredMinimum >= 2 && configuredMinimum <= MAX_PLAYERS ? configuredMinimum : 4
 const configuredLimit = Number(process.env.MAX_ROOMS ?? 24)
-const roomLimit = Number.isInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 24
+export const roomLimit = Number.isInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 24
+const configuredBuild = (process.env.BUILD_ID ?? "").trim()
+export const BUILD_ID = BUILD_ID_PATTERN.test(configuredBuild) ? configuredBuild : "dev"
+
+// Process-wide sink. Disabled unless TELEMETRY_DIR is set. Tests replace it with setTelemetry().
+let telemetry: Telemetry = createTelemetry({ dir: process.env.TELEMETRY_DIR, build: BUILD_ID })
+
+export function setTelemetry(sink: Telemetry) {
+  const previous = telemetry
+  telemetry = sink
+  return previous
+}
+
+export function currentTelemetry() {
+  return telemetry
+}
+
+export function activeRoomCount() {
+  return reservedCodes.size
+}
 
 function makeCode() {
   let code: string
@@ -87,6 +110,10 @@ export class MarketRoom extends Room {
   private result: RoomView["result"] = null
   private tickNumber = 0
   private sealLog: Record<Pier, Set<number>> = { west: new Set(), east: new Set() }
+  private roomTag = randomBytes(6).toString("hex")
+  private roundId: string | null = null
+  private roundStartedAt = 0
+  private shuttingDown = false
 
   onCreate(options: { version?: number }) {
     if (options.version !== VERSION) throw new ServerError(4216, "Reload to get the current game version.")
@@ -102,10 +129,17 @@ export class MarketRoom extends Room {
     this.onMessage("audit", (client) => this.startAudit(client))
     this.onMessage("vote", (client, pier: unknown) => this.vote(client, pier))
     this.onMessageBytes("input", (client, bytes: Uint8Array) => this.input(client, bytes))
+    this.track("room_create")
   }
 
   onDispose() {
     reservedCodes.delete(this.roomId)
+  }
+
+  // Called by Colyseus during graceful shutdown, before clients are disconnected.
+  onBeforeShutdown() {
+    this.shuttingDown = true
+    super.onBeforeShutdown()
   }
 
   onJoin(client: Client, options: { name?: string; version?: number }) {
@@ -125,13 +159,17 @@ export class MarketRoom extends Room {
       mask: 0, movedAt: 0, actedAt: -Infinity, carryUntil: 0, pickupHold: null,
       deliveries: 0, sharedFindings: 0,
     })
+    this.track("room_join", { players: this.players.size })
     this.host ??= slot
     this.publish()
   }
 
   onDrop(client: Client) {
     this.markOffline(client)
-    this.allowReconnection(client, 30).catch(() => {})
+    // During shutdown the seat is not held, so Colyseus runs onLeave straight away and shutdown can finish.
+    if (this.shuttingDown) return
+    this.track("reconnect_start")
+    this.allowReconnection(client, 30).catch(() => this.track("reconnect_expired"))
   }
 
   onReconnect(client: Client) {
@@ -140,6 +178,7 @@ export class MarketRoom extends Room {
     player.online = true
     player.mask = 0
     this.host ??= player.slot
+    this.track("reconnect_success")
     this.publish()
   }
 
@@ -150,6 +189,7 @@ export class MarketRoom extends Room {
       this.players.delete(client.sessionId)
     } else {
       player.departed = true
+      if (player.carry !== null) this.track("crate_return", { crate: player.carry, cause: "departed" })
       this.releaseCargo(player, true)
     }
     this.publish()
@@ -206,6 +246,25 @@ export class MarketRoom extends Room {
     client.send("notice", text)
   }
 
+  // Sends the same notice as before. Telemetry records only the stable reason code.
+  private refuse(client: Client, action: ActionLabel, reason: RejectionReason, text: string) {
+    this.track("interaction_rejected", { action, reason })
+    this.notice(client, text)
+  }
+
+  // Telemetry is observational. A failing sink must never affect gameplay.
+  private track<E extends TelemetryEvent>(name: E, fields?: TelemetryFields[E]) {
+    try {
+      telemetry.event(name, fields, {
+        room: this.roomTag,
+        round: this.roundId,
+        t: this.roundId === null ? null : Math.round(performance.now() - this.roundStartedAt),
+      })
+    } catch {
+      // Swallowed by design. The sink counts its own failures.
+    }
+  }
+
   private toggleReady(client: Client) {
     const player = this.players.get(client.sessionId)
     if (!player || this.phase !== "lobby") return
@@ -218,7 +277,7 @@ export class MarketRoom extends Room {
     if (this.phase !== "lobby" || me?.slot !== this.host) return
     const roster = [...this.players.values()]
     if (roster.length < minimumPlayers || !roster.every((player) => player.ready && player.online)) {
-      this.notice(client, "Everyone must be ready and connected to start.")
+      this.refuse(client, "start", "not_all_ready", "Everyone must be ready and connected to start.")
       return
     }
     this.lock()
@@ -232,6 +291,8 @@ export class MarketRoom extends Room {
     this.auditUsed = false
     this.sealLog = { west: new Set(), east: new Set() }
     this.roundEnd = performance.now() + ROUND_MS
+    this.roundId = randomUUID()
+    this.roundStartedAt = performance.now()
     this.phase = "shift"
     for (const player of roster) {
       player.role = player === smuggler ? "smuggler" : "crew"
@@ -248,6 +309,7 @@ export class MarketRoom extends Room {
       player.deliveries = 0
       player.sharedFindings = 0
     }
+    this.track("round_start", { players: roster.length, minimumPlayers, at: new Date().toISOString() })
     this.publish()
     this.setSimulationInterval(() => this.tick(), TICK_MS)
   }
@@ -267,6 +329,7 @@ export class MarketRoom extends Room {
     for (const player of this.players.values()) {
       if (this.phase === "shift" && player.carry !== null && now >= player.carryUntil) {
         player.pickupHold = { crate: player.carry, until: now + 12_000 }
+        this.track("crate_return", { crate: player.carry, cause: "timeout" })
         this.releaseCargo(player, true)
         const client = this.clients.find((candidate) => this.players.get(candidate.sessionId) === player)
         if (client) this.notice(client, "The crate returned to the Warehouse after the carry time expired.")
@@ -303,19 +366,21 @@ export class MarketRoom extends Room {
     if (performance.now() - player.actedAt < 180) return
     player.actedAt = performance.now()
     const crate = player.carry === null ? null : this.cargo[player.carry]
+    const label = actionLabel(action)
     if (action === "take" && !crate) {
       const target = this.cargo.find((item) =>
         !item.loaded && item.carrier === null && within(player.position, item.position) &&
         !(player.pickupHold?.crate === item.id && player.pickupHold.until > performance.now()))
-      if (!target) return this.notice(client, "Move closer to an available crate.")
+      if (!target) return this.refuse(client, label, "not_near_crate", "Move closer to an available crate.")
       target.carrier = player.slot
       player.carry = target.id
+      this.track("crate_pickup", { crate: target.id })
       player.carryUntil = performance.now() + 24_000
       this.notice(client, "Take the crate to the Weighhouse.")
       return this.publish()
     }
 
-    if (!crate) return this.notice(client, "Pick up a crate first.")
+    if (!crate) return this.refuse(client, label, "no_crate", "Pick up a crate first.")
     if (action === "drop") {
       this.releaseCargo(player, false)
       return this.publish()
@@ -331,14 +396,16 @@ export class MarketRoom extends Room {
         return this.load(client, player, crate, pier)
       }
     }
-    this.notice(client, "Move closer to the right station.")
+    this.refuse(client, label, "wrong_station", "Move closer to the right station.")
   }
 
   private weigh(client: Client, player: Player, crate: Cargo) {
     if (crate.alteredAt && player.found?.crate !== crate.id) {
-      player.found = { crate: crate.id, pier: crate.alteredAt, reporter: player.name }
+      this.track("crate_inspect", { crate: crate.id, outcome: "mismatch" })
+      this.recordFinding(player, crate, crate.alteredAt)
       this.notice(client, "Seal mismatch. Share the evidence or inspect again to replace the seal.")
     } else {
+      this.track("crate_inspect", { crate: crate.id, outcome: "verified" })
       crate.seal = crate.expectedSeal
       crate.alteredAt = null
       crate.checked = true
@@ -347,15 +414,23 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  // Records evidence once per crate. Repeat visits keep the same finding.
+  private recordFinding(player: Player, crate: Cargo, pier: Pier) {
+    const isNew = player.found?.crate !== crate.id
+    player.found = { crate: crate.id, pier, reporter: player.name }
+    if (isNew) this.track("evidence_found", { crate: crate.id })
+  }
+
   private stamp(client: Client, player: Player, crate: Cargo, pier: Pier) {
-    if (player.role !== "smuggler" || player.charges <= 0 || crate.alteredAt) {
-      return this.notice(client, "This seal cannot be changed.")
-    }
+    if (player.role !== "smuggler") return this.refuse(client, "stamp", "wrong_role", "This seal cannot be changed.")
+    if (player.charges <= 0) return this.refuse(client, "stamp", "no_charges", "This seal cannot be changed.")
+    if (crate.alteredAt) return this.refuse(client, "stamp", "seal_locked", "This seal cannot be changed.")
     const alternate = CRATES.find((item) => item.seal !== crate.expectedSeal)
     if (!alternate) return
     crate.seal = alternate.seal
     crate.alteredAt = pier
     this.sealLog[pier].add(crate.id)
+    this.track("sabotage", { pier })
     crate.checked = false
     player.charges--
     this.notice(client, "Seal changed.")
@@ -363,16 +438,19 @@ export class MarketRoom extends Room {
   }
 
   private load(client: Client, player: Player, crate: Cargo, pier: Pier) {
-    if (this.closure?.pier === pier) return this.notice(client, pierLabel(pier) + " is temporarily closed.")
+    if (this.closure?.pier === pier) {
+      return this.refuse(client, "load", "pier_closed", pierLabel(pier) + " is temporarily closed.")
+    }
     if (!crate.checked || crate.seal !== crate.expectedSeal) {
-      if (crate.alteredAt) player.found = { crate: crate.id, pier: crate.alteredAt, reporter: player.name }
-      this.notice(client, "This crate needs verification at the Weighhouse.")
+      if (crate.alteredAt) this.recordFinding(player, crate, crate.alteredAt)
+      this.refuse(client, "load", "needs_verification", "This crate needs verification at the Weighhouse.")
       return this.publish()
     }
     crate.loaded = true
     crate.carrier = null
     player.carry = null
     player.deliveries++
+    this.track("crate_load", { crate: crate.id, pier })
     if (this.cargo.every((item) => item.loaded)) return this.finishRound("crew")
     this.notice(client, "Crate loaded.")
     this.publish()
@@ -391,6 +469,7 @@ export class MarketRoom extends Room {
     if (this.phase !== "shift" || !found || this.evidence.some((item) =>
       item.crate === found.crate && item.pier === found.pier)) return
     this.evidence.push(found)
+    this.track("evidence_shared", { crate: found.crate })
     const player = this.players.get(client.sessionId)
     if (player) player.sharedFindings++
     this.publish()
@@ -399,13 +478,14 @@ export class MarketRoom extends Room {
   private startAudit(client: Client) {
     if (this.phase !== "shift" || this.auditUsed || !this.evidence.length) return
     if (this.roundEnd - performance.now() <= AUDIT_MS) {
-      return this.notice(client, "There is not enough time left for an audit.")
+      return this.refuse(client, "audit", "no_time_for_audit", "There is not enough time left for an audit.")
     }
     this.auditUsed = true
     this.phase = "audit"
     this.auditBegan = performance.now()
     this.auditEnd = this.auditBegan + AUDIT_MS
     for (const player of this.players.values()) player.mask = 0
+    this.track("audit_called")
     this.publish()
   }
 
@@ -414,6 +494,7 @@ export class MarketRoom extends Room {
     if (this.phase !== "audit" || !player || player.vote || performance.now() >= this.auditEnd) return
     if (pier !== "west" && pier !== "east") return
     player.vote = pier
+    this.track("audit_vote")
     this.sendView(client)
     if ([...this.players.values()].every((candidate) => !candidate.online || candidate.vote)) {
       this.resolveAudit()
@@ -428,16 +509,22 @@ export class MarketRoom extends Room {
     const votes = [...this.players.values()].map((player) => player.vote)
     const west = votes.filter((pier) => pier === "west").length
     const east = votes.filter((pier) => pier === "east").length
+    let outcome: "closed" | "tie" | "none" = "none"
+    let logHit = false
     if (west === east) {
+      outcome = west === 0 ? "none" : "tie"
       this.auditReport = west === 0 ? "No votes were cast. Both piers remain open." : "The vote tied. Both piers remain open."
     } else {
       const pier = west > east ? "west" : "east"
       this.closure = { pier, until: now + CLOSURE_MS }
       const found = [...this.sealLog[pier]]
+      outcome = "closed"
+      logHit = found.length > 0
       this.auditReport = found.length
         ? pierLabel(pier) + " log confirms seal changes on " + found.map((id) => "crate " + (id + 1)).join(", ") + "."
         : pierLabel(pier) + " log shows no seal changes."
     }
+    this.track("audit_resolved", { outcome, logHit })
     this.auditEnd = 0
     this.phase = "shift"
     this.publish()
@@ -445,6 +532,7 @@ export class MarketRoom extends Room {
 
   private finishRound(winner: Role) {
     const smuggler = [...this.players.values()].find((player) => player.role === "smuggler")
+    const wasActive = this.phase === "shift" || this.phase === "audit"
     this.phase = "results"
     this.result = {
       winner,
@@ -453,12 +541,20 @@ export class MarketRoom extends Room {
         ? "The crew loaded three verified crates before the ship left."
         : "The ship left before the crew could load all three verified crates.",
     }
+    if (wasActive) {
+      this.track("round_end", {
+        winner,
+        delivered: this.cargo.filter((crate) => crate.loaded).length,
+        durationMs: Math.round(performance.now() - this.roundStartedAt),
+      })
+    }
     this.setSimulationInterval()
     this.publish()
   }
 
   private rematch(client: Client) {
     if (this.phase !== "results" || this.players.get(client.sessionId)?.slot !== this.host) return
+    this.track("rematch")
     for (const [id, player] of this.players) {
       if (player.departed) this.players.delete(id)
       player.ready = false
@@ -477,6 +573,7 @@ export class MarketRoom extends Room {
     this.roundEnd = 0
     this.auditEnd = 0
     this.unlock()
+    this.roundId = null
     this.publish()
   }
 }

@@ -1,19 +1,31 @@
 import {
-  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group,
+  AmbientLight, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PlaneGeometry,
-  Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
+  RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
 } from "three"
 import { type CrateView, type Movement } from "../shared/protocol"
-import { CRATES, OBSTACLES, PIERS, STAMPS, WEIGHHOUSE, type Pier, type Point } from "../shared/world"
+import {
+  CRATES, OBSTACLES, PIERS, PIERS_LIST, STAMPS, WEIGHHOUSE, within, type Pier, type Point,
+} from "../shared/world"
+import { seatColor } from "./ui/player-color"
 
-const colors = ["#53d4aa", "#f3b36e", "#7eaef6", "#e685a5", "#ebd46d", "#a991e4", "#f38a76", "#92cbd5"]
-export const playerColor = (slot: number) => colors[slot % colors.length]
+export const playerColor = seatColor
 
 export type Frame = {
   players: Movement[]
   crates: CrateView[]
   ownSlot: number
   closedPier?: Pier | null
+  /** Display names by slot, drawn as name tags above avatars. */
+  names?: Record<number, string>
+}
+
+/** True when the player asked for reduced motion in settings or the OS. */
+export function prefersReducedMotion() {
+  const setting = document.documentElement.dataset.motion
+  if (setting === "reduce") return true
+  if (setting === "full") return false
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 }
 
 const material = (color: string) => new MeshLambertMaterial({ color })
@@ -71,6 +83,7 @@ function buildDock(scene: Scene) {
     part(scene, box, "#805238", [obstacle.x, .36, obstacle.z], [obstacle.w, .72, obstacle.d])
     part(scene, box, "#c08851", [obstacle.x, .73, obstacle.z], [obstacle.w + .04, .1, obstacle.d + .05])
   }
+  return ripples
 }
 
 function lantern(scene: Scene, x: number, z: number) {
@@ -79,6 +92,13 @@ function lantern(scene: Scene, x: number, z: number) {
   lamp.position.set(x, 1.45, z)
   lamp.rotation.y = Math.PI / 4
   scene.add(lamp)
+  // A soft pool of warm light on the planks; cheaper than a real-time light.
+  const glow = new Mesh(new CircleGeometry(.95, 20), new MeshBasicMaterial({
+    color: "#ffcf7a", transparent: true, opacity: .13, depthWrite: false,
+  }))
+  glow.rotation.x = -Math.PI / 2
+  glow.position.set(x, -.015, z)
+  scene.add(glow)
 }
 
 function buildStations(scene: Scene) {
@@ -108,19 +128,24 @@ function buildStations(scene: Scene) {
   lantern(scene, 3.9, -4.35)
 }
 
+type Avatar = { figure: Group; body: Group; tag: HTMLSpanElement; phase: number; last: Point }
+
 function buildAvatar(scene: Scene, slot: number) {
   const figure = new Group()
   const shadow = new Mesh(new SphereGeometry(1, 12, 6), new MeshBasicMaterial({ color: "#583b32" }))
   shadow.position.y = .025
   shadow.scale.set(.35, .025, .27)
   figure.add(shadow)
+  // The body has its own group so walking can bob and turn it without moving the shadow.
+  const body = new Group()
   const color = playerColor(slot)
-  part(figure, cylinder, color, [0, .42, 0], [.235, .53, .195])
-  part(figure, sphere, "#eac298", [0, .79, .015], [.19, .19, .17])
-  part(figure, cone, "#eece80", [0, .98, 0], [.315, .22, .275])
-  part(figure, box, "#efe5c3", [0, .53, .194], [.29, .1, .035])
+  part(body, cylinder, color, [0, .42, 0], [.235, .53, .195])
+  part(body, sphere, "#eac298", [0, .79, .015], [.19, .19, .17])
+  part(body, cone, "#eece80", [0, .98, 0], [.315, .22, .275])
+  part(body, box, "#efe5c3", [0, .53, .194], [.29, .1, .035])
+  figure.add(body)
   scene.add(figure)
-  return figure
+  return { figure, body }
 }
 
 function buildCrate(scene: Scene, index: number) {
@@ -134,17 +159,33 @@ function buildCrate(scene: Scene, index: number) {
   return crate
 }
 
+const LOAD_MS = 340
+const BOAT_OFFSET_Z = 3.01
+const FOLLOW_VIEW_WIDTH = 13
+const DOCK_HALF_WIDTH = 10.2
+
 export class MarketScene {
   private scene = new Scene()
   private renderer: WebGLRenderer
   private camera = new OrthographicCamera()
-  private avatars = new Map<number, Group>()
+  private avatars = new Map<number, Avatar>()
   private crates: Group[]
   private marker = new Mesh(new TorusGeometry(.43, .031, 6, 24), new MeshBasicMaterial({ color: "#fbe28e" }))
+  private focus = new Mesh(new RingGeometry(.62, .74, 32), new MeshBasicMaterial({
+    color: "#ffd58b", transparent: true, opacity: .75, depthWrite: false,
+  }))
+  private ripples: InstancedMesh
   private labels: { label: HTMLSpanElement; position: Point }[] = []
   private closed: Record<Pier, Group>
   private size = { width: 1, height: 1 }
   private resize: ResizeObserver
+  private clock = 0
+  private projected = new Vector3()
+  private loading = new Map<number, { from: Point; to: Point; started: number }>()
+  /** Half of the visible width when the narrow-screen follow camera is on, otherwise null. */
+  private followHalfWidth: number | null = null
+  private cameraX = 0
+  private wasLoaded: boolean[] = CRATES.map(() => false)
 
   constructor(private container: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" })
@@ -156,20 +197,24 @@ export class MarketScene {
     const sun = new DirectionalLight("#ffe1a4", 2.05)
     sun.position.set(-5, 12, -6)
     this.scene.add(sun)
-    this.camera.position.set(0, 17, 20)
-    this.camera.lookAt(0, 0, .3)
     this.camera.near = .1
     this.camera.far = 90
-    buildDock(this.scene)
+    this.ripples = buildDock(this.scene)
     buildStations(this.scene)
     this.crates = CRATES.map((_, index) => buildCrate(this.scene, index))
     this.marker.rotation.x = -Math.PI / 2
     this.scene.add(this.marker)
+    this.focus.rotation.x = -Math.PI / 2
+    this.focus.visible = false
+    this.scene.add(this.focus)
     this.closed = { west: this.makeBarrier(PIERS.west), east: this.makeBarrier(PIERS.east) }
     this.addLabel("Warehouse", { x: 0, z: -4.6 })
-    this.addLabel("Weighhouse", WEIGHHOUSE)
-    this.addLabel("West Pier", PIERS.west)
-    this.addLabel("East Pier", PIERS.east)
+    // Labels sit just in front of each station so they never cover a player standing on it.
+    this.addLabel("Weighhouse", { x: WEIGHHOUSE.x, z: WEIGHHOUSE.z + .95 })
+    this.addLabel("West Pier", { x: PIERS.west.x, z: PIERS.west.z + 1.05 })
+    this.addLabel("East Pier", { x: PIERS.east.x, z: PIERS.east.z + 1.05 })
+    this.addLabel("Stamp table", { x: STAMPS.west.x, z: STAMPS.west.z + .7 }, "map-label minor")
+    this.addLabel("Stamp table", { x: STAMPS.east.x, z: STAMPS.east.z + .7 }, "map-label minor")
     this.resize = new ResizeObserver(() => this.resizeCanvas())
     this.resize.observe(container)
     this.resizeCanvas()
@@ -184,13 +229,18 @@ export class MarketScene {
     return barrier
   }
 
-  private addLabel(text: string, position: Point) {
+  private addLabel(text: string, position: Point, className = "map-label") {
     const label = document.createElement("span")
-    label.className = "map-label"
+    label.className = className
     label.textContent = text
     label.setAttribute("aria-hidden", "true")
     this.container.append(label)
     this.labels.push({ label, position })
+  }
+
+  private screen(x: number, y: number, z: number) {
+    const point = this.projected.set(x, y, z).project(this.camera)
+    return { left: (point.x + 1) / 2 * this.size.width, top: (1 - point.y) / 2 * this.size.height }
   }
 
   private resizeCanvas() {
@@ -198,51 +248,176 @@ export class MarketScene {
     const height = Math.max(1, this.container.clientHeight)
     this.size = { width, height }
     const aspect = width / height
-    const halfHeight = Math.max(7.65, 12.35 / aspect)
+    // Wide screens show the whole dock. Narrow (portrait phone) screens zoom in on a
+    // window about 13 units wide and follow the local player sideways, so crates and
+    // seals stay large enough to read instead of shrinking to fit 20 units of dock.
+    const fullHalfHeight = Math.max(7.65, 12.35 / aspect)
+    this.followHalfWidth = aspect < .9 ? FOLLOW_VIEW_WIDTH / 2 : null
+    const halfHeight = this.followHalfWidth === null ? fullHalfHeight : this.followHalfWidth / aspect
     this.camera.left = -halfHeight * aspect
     this.camera.right = halfHeight * aspect
     this.camera.top = halfHeight
     this.camera.bottom = -halfHeight
-    this.camera.updateProjectionMatrix()
+    if (this.followHalfWidth === null) this.cameraX = 0
+    this.placeCamera()
     this.renderer.setSize(width, height, false)
+    this.placeLabels()
+  }
+
+  private placeCamera() {
+    this.camera.position.set(this.cameraX, 17, 20)
+    this.camera.lookAt(this.cameraX, 0, .3)
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+  }
+
+  private placeLabels() {
     for (const { label, position } of this.labels) {
-      const point = new Vector3(position.x, .35, position.z).project(this.camera)
-      label.style.left = (point.x + 1) / 2 * this.size.width + "px"
-      label.style.top = (1 - point.y) / 2 * this.size.height + "px"
+      const { left, top } = this.screen(position.x, .35, position.z)
+      label.style.left = left + "px"
+      label.style.top = top + "px"
     }
   }
 
+  /** Slide the narrow-screen camera toward the local player, clamped to the dock edges. */
+  private follow(own: Point | null, elapsedMs: number, still: boolean) {
+    if (this.followHalfWidth === null || !own) return
+    const limit = Math.max(0, DOCK_HALF_WIDTH - this.followHalfWidth)
+    const target = Math.max(-limit, Math.min(limit, own.x))
+    const next = still ? target : this.cameraX + (target - this.cameraX) * Math.min(1, elapsedMs / 160)
+    if (Math.abs(next - this.cameraX) < .001) return
+    this.cameraX = next
+    this.placeCamera()
+    this.placeLabels()
+  }
+
+  private avatar(slot: number, position: Point) {
+    let avatar = this.avatars.get(slot)
+    if (avatar) return avatar
+    const { figure, body } = buildAvatar(this.scene, slot)
+    figure.position.set(position.x, 0, position.z)
+    const tag = document.createElement("span")
+    tag.className = "name-tag"
+    tag.setAttribute("aria-hidden", "true")
+    tag.style.setProperty("--player", playerColor(slot))
+    this.container.append(tag)
+    avatar = { figure, body, tag, phase: 0, last: { ...position } }
+    this.avatars.set(slot, avatar)
+    return avatar
+  }
+
+  /** The station or crate the local player can use right now, so the ring matches the action button. */
+  private focusTarget(own: Point, crates: CrateView[], ownSlot: number): Point | null {
+    const carrying = crates.some((crate) => crate.carrier === ownSlot)
+    if (!carrying) {
+      return crates.find((crate) => crate.carrier === null && !crate.loaded && within(own, crate.position))
+        ?.position ?? null
+    }
+    if (within(own, WEIGHHOUSE)) return WEIGHHOUSE
+    return PIERS_LIST.map((pier) => PIERS[pier]).find((pier) => within(own, pier)) ?? null
+  }
+
   render(frame: Frame, elapsedMs: number) {
-    for (const avatar of this.avatars.values()) avatar.visible = false
+    const still = prefersReducedMotion()
+    this.clock += elapsedMs
+    for (const avatar of this.avatars.values()) {
+      avatar.figure.visible = false
+      avatar.tag.hidden = true
+    }
+    const shownBefore = this.crates.map((crate) => crate.visible)
     for (const crate of this.crates) crate.visible = false
     this.marker.visible = false
+    this.focus.visible = false
     const smoothing = Math.min(1, elapsedMs / 85)
+    let own: Point | null = null
+
     for (const { slot, position } of frame.players) {
-      let avatar = this.avatars.get(slot)
-      if (!avatar) {
-        avatar = buildAvatar(this.scene, slot)
-        avatar.position.set(position.x, 0, position.z)
-        this.avatars.set(slot, avatar)
-      }
-      avatar.visible = true
+      const avatar = this.avatar(slot, position)
+      const { figure, body } = avatar
+      figure.visible = true
       const amount = slot === frame.ownSlot ? 1 : smoothing
-      avatar.position.x += (position.x - avatar.position.x) * amount
-      avatar.position.z += (position.z - avatar.position.z) * amount
+      figure.position.x += (position.x - figure.position.x) * amount
+      figure.position.z += (position.z - figure.position.z) * amount
+
+      // Face the direction of travel and bob while walking.
+      const dx = figure.position.x - avatar.last.x
+      const dz = figure.position.z - avatar.last.z
+      const moving = Math.hypot(dx, dz) > .002
+      if (moving) body.rotation.y = Math.atan2(dx, dz)
+      avatar.phase = moving && !still ? avatar.phase + elapsedMs * .018 : 0
+      body.position.y = still ? 0 : Math.abs(Math.sin(avatar.phase)) * .06
+      avatar.last = { x: figure.position.x, z: figure.position.z }
+
       if (slot === frame.ownSlot) {
+        own = { x: figure.position.x, z: figure.position.z }
         this.marker.visible = true
-        this.marker.position.set(avatar.position.x, .048, avatar.position.z)
+        this.marker.position.set(figure.position.x, .048, figure.position.z)
       }
+    }
+
+    this.follow(own, elapsedMs, still)
+
+    // Name tags for other players only: the gold ring already marks the local player,
+    // and a tag above your own head would cover the crate you are walking towards.
+    for (const { slot } of frame.players) {
+      const avatar = this.avatars.get(slot)
+      const name = frame.names?.[slot]
+      if (!avatar || !name || slot === frame.ownSlot) continue
+      const { left, top } = this.screen(avatar.figure.position.x, 1.2, avatar.figure.position.z)
+      avatar.tag.hidden = false
+      if (avatar.tag.textContent !== name) avatar.tag.textContent = name
+      avatar.tag.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px) translate(-50%,-100%)"
     }
 
     for (const data of frame.crates) {
       const crate = this.crates[data.id]
-      const carrier = data.carrier === null ? null : this.avatars.get(data.carrier)
-      crate.visible = !data.loaded && (data.carrier === null || carrier?.visible === true)
-      if (crate.visible) {
-        crate.position.set(carrier?.position.x ?? data.position.x, carrier ? .47 : 0,
-          (carrier?.position.z ?? data.position.z) + (carrier ? .36 : 0))
+      const avatar = data.carrier === null ? null : this.avatars.get(data.carrier)
+      const carrier = avatar?.figure.visible ? avatar.figure : null
+
+      // Animate a newly loaded crate onto its boat instead of making it vanish.
+      if (data.loaded && !this.wasLoaded[data.id] && shownBefore[data.id] && !still) {
+        const from = { x: crate.position.x, z: crate.position.z }
+        const pier = PIERS_LIST.map((key) => PIERS[key])
+          .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0]
+        this.loading.set(data.id, { from, to: { x: pier.x, z: pier.z + BOAT_OFFSET_Z }, started: this.clock })
+      }
+      this.wasLoaded[data.id] = data.loaded
+
+      const tween = this.loading.get(data.id)
+      if (data.loaded && tween) {
+        const t = Math.min(1, (this.clock - tween.started) / LOAD_MS)
+        if (t >= 1) {
+          this.loading.delete(data.id)
+          continue
+        }
+        const ease = 1 - (1 - t) ** 3
+        crate.visible = true
+        crate.position.set(tween.from.x + (tween.to.x - tween.from.x) * ease, .5 + Math.sin(t * Math.PI) * .7,
+          tween.from.z + (tween.to.z - tween.from.z) * ease)
+        continue
+      }
+
+      crate.visible = !data.loaded && (data.carrier === null || carrier !== null)
+      if (!crate.visible) continue
+      if (carrier) {
+        const lift = still ? 0 : Math.abs(Math.sin(avatar?.phase ?? 0)) * .05
+        crate.position.set(carrier.position.x, .47 + lift, carrier.position.z + .36)
+      } else {
+        crate.position.set(data.position.x, 0, data.position.z)
       }
     }
+
+    if (own) {
+      const target = this.focusTarget(own, frame.crates, frame.ownSlot)
+      if (target) {
+        this.focus.visible = true
+        this.focus.position.set(target.x, .03, target.z)
+        const pulse = still ? 1 : 1 + Math.sin(this.clock * .006) * .06
+        this.focus.scale.setScalar(pulse)
+      }
+    }
+
+    if (!still) this.ripples.position.x = Math.sin(this.clock * .0004) * .35
     this.closed.west.visible = frame.closedPier === "west"
     this.closed.east.visible = frame.closedPier === "east"
     this.renderer.render(this.scene, this.camera)
@@ -259,5 +434,6 @@ export class MarketScene {
     this.renderer.dispose()
     this.renderer.domElement.remove()
     for (const { label } of this.labels) label.remove()
+    for (const { tag } of this.avatars.values()) tag.remove()
   }
 }
