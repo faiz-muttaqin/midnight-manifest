@@ -34,7 +34,7 @@ IDs below are proposed work packages, not GitHub PR numbers. Each is separately 
 | --- | --- | --- | --- | --- |
 | A1 | P0 | Server-synchronized role_intro. **Implemented** as phase `intro` (3 s, protocol version 5). | None | Same start clock, no actor input/action advantage, reconnect and rematch tests |
 | A2 | P0 | Arrival-based bot deliberation. **Implemented**, measured in [solo bot evaluation](solo-bot-evaluation.md#arrival-deliberation-a2). | None; compare on same intro policy | Paired seeds show distinct post-arrival reaction distributions without speed or role tell |
-| A3 | P0 | Experiment harness, telemetry and first active human baseline | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
+| A3 | P0 | Experiment harness, telemetry and first active human baseline. **Harness and simulated baseline implemented** ([simulation baseline](simulation-baseline.md)); the human baseline still needs recruited groups. | Start now; compare original and A1/A2 independently | Repeatable configs, all-human vs assisted separated, actionable observations |
 | B1 | P0 | Seat-scaled cargo count only | A1, A3; fixed A2 policy in assisted comparison | Dynamic HUD/protocol/scene, 4/6/8 completion and participation |
 | B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | B1 comparison | Meaningful help and solo fallback, no mandatory partner bottleneck |
 | C1 | P1 | Structured claims | A3; stable job baseline | Authored claims distinct from facts, rate limits and mute, mobile usability |

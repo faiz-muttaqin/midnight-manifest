@@ -1,0 +1,89 @@
+# Simulation baseline (A3) — 9 December 2026
+
+Work package A3 from the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue). This is a reproducible baseline of the current rules (protocol version 5, with the shared intro from A1 and arrival deliberation from A2) before any workload or audit variant. It used simulated policies, not people. The human baseline is still to come: see [Human baseline](#human-baseline).
+
+## Method
+
+`experiments/bot-matrix.mts` runs the real `MarketRoom` and `BotController` with a simulated 50 ms clock. It starts one worker process for each seat count, because `MIN_PLAYERS` is read at import. One seat is a scripted **human proxy**. The other seats are bots. The script runs each round through the shared intro (excluded from durations), up to six minutes, and records:
+
+- winner, duration and first delivery;
+- swaps, findings, shares, audits and carry timeouts;
+- how many seats loaded a crate, and how many loads the proxy made;
+- refused actions;
+- the full round story.
+
+| Axis | Values |
+| --- | --- |
+| Seats | `smoke`: 4, 5, 6, 7, 8. `baseline`: 4, 6, 8. `difficulty`: 4 |
+| Layout | Compact, Canal (`difficulty` suite: Canal only) |
+| Bot difficulty | Normal; `difficulty` suite: Easy, Normal, Hard |
+| Smuggler seat | Rotated across every seat |
+| Crew proxy | `idle`; `cooperative` (bot brain at Normal pace); `suspicious` (cooperative, and calls an audit as soon as evidence is shared) |
+| Smuggler proxy | `idle`; `cooperative` (bot Smuggler); `hoarder` (always carries a free crate, sets it down a second before the carry limit, takes another) |
+| Seeds | Paired across policies: 1 (`smoke`), 3 (`baseline`), 5 (`difficulty`) |
+
+Commands, from the repository root, at commit `0fa449a70734` on Node 24.19.0:
+
+```sh
+npx tsx experiments/bot-matrix.mts smoke > /tmp/matrix-smoke.json            # 180 rounds, 4–8 seats
+npx tsx experiments/bot-matrix.mts baseline > /tmp/matrix-baseline.json      # 324 rounds
+npx tsx experiments/bot-matrix.mts difficulty > /tmp/matrix-difficulty.json  # 180 rounds
+```
+
+Each output file records the suite, the commit, the Node version and every round with its story. All three suites together run in well under a minute.
+
+## Results
+
+**Every one of the 684 rounds was a Crew win, and no action was refused.** The smoke suite completed at 5 and 7 seats as well. The tables cover the 504 rounds in the `baseline` and `difficulty` suites.
+
+### Seats and layout, Crew proxy with a bot Smuggler
+
+| Seats | Layout | Rounds | Median duration | Range | Seats that loaded a crate (mean) | Swaps per round (mean) | Rounds without a swap |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | Compact | 27 | 15.2 s | 10.6–21.9 s | 2.3 of 4 | 0.85 | 4 |
+| 4 | Canal | 27 | 24.4 s | 15.2–27.9 s | 2.1 of 4 | 0.93 | 2 |
+| 6 | Compact | 45 | 13.3 s | 8.6–19.1 s | 2.8 of 6 | 0.56 | 20 |
+| 6 | Canal | 45 | 18.6 s | 13.8–27.6 s | 2.4 of 6 | 0.56 | 20 |
+| 8 | Compact | 63 | 8.9 s | 8.7–18.6 s | 2.9 of 8 | 0.40 | 38 |
+| 8 | Canal | 63 | 13.2 s | 12.4–40.6 s | 2.7 of 8 | 0.40 | 38 |
+
+More seats make the round shorter. They also reduce the share of seats that do any cargo work, and the Smuggler often never touches a crate. At 8 seats, more than five seats never load anything and 60% of rounds have no swap at all.
+
+### Smuggler proxy (4, 6 and 8 seats)
+
+| Policy | Layout | Rounds | Median duration | Range | Crew wins |
+| --- | --- | --- | --- | --- | --- |
+| Idle | Compact | 9 | 8.9 s | 8.6–11.2 s | 9 |
+| Idle | Canal | 9 | 14.4 s | 12.4–15.3 s | 9 |
+| Cooperative (bot Smuggler) | Compact | 9 | 10.9 s | 8.8–20.1 s | 9 |
+| Cooperative (bot Smuggler) | Canal | 9 | 14.9 s | 12.7–19.4 s | 9 |
+| Hoarder | Compact | 9 | 31.4 s | 30.6–32.1 s | 9 |
+| Hoarder | Canal | 9 | 35.5 s | 34.1–36.0 s | 9 |
+
+Holding crates is the strongest delay among these policies, and it buys about 20 seconds against a six-minute clock. The 12 second re-pickup hold from the [December review](review-2026-12-09.md) works: a freed crate goes to another seat.
+
+### Audit cost
+
+Paired with the same seeds and Smuggler seat, a suspicious proxy that called an audit lengthened the round by a median of 2.8–5.8 seconds. The vote ends early once every seat has voted, and bots vote within their reaction time. Audits never changed the winner.
+
+### Difficulty (4 seats, Canal, idle Crew proxy)
+
+| Difficulty | Median duration | Range | Median first delivery |
+| --- | --- | --- | --- |
+| Easy | 27.1 s | 26.1–36.2 s | 14.8 s |
+| Normal | 19.2 s | 17.9–26.9 s | 11.2 s |
+| Hard | 15.2 s | 14.1–22.8 s | 9.3 s |
+
+## What this supports
+
+- Under the current rules no tested Smuggler policy comes close to winning. Rounds last seconds, not minutes, at every seat count. This supports moving to **B1 (seat-scaled cargo count)** as the next comparison, run against this baseline with the same suites.
+- Participation falls as seats rise, and the Smuggler often has no crate to swap at 6 and 8 seats. Report `seatsThatLoaded` and swaps per round for every B1 variant.
+- The audit is cheap in a bot-filled room and rarely matters. Revisit it in C2 once claims exist, not before.
+
+## Limits
+
+Policies are scripts, not models of people. Bots vote fast, so the audit cost here is a lower bound for human rooms. The simulator is deterministic for a given commit, seed and config, but it does not model network delay or human reaction time. No result here estimates fun, comprehension or real role balance. The paired seeds give comparisons, not statistics.
+
+## Human baseline
+
+A3's other half is the first active human baseline: 4-seat groups on desktop and real Android and iPhone devices, all-human and solo with bots, on both layouts in alternating order. Use the [playtest protocol](playtesting.md#stage-two-experiment-protocol) and the telemetry already recorded on the server (`round_start` with `introMs`, layout and bot fields). This needs recruited players. It has not been run.
