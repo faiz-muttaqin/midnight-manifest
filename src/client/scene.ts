@@ -8,6 +8,7 @@ import {
   PIERS_LIST, STATIONS, getLayout, stationPoint, within, type MarketLayout, type Pier, type Point, type StationId,
 } from "../shared/world"
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
+import { buildWarehouse } from "./scenery/warehouse"
 import { seatColor } from "./ui/player-color"
 
 export const playerColor = seatColor
@@ -284,6 +285,8 @@ export class MarketScene {
   private snap = true
   private insets = { top: 0, bottom: 0 }
   private wasLoaded: boolean[]
+  /** Scenery preview (ART-A01). Built the first time the setting asks for it, so the default scene is unchanged. */
+  private scenery: Group | null = null
 
   constructor(private container: HTMLElement, private layout = getLayout("compact")) {
     const { crates, piers, stamps, warehouse, weighhouse } = layout
@@ -573,8 +576,19 @@ export class MarketScene {
     return next
   }
 
+  /** Shows the preview storehouse when data-scenery="preview"; builds it once, on first use. */
+  private updateScenery() {
+    const preview = document.documentElement.dataset.scenery === "preview"
+    if (preview && !this.scenery) {
+      this.scenery = buildWarehouse(this.layout)
+      this.scene.add(this.scenery)
+    }
+    if (this.scenery && this.scenery.visible !== preview) this.scenery.visible = preview
+  }
+
   render(frame: Frame, elapsedMs: number) {
     const still = prefersReducedMotion()
+    this.updateScenery()
     if ((document.documentElement.dataset.camera === "perspective") !== this.perspective) this.resizeCanvas()
     this.clock += elapsedMs
     for (const avatar of this.avatars.values()) {
