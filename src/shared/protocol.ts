@@ -1,6 +1,8 @@
-import { MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier, type Point, type Seal } from "./world"
+import {
+  MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier, type PlaceId, type Point, type Seal,
+} from "./world"
 
-export const VERSION = 7
+export const VERSION = 8
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -91,12 +93,27 @@ export type RoomView = {
 }
 
 export type MeetingStage = "discussion" | "voting" | "result"
+/** A quick claim (C0b). A player's statement: the server checks its shape, never its truth. */
+export type Claim =
+  | { kind: "saw"; subjectSlot: number; placeId: PlaceId }
+  | { kind: "was_at"; placeId: PlaceId }
+  | { kind: "cargo_mismatch"; crateId: number }
+  | { kind: "need_witness"; placeId: PlaceId }
+  | { kind: "suspect"; subjectSlot: number }
+export const CLAIM_KINDS = ["saw", "was_at", "cargo_mismatch", "need_witness", "suspect"] as const
+export type ClaimRequest = { meetingId: string; clientMsgId: string; claim: Claim }
+export type ClaimAck = { clientMsgId: string; ok: boolean; reason?: "rate_limited" | "invalid" | "closed" | "limit" }
+/** The server assigns the author, sequence and times. */
+export type MeetingEvent = { seq: number; authorSlot: number; atMeetingMs: number; claim: Claim }
+
 export type MeetingView = {
   id: string
   stage: MeetingStage
   stageMs: number
   eligible: number
   submitted: number
+  /** The most recent claims of this meeting, oldest first. */
+  claims: MeetingEvent[]
 }
 
 export type Movement = { slot: number; position: Point }

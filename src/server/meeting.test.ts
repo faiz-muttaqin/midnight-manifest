@@ -7,7 +7,8 @@ import { Client } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
 import { VERSION } from "../shared/protocol"
 import {
-  CLOSURE_MS, INTRO_MS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, TICK_MS,
+  CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT, CLOSURE_MS, INTRO_MS, MEETING_DISCUSSION_MS, MEETING_MS,
+  MEETING_RESULT_MS, MEETING_VOTE_MS, TICK_MS,
 } from "../shared/world"
 import { MarketRoom } from "./market-room"
 
@@ -185,4 +186,68 @@ test("M1 refuses a meeting that cannot finish before departure; M0 keeps the pie
   room.startAudit(() => {})
   assert.equal(room.phase, "audit")
   assert.equal(room.meeting, null)
+}))
+
+test("C0b quick claims: server sets the author, validates references, rate-limits and dedupes", () => withRoom((room, host) => {
+  startShift(room, host, "M1")
+  const me = human(room)
+  const [first] = bots(room)
+  const send = (claim: unknown, clientMsgId: string, meetingId = room.meeting?.id) =>
+    room.claim(me, { meetingId, clientMsgId, claim })
+  const was = { kind: "was_at", placeId: "weighhouse" }
+  assert.deepEqual(send(was, "a1"), { clientMsgId: "a1", ok: false, reason: "closed" }, "no claims outside a meeting")
+  shareEvidence(room)
+  room.startAudit(() => {})
+
+  assert.equal(room.claim(me, { meetingId: room.meeting.id, clientMsgId: "bad id!", claim: was }), null)
+  assert.deepEqual(send(was, "a2", "other-meeting"), { clientMsgId: "a2", ok: false, reason: "closed" })
+  assert.deepEqual(send({ kind: "saw", subjectSlot: first.slot, placeId: "east_stamp", authorSlot: 3 }, "a3"),
+    { clientMsgId: "a3", ok: false, reason: "invalid" }, "no extra fields such as a spoofed author")
+  advance(room, CLAIM_REFILL_MS * 3)
+  for (const [claim, id] of [
+    [{ kind: "saw", subjectSlot: me.slot, placeId: "east_stamp" }, "b1"],
+    [{ kind: "suspect", subjectSlot: 7 }, "b2"],
+    [{ kind: "was_at", placeId: "fish_market" }, "b3"],
+  ] as const) {
+    assert.equal(send(claim, id).reason, "invalid", JSON.stringify(claim))
+    advance(room, CLAIM_REFILL_MS)
+  }
+  assert.equal(send({ kind: "cargo_mismatch", crateId: 3 }, "b4").reason, "invalid", "only crates in this shift")
+  advance(room, CLAIM_REFILL_MS * 3)
+
+  // Valid claims: the author is the sender's seat, sequence numbers rise, a repeated ID adds nothing.
+  assert.deepEqual(send({ kind: "saw", subjectSlot: first.slot, placeId: "east_stamp" }, "c1"), { clientMsgId: "c1", ok: true })
+  assert.deepEqual(send({ kind: "cargo_mismatch", crateId: 0 }, "c2"), { clientMsgId: "c2", ok: true })
+  assert.deepEqual(send({ kind: "cargo_mismatch", crateId: 0 }, "c2"), { clientMsgId: "c2", ok: true })
+  const view = room.viewFor(first)
+  assert.deepEqual(view.meeting.claims.map((line: any) => [line.seq, line.authorSlot, line.claim.kind]),
+    [[1, me.slot, "saw"], [2, me.slot, "cargo_mismatch"]])
+  assert.equal(send({ kind: "need_witness", placeId: "west_pier" }, "c3").ok, true)
+  assert.deepEqual(send({ kind: "suspect", subjectSlot: first.slot }, "c4"), { clientMsgId: "c4", ok: false, reason: "rate_limited" })
+  advance(room, CLAIM_REFILL_MS)
+  assert.equal(send({ kind: "suspect", subjectSlot: first.slot }, "c5").ok, true)
+
+  // Claims stay open during voting, close for the result, and vanish when the meeting ends.
+  advance(room, MEETING_DISCUSSION_MS)
+  assert.equal(room.meeting.stage, "voting")
+  assert.equal(send(was, "d1").ok, true)
+  for (const player of room.players.values()) room.vote(player, "east")
+  assert.equal(room.meeting.stage, "result")
+  assert.equal(send(was, "d2").reason, "closed")
+  advance(room, MEETING_RESULT_MS)
+  assert.equal(room.viewFor(me).meeting, null)
+}))
+
+test("C0b claim history and per-seat totals are bounded", () => withRoom((room, host) => {
+  startShift(room, host, "M2")
+  const me = human(room)
+  shareEvidence(room)
+  room.startAudit(() => {})
+  let accepted = 0
+  for (let index = 0; index < CLAIMS_PER_SEAT + 5; index++) {
+    advance(room, CLAIM_REFILL_MS)
+    if (room.claim(me, { meetingId: room.meeting.id, clientMsgId: "m" + index, claim: { kind: "was_at", placeId: "warehouse" } }).ok) accepted++
+  }
+  assert.equal(accepted, CLAIMS_PER_SEAT)
+  assert.ok(room.viewFor(me).meeting.claims.length <= CLAIM_HISTORY)
 }))

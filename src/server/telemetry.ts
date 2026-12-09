@@ -1,7 +1,7 @@
 import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { clearInterval, setInterval } from "node:timers"
-import type { BotDifficulty, Role } from "../shared/protocol"
+import { CLAIM_KINDS, type BotDifficulty, type Role } from "../shared/protocol"
 import { INVESTIGATIONS, MAX_CRATES, MAX_PLAYERS, type CargoProfileId, type InvestigationId, type LayoutId, type Pier } from "../shared/world"
 
 // Server-observable events from docs/playtesting.md. The client-side events listed there
@@ -21,6 +21,7 @@ export const TELEMETRY_EVENTS = [
   "audit_called",
   "audit_vote",
   "audit_resolved",
+  "claim_sent",
   "interaction_rejected",
   "round_end",
   "rematch",
@@ -76,6 +77,7 @@ export type TelemetryFields = {
   audit_called: { variant: InvestigationId }
   audit_vote: NoFields
   audit_resolved: { outcome: "closed" | "tie" | "none"; logHit: boolean; variant: InvestigationId }
+  claim_sent: { kind: (typeof CLAIM_KINDS)[number] }
   interaction_rejected: { action: ActionLabel; reason: RejectionReason }
   round_end: { winner: Role; delivered: number; durationMs: number }
   rematch: NoFields
@@ -144,6 +146,8 @@ const SCHEMA: { readonly [E in TelemetryEvent]: Readonly<Record<string, Rule>> }
   audit_called: { variant: oneOf(INVESTIGATIONS) },
   audit_vote: {},
   audit_resolved: { outcome: oneOf(["closed", "tie", "none"]), logHit: flag, variant: oneOf(INVESTIGATIONS) },
+  // Counts claim kinds only. Claim contents (who, where) are never recorded.
+  claim_sent: { kind: oneOf(CLAIM_KINDS) },
   interaction_rejected: { action: oneOf(ACTION_LABELS), reason: oneOf(REJECTION_REASONS) },
   round_end: {
     winner: oneOf(["crew", "smuggler"]),

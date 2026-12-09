@@ -2,12 +2,13 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, NAMES, VERSION, decodeInput, displayName, encodeSnapshot, newer, quantizedPosition,
-  type BotDifficulty, type Evidence, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
+  CLAIM_KINDS, type BotDifficulty, type Claim, type ClaimAck, type Evidence, type MeetingEvent, type MeetingStage, type Movement, type Phase, type Role, type RoomView, type StoryEvent,
 } from "../shared/protocol"
 import {
   AUDIT_MS, CARGO_PROFILES, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
-  MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, ROUND_MS,
-  cargoCount, cargoFor, type CargoProfileId, type InvestigationId,
+  CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
+  MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, ROUND_MS, placesFor,
+  cargoCount, cargoFor, type CargoProfileId, type InvestigationId, type PlaceId,
   TICK_MS, getLayout, pierLabel, step, within, type MarketLayout, type Pier, type Point, type Seal,
 } from "../shared/world"
 import { BotController } from "./bot-controller"
@@ -127,6 +128,9 @@ export class MarketRoom extends Room {
   /** The Harbor Meeting in progress (C0). `eligible` is the seat roster fixed when it was called. */
   private meeting: {
     id: string; stage: MeetingStage; began: number; stageEnd: number; eligible: Set<number>; pier: Pier | null
+    claims: MeetingEvent[]; seq: number
+    /** Per seat: rate-limit bucket, accepted count, and answers to every message ID already processed. */
+    seats: Map<number, { tokens: number; at: number; accepted: number; answers: Map<string, ClaimAck> }>
   } | null = null
   private cargo = prepareCargo(this.layout)
   private evidence: Evidence[] = []
@@ -183,6 +187,11 @@ export class MarketRoom extends Room {
     this.onMessage("vote", (client, pier: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player && this.vote(player, pier) && (this.phase === "audit" || this.phase === "meeting")) this.sendView(client)
+    })
+    this.onMessage("claim", (client, payload: unknown) => {
+      const player = this.players.get(client.sessionId)
+      const ack = player && this.claim(player, payload)
+      if (ack) client.send("claimAck", ack)
     })
     this.onMessageBytes("input", (client, bytes: Uint8Array) => this.input(client, bytes))
     this.track("room_create")
@@ -387,6 +396,7 @@ export class MarketRoom extends Room {
         eligible: this.meeting.eligible.size,
         submitted: [...this.players.values()].filter((player) =>
           this.meeting?.eligible.has(player.slot) && player.vote !== null).length,
+        claims: this.meeting.claims,
       },
       delivered: this.cargo.filter((crate) => crate.loaded).length,
       evidence: this.evidence,
@@ -743,6 +753,7 @@ export class MarketRoom extends Room {
     this.phase = "meeting"
     this.meeting = {
       id: randomUUID(), stage: "discussion", began: now, stageEnd: now + MEETING_DISCUSSION_MS, pier: null,
+      claims: [], seq: 0, seats: new Map(),
       eligible: new Set([...this.players.values()].filter((player) => !player.departed).map((player) => player.slot)),
     }
     for (const player of this.players.values()) {
@@ -751,6 +762,74 @@ export class MarketRoom extends Room {
     }
     this.track("audit_called", { variant: this.investigation })
     this.publish()
+  }
+
+  /**
+   * Quick claims (C0b). The author is the sender's seat. The claim is checked for shape and
+   * room references only, never for truth. Every attempt costs a rate-limit token, so invalid
+   * or retried traffic is capped too. A repeated message ID gets its first answer again.
+   */
+  private claim(player: Player, payload: unknown): ClaimAck | null {
+    const request = typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : null
+    const clientMsgId = request?.clientMsgId
+    if (typeof clientMsgId !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(clientMsgId)) return null
+    const meeting = this.meeting
+    if (this.phase !== "meeting" || !meeting || meeting.stage === "result" || request?.meetingId !== meeting.id ||
+      !meeting.eligible.has(player.slot)) return { clientMsgId, ok: false, reason: "closed" }
+    const now = this.now()
+    const seat = meeting.seats.get(player.slot) ?? { tokens: CLAIM_BURST, at: now, accepted: 0, answers: new Map() }
+    meeting.seats.set(player.slot, seat)
+    const previous = seat.answers.get(clientMsgId)
+    if (previous) return previous
+    if (seat.answers.size >= CLAIMS_PER_SEAT * 3) return { clientMsgId, ok: false, reason: "limit" }
+    seat.tokens = Math.min(CLAIM_BURST, seat.tokens + (now - seat.at) / CLAIM_REFILL_MS)
+    seat.at = now
+    let answer: ClaimAck
+    if (seat.tokens < 1) {
+      answer = { clientMsgId, ok: false, reason: "rate_limited" }
+    } else {
+      seat.tokens -= 1
+      const claim = JSON.stringify(payload).length <= 1_024 ? this.checkClaim(request?.claim, player) : null
+      if (!claim) answer = { clientMsgId, ok: false, reason: "invalid" }
+      else if (seat.accepted >= CLAIMS_PER_SEAT) answer = { clientMsgId, ok: false, reason: "limit" }
+      else {
+        seat.accepted++
+        meeting.claims.push({ seq: ++meeting.seq, authorSlot: player.slot, atMeetingMs: Math.round(now - meeting.began), claim })
+        if (meeting.claims.length > CLAIM_HISTORY) meeting.claims.splice(0, meeting.claims.length - CLAIM_HISTORY)
+        this.track("claim_sent", { kind: claim.kind }, player)
+        answer = { clientMsgId, ok: true }
+        this.publish()
+      }
+    }
+    seat.answers.set(clientMsgId, answer)
+    return answer
+  }
+
+  /** Returns a clean copy of a well-formed claim that names real seats, places and crates, or null. */
+  private checkClaim(value: unknown, author: Player): Claim | null {
+    if (typeof value !== "object" || value === null) return null
+    const claim = value as Record<string, unknown>
+    const kind = CLAIM_KINDS.find((entry) => entry === claim.kind)
+    const places: unknown[] = placesFor(this.layout.id)
+    const seat = (slot: unknown) => typeof slot === "number" && slot !== author.slot &&
+      [...this.players.values()].some((player) => player.slot === slot && !player.departed)
+    const place = places.includes(claim.placeId) ? claim.placeId as PlaceId : null
+    const keys = Object.keys(claim).sort().join(",")
+    switch (kind) {
+      case "saw":
+        return keys === "kind,placeId,subjectSlot" && seat(claim.subjectSlot) && place
+          ? { kind, subjectSlot: claim.subjectSlot as number, placeId: place } : null
+      case "was_at":
+      case "need_witness":
+        return keys === "kind,placeId" && place ? { kind, placeId: place } : null
+      case "cargo_mismatch":
+        return keys === "crateId,kind" && Number.isInteger(claim.crateId) && (claim.crateId as number) >= 0 &&
+          (claim.crateId as number) < this.cargo.length ? { kind, crateId: claim.crateId as number } : null
+      case "suspect":
+        return keys === "kind,subjectSlot" && seat(claim.subjectSlot) ? { kind, subjectSlot: claim.subjectSlot as number } : null
+      default:
+        return null
+    }
   }
 
   private advanceMeeting(now: number) {

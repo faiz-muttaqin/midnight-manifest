@@ -2,7 +2,7 @@
 
 What is done and what is not, for every work package in the [advanced gameplay plan](advanced-gameplay-plan.md#dependency-aware-implementation-queue) and the [meeting, map and camera plan](meeting-camera-research.md#experiment-order-metrics-and-implementation-gates). Update this file in the same pull request that changes a package's status. Plans hold the specifications; this file holds status and evidence.
 
-Last updated: 2026-12-09, with PR #21 (C0a). Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
+Last updated: 2026-12-09, with the C0b pull request. Live build: `main`, deployed with `deploy/deploy.sh origin/main` after every merge.
 
 Status values:
 
@@ -22,17 +22,17 @@ Status values:
 | A3 (harness) | Simulation matrix: seats, layouts, Smuggler seats, human proxies | Done | #17 | `experiments/bot-matrix.mts`, [simulation baseline](simulation-baseline.md). |
 | B1 | Seat-scaled cargo ("Scaled" profile) | Done (experiment) | #18 | Participation up (8 seats: 2.9 → 6.7 seats load). Pacing unchanged, Crew wins every simulated round. |
 | C0a | Harbor Meeting phase and clock: 45 s discussion, 15 s vote, 2 s result. M1 keeps the clock running, M2 pauses it. M0 pier audit stays the default. | Done (experiment) | #21 | Simulated-clock tests: clock policy, early finish, abstaining absent seats, boundary, one per round. 972-round `meeting` suite. No chat or claims yet. |
+| C0b | Quick claims in meetings: was at, saw, crate looked wrong, need witness, suspect. Server-set author, reference validation, burst 3 then 1 per 1.25 s, 20 per seat, history of 50, dedupe by message ID, local mute, telemetry counts kinds only. | Done (experiment) | C0b PR | Simulated-clock tests cover validation, spoofed fields, rate limit, dedupe, stage gating and caps. Checked visually on desktop and phone. Bots do not claim yet (D2). |
 
 ## Queue
 
 | ID | Priority | Scope | Status | Depends on | Next step |
 | --- | --- | --- | --- | --- | --- |
 | A3 (human) | P0 | First active human baseline | Not started | Recruited groups, real devices | Run 4-seat sessions on desktop, Android and iPhone using [playtesting](playtesting.md#stage-two-experiment-protocol). Required before any default rule change. |
-| C0b | P0 experiment | Quick claims in meetings (saw, was at, cargo mismatch, need witness, suspect). Rate limits, dedupe, mute. | Not started | C0a | Protocol types, server validation, composer UI. |
-| C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b, a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
-| M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (M3 also C0c) | Add as lobby or config variants when C0b lands. |
+| C0c | P0 experiment | Optional free text in private-room meetings | Blocked | C0b (done), a working moderation and report workflow | Keep disabled until report handling, retention and consent are defined. |
+| M0b / M3 / M4 | P0 experiment | Matched meeting without communication; text variant; Skip ballot | Not started | C0b (done); M3 also needs C0c | M0b and M4 can be added as investigation variants. Both need human sessions to mean anything. |
 | B2 | P0 | One optional soft dependency (pier preparation or manifest assist) | Not started | B1 comparison | Recommended: pier preparation as a time-limited shared loading bonus that both roles can do. |
-| C1 | P1 | Extend structured claims beyond meetings | Not started | C0b | |
+| C1 | P1 | Extend structured claims beyond meetings | Not started | C0b (done) | Decide the audience rules for in-world claims. |
 | C2 | P1 | Harbor Office world audit and consequence alternatives | Not started | A3, C0/C1 | |
 | D1 | P1 | Utility and FSM bot refactor with behaviour parity | Not started | A2, A3 | Can run in parallel; trace parity with the harness. |
 | D2 | P1 | Bot memory, calling audits and meetings, template claims | Not started | D1, C0b; authorized observation (E1C) before eyewitness claims | Bots currently vote but never call an audit or meeting. |
