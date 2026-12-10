@@ -1,5 +1,7 @@
 # Product and gameplay
 
+**Sorting stall experiment.** The host can choose Sorting stall under Jobs. At the west stamp table, an empty-handed player opens the sorting panel and matches the destination label to West or East. A correct match prepares that pier for 40 seconds, so orders load there instantly instead of taking 3 seconds. A wrong selection can be retried. The same preparation can be done directly at either pier, so bots and solo players can still play. The server verifies the current task, player position, destination and pier availability. A new label appears after a successful sort. Protocol version 18 requires clients to reload after upgrade.
+
 ## Audience
 
 The first audience is friends and coworkers across Southeast Asia who can spare a short break. The invite link opens the game directly in a browser. Use simple English across the UI, with text that leaves room for future translations. Include groups in at least two ASEAN markets in early playtests. Once the private-room flow is understood, test it with families and school groups on their usual devices and connections. Treat those audiences as separate recruitment groups and learn what each understands unaided. [GSMA Mobile Economy Asia Pacific](https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-economy/asiapacific/)

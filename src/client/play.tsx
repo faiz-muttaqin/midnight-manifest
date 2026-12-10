@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { type ClaimRequest, type CrateView, type Interaction, type RoomView } from "../shared/protocol"
+import { type ClaimRequest, type CrateView, type Interaction, type RoomView, type SortRequest } from "../shared/protocol"
 import {
   CRATES, PIERS_LIST, SABOTAGE_PLANS, STATIONS, STATION_LABELS, WEIGHHOUSE, getLayout, pierLabel, stationAt, stationPier, step, swapsLeft,
   portPace, within, type Pier, type Point, type StationId,
@@ -15,6 +15,7 @@ import { MeetingSheet } from "./ui/meeting"
 import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
+import { Modal } from "./ui/modal"
 
 type Choice = ContextChoice & { action: Interaction }
 
@@ -33,7 +34,7 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
     }
     // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
     const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
-    if (view.jobs === "prep" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0) {
+    if (view.jobs !== "standard" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0) {
       return { action: "prep", verb: "Prepare pier", icon: "lantern" }
     }
     // E2: the Smuggler can jam a station with empty hands. Only the Smuggler's own button shows this.
@@ -56,7 +57,7 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
   }
   const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
   if (pier) {
-    const slow = view.jobs === "prep" && view.preparedMs[pier] === 0
+    const slow = view.jobs !== "standard" && view.preparedMs[pier] === 0
     return { action: "load", verb: slow ? "Load crate (3 s)" : "Load crate", icon: "boat" }
   }
   return null
@@ -90,8 +91,8 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
   if (carry === null) {
     const wait = view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)
     const text = wait
-      ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs === "prep" ? ". Help by preparing a pier" : "")
-      : view.jobs === "prep" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
+      ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs !== "standard" ? ". Help by preparing a pier" : "")
+      : view.jobs !== "standard" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
         ? "No free crate. Help by preparing a pier"
         : quotaLeft !== null ? "Pick up an order at the Warehouse. " + (view.quota ? paceText(portPace(view.delivered, view.quota, view.clockMs), view.quota) : "") +
           (quotaLeft === 0 ? ". The quota is met: keep it safe" : "") : "Pick up a crate at the Warehouse"
@@ -152,7 +153,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   reconnecting: boolean
   /** True while the settings dialog is open. */
   paused: boolean
-  send: (action: string, payload?: Interaction | Pier | ClaimRequest) => void
+  send: (action: string, payload?: Interaction | Pier | ClaimRequest | SortRequest) => void
   openSettings: () => void
   leave: () => void
 }) {
@@ -160,6 +161,8 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const [reveal, setReveal] = useState<"auto" | "manual" | null>(
     view.phase === "intro" || view.phase === "shift" ? "auto" : null)
   const [evidenceOpen, setEvidenceOpen] = useState(false)
+  const [sortingId, setSortingId] = useState<string | null>(null)
+  const [sortFeedback, setSortFeedback] = useState("")
   const { pending, guard, begin } = usePending(view, notice)
   const jammedStations = useMemo(
     () => STATIONS.filter((station) => view.jammedMs[station] > 0), [view.jammedMs.weighhouse > 0, view.jammedMs.west_pier > 0, view.jammedMs.east_pier > 0])
@@ -191,7 +194,15 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const shared = Boolean(found && view.evidence.some((item) => item.crate === found.crate && item.pier === found.pier))
   const evidenceCount = view.evidence.length + (found && !shared ? 1 : 0) + (view.auditReport ? 1 : 0)
   const canAct = view.phase === "shift" && !reconnecting
-  const active = canAct && !paused && !evidenceOpen && reveal === null
+  const active = canAct && !paused && !evidenceOpen && reveal === null && sortingId === null
+  const atSorting = view.jobs === "sorting" && view.me.carry === null &&
+    within(position, getLayout(view.layout).stamps.west)
+  useEffect(() => {
+    if (sortingId && (!canAct || !atSorting || view.sorting?.id !== sortingId)) setSortingId(null)
+  }, [sortingId, canAct, atSorting, view.sorting?.id])
+  useEffect(() => {
+    if (sortingId && notice) setSortFeedback(notice.text)
+  }, [notice?.id])
 
   const interact = () => {
     if (!action || !canAct || guard.current) return
@@ -205,7 +216,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         layout={getLayout(view.layout)}
         active={active}
         advance={(mask, ms) => ({
-          players: movement.advance(mask, ms), ownSlot: view.me.slot,
+          players: movement.advance(mask, ms), ownSlot: view.me.slot, sorting: view.jobs === "sorting",
           crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, jammed: jammedStations, names,
           tide: view.tide && { pier: view.tide.pier, stage: view.tide.stage },
         })}
@@ -230,7 +241,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
             </>}
             banner={<>
               {view.phase === "intro" && <StartingBanner ms={view.introMs} receivedAt={receivedAt} />}
-              {view.jobs === "prep" && PIERS_LIST.filter((pier) => view.preparedMs[pier] > 0).map((pier) => (
+              {view.jobs !== "standard" && PIERS_LIST.filter((pier) => view.preparedMs[pier] > 0).map((pier) => (
                 <PreparedPierBanner key={pier} pier={pier} ms={view.preparedMs[pier]} receivedAt={receivedAt} />
               ))}
               {view.tide && view.phase !== "intro" && (
@@ -257,6 +268,12 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           )}
         </>}
         side={<>
+          {atSorting && view.sorting && (
+            <button type="button" className="secondary sort-open" disabled={!canAct || paused || !!view.me.job}
+              onClick={() => { setSortFeedback(""); setSortingId(view.sorting!.id) }}>
+              <Icon name="crate" />Sort orders
+            </button>
+          )}
           <EvidenceButton count={evidenceCount} attention={Boolean(found && !shared)}
             onPress={() => setEvidenceOpen(true)} />
           {quickCheck && (
@@ -268,6 +285,40 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
+      {sortingId && view.sorting && view.sorting.id === sortingId && (
+        <Modal className="sheet sorting-sheet" labelledBy="sorting-title" onClose={() => setSortingId(null)}>
+          <div className="sheet-body">
+            <div className="sheet-head">
+              <h2 id="sorting-title" data-autofocus tabIndex={-1}>Sort the order</h2>
+              <button type="button" className="quiet icon-button" onClick={() => setSortingId(null)} aria-label="Close sorting">
+                <Icon name="close" />
+              </button>
+            </div>
+            <p>Match the label to a tray. A sorted order prepares that pier for faster loading.</p>
+            <div className="sort-label">
+              <span>Shipping label</span>
+              <strong>{view.sorting.destination === "west" ? "← West Pier" : "East Pier →"}</strong>
+            </div>
+            <div className="sort-trays">
+              {PIERS_LIST.map((pier) => (
+                <button key={pier} type="button" className="secondary sort-tray" disabled={reconnecting || !canAct}
+                  onClick={() => {
+                    if (pier !== view.sorting!.destination) setSortFeedback("That label belongs in the other tray. Try again.")
+                    else if (view.preparedMs[pier] > 0) setSortFeedback("That pier is already prepared. Try again when it needs supplies.")
+                    else if (view.closedPier === pier || view.jammedMs[pier === "west" ? "west_pier" : "east_pier"] > 0) {
+                      setSortFeedback("That pier is unavailable. Try again when it reopens.")
+                    } else setSortFeedback("Sending order…")
+                    send("sort", { id: sortingId, destination: pier })
+                  }}>
+                  <span aria-hidden="true">{pier === "west" ? "←" : "→"}</span>
+                  {pierLabel(pier)}
+                </button>
+              ))}
+            </div>
+            <p role="status" aria-live="polite">{sortFeedback}</p>
+          </div>
+        </Modal>
+      )}
       {reveal && <RoleReveal role={role} sabotage={view.sabotage} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length} quota={view.quota}
         startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
       {evidenceOpen && view.phase === "shift" && (

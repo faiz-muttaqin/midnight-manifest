@@ -39,6 +39,7 @@ type Player = {
   mask: number
   movedAt: number
   actedAt: number
+  sortAt: number
   carryUntil: number
   /** G0 1g.2: the carry warning has been sent for this crate, and the pause state last published to this seat. */
   carryWarned: boolean
@@ -151,7 +152,7 @@ function createPlayer(slot: number, name: string, position: Point, bot: BotContr
   return {
     slot, name, bot, online: true, departed: false, ready: bot !== null, role: null,
     position, carry: null, charges: 0, found: null, vote: null,
-    sequence: 0, seenInput: false, mask: 0, movedAt: 0, actedAt: -Infinity,
+    sequence: 0, seenInput: false, mask: 0, movedAt: 0, actedAt: -Infinity, sortAt: -Infinity,
     carryUntil: 0, carryWarned: false, carryPaused: false, pickupHold: null, deliveries: 0, sharedFindings: 0, seat: "", stats: emptyStats(), surveyed: false, job: null,
   }
 }
@@ -174,6 +175,7 @@ export class MarketRoom extends Room {
    */
   private investigation: InvestigationId = "M2"
   private jobs: JobsId = "standard"
+  private sorting: { id: string; destination: Pier } | null = null
   private sabotage: SabotageId = "seals"
   /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
   private jams: Record<StationId, { from: number; until: number } | null> = { weighhouse: null, west_pier: null, east_pier: null }
@@ -308,6 +310,10 @@ export class MarketRoom extends Room {
     this.onMessage("harbour", (client, id: unknown) => this.configureHarbour(client, id))
     this.onMessage("scale", (client, id: unknown) => this.configureScale(client, id))
     this.onMessage("flow", (client, id: unknown) => this.configureFlow(client, id))
+    this.onMessage("sort", (client, payload: unknown) => {
+      const player = this.players.get(client.sessionId)
+      if (player) this.sortCargo(player, payload, (text) => this.notice(client, text))
+    })
     this.onMessage("interact", (client, action: unknown) => {
       const player = this.players.get(client.sessionId)
       if (player) this.interact(player, action, (text) => this.notice(client, text))
@@ -594,6 +600,7 @@ export class MarketRoom extends Room {
       cargoProfile: this.cargoProfile,
       investigation: this.investigation,
       jobs: this.jobs,
+      sorting: this.jobs === "sorting" ? this.sorting : null,
       arrival: this.arrival,
       orders: this.orders,
       flow: this.flow,
@@ -810,6 +817,7 @@ export class MarketRoom extends Room {
       player.found = null
       player.vote = null
       player.mask = 0
+      player.sortAt = -Infinity
       player.seenInput = false
       player.sequence = 0
       player.carryUntil = 0
@@ -822,6 +830,7 @@ export class MarketRoom extends Room {
       player.job = null
     }
     this.prepared = { west: 0, east: 0 }
+    this.sorting = this.jobs === "sorting" ? { id: randomUUID(), destination: this.chooseReplacement() } : null
     this.publish()
     this.setSimulationInterval(() => this.tick(), TICK_MS)
   }
@@ -1021,7 +1030,7 @@ export class MarketRoom extends Room {
     const crate = player.carry === null ? null : this.cargo[player.carry]
     const label = actionLabel(action)
     if (player.job) return this.refuse(reply, label, "busy", "Finish the job at the pier first, or step away to stop it.", player)
-    if (action === "prep" && this.jobs === "prep") return this.prepare(player, reply)
+    if (action === "prep" && this.jobs !== "standard") return this.prepare(player, reply)
     if (action === "jam") return this.startJam(player, reply)
     if (action === "repair") return this.startRepair(player, reply)
     if (action === "take" && !crate) {
@@ -1189,7 +1198,7 @@ export class MarketRoom extends Room {
       return this.publish()
     }
     // Pier-prep jobs (B2): an unprepared pier takes a timed load; a prepared one is instant.
-    if (this.jobs === "prep" && this.prepared[pier] <= this.now()) {
+    if (this.jobs !== "standard" && this.prepared[pier] <= this.now()) {
       player.job = { action: "load", station: pierStation(pier), until: this.now() + SLOW_LOAD_MS, crate: crate.id }
       reply("Loading. Stay at " + pierLabel(pier) + ".")
       return this.publish()
@@ -1216,6 +1225,38 @@ export class MarketRoom extends Room {
     }
     if (this.cargo.every((item) => item.loaded)) return this.finishRound(this.cargo.some((item) => item.smuggled) ? "smuggler" : "crew")
     reply("Crate loaded.")
+    this.publish()
+  }
+
+  /** The task id makes duplicate and concurrent submissions safe. The server owns the outcome. */
+  private sortCargo(player: Player, payload: unknown, reply: Reply) {
+    if (this.jobs !== "sorting" || this.phase !== "shift" || this.now() >= this.roundEnd || !player.online) return
+    if (this.now() - player.sortAt < 180) return
+    player.sortAt = this.now()
+    if (!payload || typeof payload !== "object") return
+    const { id, destination } = payload as Record<string, unknown>
+    if (!this.sorting || id !== this.sorting.id || (destination !== "west" && destination !== "east")) return
+    if (player.carry !== null || player.job || !within(player.position, this.layout.stamps.west)) {
+      reply("Stand at the sorting stall with empty hands.")
+      return
+    }
+    if (destination !== this.sorting.destination) {
+      reply("That label belongs in the other tray. Try again.")
+      return
+    }
+    if (this.closure?.pier === destination || this.jammed(pierStation(destination))) {
+      reply(pierLabel(destination) + " is unavailable. Try when it reopens.")
+      return
+    }
+    if (this.prepared[destination] > this.now()) {
+      reply(pierLabel(destination) + " is already prepared.")
+      return
+    }
+    this.prepared[destination] = this.now() + PREPARED_MS
+    this.track("pier_prepared", { pier: destination }, player)
+    this.tell("prepared", player, null, destination)
+    this.sorting = { id: randomUUID(), destination: destination === "west" ? "east" : "west" }
+    reply(pierLabel(destination) + " is prepared. Orders load faster.")
     this.publish()
   }
 

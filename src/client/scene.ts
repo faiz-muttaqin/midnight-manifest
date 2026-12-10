@@ -18,6 +18,7 @@ export type Frame = {
   players: Movement[]
   crates: CrateView[]
   ownSlot: number
+  sorting?: boolean
   closedPier?: Pier | null
   /** The tide window (P6): rising water marks the pier that is about to close, and stays while it is shut. */
   tide?: { pier: Pier; stage: "warning" | "closed" } | null
@@ -291,6 +292,7 @@ export class MarketScene {
   private insets = { top: 0, bottom: 0 }
   private wasLoaded: boolean[]
   /** Scenery preview (ART-A01). Built the first time the setting asks for it, so the default scene is unchanged. */
+  private sortingLabel: LabelEntry
   private currentScale: Group
   private scenery: Group | null = null
   private previewScale: Group | null = null
@@ -332,7 +334,7 @@ export class MarketScene {
     this.jamLabels.weighhouse = { entry: this.addLabel("Weighhouse", { x: weighhouse.x, z: weighhouse.z + .95 }), text: "Weighhouse" }
     this.jamLabels.west_pier = { entry: this.addLabel("West Pier", { x: piers.west.x, z: piers.west.z + 1.05 }), text: "West Pier" }
     this.jamLabels.east_pier = { entry: this.addLabel("East Pier", { x: piers.east.x, z: piers.east.z + 1.05 }), text: "East Pier" }
-    this.addLabel("Stamp table", { x: stamps.west.x, z: stamps.west.z + .7 }, "map-label minor")
+    this.sortingLabel = this.addLabel("Stamp table", { x: stamps.west.x, z: stamps.west.z + .7 }, "map-label minor")
     this.addLabel("Stamp table", { x: stamps.east.x, z: stamps.east.z + .7 }, "map-label minor")
     this.resize = new ResizeObserver(() => this.resizeCanvas())
     this.resize.observe(container)
@@ -598,6 +600,11 @@ export class MarketScene {
   }
 
   render(frame: Frame, elapsedMs: number) {
+    const sortingText = frame.sorting ? "Sorting / Stamp" : "Stamp table"
+    if (this.sortingLabel.label.textContent !== sortingText) {
+      this.sortingLabel.label.textContent = sortingText
+      this.sortingLabel.width = 0
+    }
     const still = prefersReducedMotion()
     this.updateScenery()
     if ((document.documentElement.dataset.camera === "perspective") !== this.perspective) this.resizeCanvas()

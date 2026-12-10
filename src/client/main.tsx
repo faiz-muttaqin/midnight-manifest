@@ -200,10 +200,12 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               <option value="standard">Standard · instant loading</option>
               <option value="prep">Pier prep (experiment)</option>
+              <option value="sorting">Sorting stall (experiment)</option>
             </select>
             <p id="jobs-description" className="field-hint">
               {view.jobs === "standard" ? "Crates load at a pier straight away."
-                : "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."}
+                : view.jobs === "prep" ? "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."
+                : "Sort a destination label at the west stamp table to prepare its pier. Loading takes 3 s at an unprepared pier."}
             </p>
             <label htmlFor="arrival">Cargo arrival</label>
             <select id="arrival" value={view.arrival} disabled={reconnecting} aria-describedby="arrival-description"
@@ -313,6 +315,7 @@ function Lobby({ view, notice, reconnecting, send }: {
           ? <p>Shift · Port shift: serve {view.quota} verified orders before departure</p>
           : <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>)}
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
+        {!isHost && view.jobs === "sorting" && <p>Jobs · Sorting stall at the west stamp table prepares piers for faster loading</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
         {!isHost && view.scale === "shared" && <p>Weighhouse · Shared scale: one crate at a time</p>}
         {!isHost && view.scale === "checks" && <p>Weighhouse · Shared scale: quick check (1 s) or full check (3 s)</p>}

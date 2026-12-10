@@ -25,7 +25,7 @@ A round needs enough available work for several players at once. The specific nu
 
 ## First playable increment
 
-Implement **sorting stalls** as an opt-in experimental slice, followed by **mooring preparation** and a distinct **inspection interaction** in separate PRs. Sorting adds a different input and station without waiting for a full campaign. Use a clearly marked existing safe area or a separately tested new station. A simple candidate is a station panel with two labelled destination trays and one cargo mark. The player selects a tray, sees immediate confirmation, and can correct a wrong choice.
+The **sorting stall** is an opt-in experimental slice. It matches a destination label to prepare a pier. Mooring preparation and a distinct inspection interaction remain subsequent work in separate PRs. Sorting adds a different input and station without waiting for a full campaign. Use a clearly marked existing safe area or a separately tested new station. The prototype uses a station panel with two labelled destination trays. The player selects a tray, sees immediate confirmation, and can correct a wrong choice. Its label is a separate task, and does not move one of the physical cargo crates.
 
 Acceptance for the first slice:
 

@@ -102,7 +102,7 @@ function availableCrates(context: ShiftContext, { memory, etiquette, share }: Se
 }
 
 function unpreparedPiers({ view }: ShiftContext) {
-  return view.jobs === "prep"
+  return view.jobs !== "standard"
     ? PIERS_LIST.filter((pier) => pier !== view.closedPier && view.preparedMs[pier] === 0) : []
 }
 
@@ -276,7 +276,7 @@ const load: Goal = {
     const { view, position, layout, now } = context
     const cost = (pier: Pier) => {
       const walkMs = Math.sqrt(distanceSquared(position, layout.piers[pier])) / WALK_SPEED * 1_000
-      return walkMs + (view.jobs === "prep" && view.preparedMs[pier] <= walkMs ? SLOW_LOAD_MS : 0)
+      return walkMs + (view.jobs !== "standard" && view.preparedMs[pier] <= walkMs ? SLOW_LOAD_MS : 0)
     }
     const closest = crate.destination ?? PIERS_LIST.filter((pier) => pier !== view.closedPier)
       .reduce((best, pier) => cost(pier) < cost(best) ? pier : best)
