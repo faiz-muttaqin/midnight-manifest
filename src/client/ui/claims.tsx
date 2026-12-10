@@ -1,3 +1,4 @@
+import { InAppSelect } from "./in-app-select"
 import { useState } from "react"
 import { CLAIM_KINDS, type Claim, type ClaimRequest, type PlayerView, type RoomView } from "../../shared/protocol"
 import { placeLabel, placesFor, type PlaceId } from "../../shared/world"
@@ -101,25 +102,25 @@ export function ClaimComposer({ view, disabled, send }: {
   return (
     <form className="claim-composer" onSubmit={(event) => { event.preventDefault(); submit() }}>
       <label htmlFor="claim-kind">Say</label>
-      <select id="claim-kind" value={kind} disabled={disabled} onChange={(event) => setKind(event.currentTarget.value as Kind)}>
+      <InAppSelect id="claim-kind" value={kind} disabled={disabled} onChange={(value) => setKind(value as Kind)}>
         {CLAIM_KINDS.map((id) => <option key={id} value={id}>{kindLabels[id]}</option>)}
-      </select>
+      </InAppSelect>
       {needsSubject && (
-        <select aria-label="Player" value={subject} disabled={disabled}
-          onChange={(event) => setSubject(Number(event.currentTarget.value))}>
+        <InAppSelect aria-label="Player" value={subject} disabled={disabled}
+          onChange={(value) => setSubject(Number(value))}>
           {others.map((player) => <option key={player.slot} value={player.slot}>{player.name}</option>)}
-        </select>
+        </InAppSelect>
       )}
       {needsPlace && (
-        <select aria-label="Place" value={place} disabled={disabled}
-          onChange={(event) => setPlace(event.currentTarget.value as PlaceId)}>
+        <InAppSelect aria-label="Place" value={place} disabled={disabled}
+          onChange={(value) => setPlace(value as PlaceId)}>
           {places.map((id) => <option key={id} value={id}>{placeLabel(id)}</option>)}
-        </select>
+        </InAppSelect>
       )}
       {kind === "cargo_mismatch" && (
-        <select aria-label="Crate" value={crate} disabled={disabled} onChange={(event) => setCrate(Number(event.currentTarget.value))}>
+        <InAppSelect aria-label="Crate" value={crate} disabled={disabled} onChange={(value) => setCrate(Number(value))}>
           {view.crates.map((item) => <option key={item.id} value={item.id}>Crate {item.id + 1}</option>)}
-        </select>
+        </InAppSelect>
       )}
       <button type="submit" className="primary" disabled={disabled}><Icon name="share" />Send claim</button>
     </form>

@@ -176,7 +176,7 @@ export function WorldBoard(props: Props) {
     }
     const keyDown = (event: KeyboardEvent) => {
       if (!current.current.active || event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.target instanceof HTMLElement && event.target.matches("input,select,textarea,[contenteditable]")) return
+      if (event.target instanceof HTMLElement && event.target.matches("input,select,textarea,[contenteditable],[role=combobox]")) return
       if (event.code in keyMask) {
         keys.current.add(event.code)
         event.preventDefault()

@@ -1,3 +1,4 @@
+import { InAppSelect } from "./ui/in-app-select"
 import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
@@ -124,6 +125,7 @@ function Lobby({ view, notice, reconnecting, send }: {
   return (
     <section className="lobby-layout">
       <div className="card invite">
+        <img className="invite-art" src={art} alt="" />
         <p className="eyebrow">{getLayout(view.layout).label}</p>
         <h1 className="section-title">Your crew</h1>
         <p>Share the invite and start when everyone is ready.</p>
@@ -157,139 +159,145 @@ function Lobby({ view, notice, reconnecting, send }: {
         </ul>
         {isHost && (
           <div className="lobby-options">
+            <h3 className="lobby-options-title">Set up your shift</h3>
             <label htmlFor="shift-flow">Shift</label>
-            <select id="shift-flow" value={view.flow} disabled={reconnecting} aria-describedby="flow-description"
-              onChange={(event) => {
-                const variant = FLOWS.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="shift-flow" value={view.flow} disabled={reconnecting} aria-describedby="flow-description"
+              onChange={(value) => {
+                const variant = FLOWS.find((id) => id === value)
                 if (variant) send("flow", variant)
               }}>
-              <option value="classic">Standard (baseline) · the ship leaves when the last crate is loaded</option>
-              <option value="port">Port shift (playtest default)</option>
-            </select>
+              <option value="classic">Standard shift</option>
+              <option value="port">Port shift</option>
+            </InAppSelect>
             <p id="flow-description" className="field-hint">
               {"Choosing a shift sets the options below to its preset. You can still change any of them. "}
               {view.flow === "classic" ? "Standard: the ship leaves the moment the last crate is loaded."
                 : "Port shift: the shift runs to departure, orders keep arriving, and the Crew needs a quota of verified orders. Smuggled crates count against it."}
             </p>
             <label htmlFor="market-layout">Map layout</label>
-            <select id="market-layout" value={view.layout} disabled={reconnecting}
-              onChange={(event) => {
-                const layout = MARKET_LAYOUTS.find(({ id }) => id === event.currentTarget.value)
+            <InAppSelect id="market-layout" value={view.layout} disabled={reconnecting}
+              onChange={(value) => {
+                const layout = MARKET_LAYOUTS.find(({ id }) => id === value)
                 if (layout) send("layout", layout.id)
               }}>
               {MARKET_LAYOUTS.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
-            </select>
-            <label htmlFor="cargo-profile">Cargo</label>
-            <select id="cargo-profile" value={view.cargoProfile} disabled={reconnecting} aria-describedby="cargo-description"
-              onChange={(event) => {
-                const profile = CARGO_PROFILES.find((id) => id === event.currentTarget.value)
-                if (profile) send("cargo", profile)
-              }}>
-              <option value="baseline">Standard · 3 crates</option>
-              <option value="scaled">Scaled · one crate per seat (experiment)</option>
-            </select>
-            <p id="cargo-description" className="field-hint">
-              {view.flow === "port" ? "Not used in a Port shift: orders keep arriving and the quota replaces the crate count."
-                : <>This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.</>}
-            </p>
+            </InAppSelect>
             <label htmlFor="jobs">Jobs</label>
-            <select id="jobs" value={view.jobs} disabled={reconnecting} aria-describedby="jobs-description"
-              onChange={(event) => {
-                const variant = JOBS.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="jobs" value={view.jobs} disabled={reconnecting} aria-describedby="jobs-description"
+              onChange={(value) => {
+                const variant = JOBS.find((id) => id === value)
                 if (variant) send("jobs", variant)
               }}>
               <option value="standard">Standard · instant loading</option>
               <option value="prep">Pier prep (experiment)</option>
               <option value="sorting">Sorting stall (experiment)</option>
-            </select>
+            </InAppSelect>
             <p id="jobs-description" className="field-hint">
               {view.jobs === "standard" ? "Crates load at a pier straight away."
                 : view.jobs === "prep" ? "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."
                 : "Sort a destination label at the west stamp table to prepare its pier. Loading takes 3 s at an unprepared pier."}
             </p>
+            <details className="lobby-advanced">
+              <summary>More shift options <span>Customize tasks and rules</span></summary>
+              <div className="lobby-advanced-fields">
+            <label htmlFor="cargo-profile">Cargo</label>
+            <InAppSelect id="cargo-profile" value={view.cargoProfile} disabled={reconnecting} aria-describedby="cargo-description"
+              onChange={(value) => {
+                const profile = CARGO_PROFILES.find((id) => id === value)
+                if (profile) send("cargo", profile)
+              }}>
+              <option value="baseline">Standard · 3 crates</option>
+              <option value="scaled">Scaled · one crate per seat (experiment)</option>
+            </InAppSelect>
+            <p id="cargo-description" className="field-hint">
+              {view.flow === "port" ? "Not used in a Port shift: orders keep arriving and the quota replaces the crate count."
+                : <>This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.</>}
+            </p>
             <label htmlFor="arrival">Cargo arrival</label>
-            <select id="arrival" value={view.arrival} disabled={reconnecting} aria-describedby="arrival-description"
-              onChange={(event) => {
-                const variant = ARRIVALS.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="arrival" value={view.arrival} disabled={reconnecting} aria-describedby="arrival-description"
+              onChange={(value) => {
+                const variant = ARRIVALS.find((id) => id === value)
                 if (variant) send("arrival", variant)
               }}>
               <option value="start">All at start</option>
               <option value="waves">Waves (experiment)</option>
-            </select>
+            </InAppSelect>
             <p id="arrival-description" className="field-hint">
               {view.flow === "port" && view.arrival === "start" ? "Not used in a Port shift: orders keep arriving."
                 : view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
                 : "Cargo reaches the Warehouse in three waves, at 0:00, 1:20 and 2:40, with a countdown."}
             </p>
             <label htmlFor="orders">Orders</label>
-            <select id="orders" value={view.orders} disabled={reconnecting} aria-describedby="orders-description"
-              onChange={(event) => {
-                const variant = ORDERS.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="orders" value={view.orders} disabled={reconnecting} aria-describedby="orders-description"
+              onChange={(value) => {
+                const variant = ORDERS.find((id) => id === value)
                 if (variant) send("orders", variant)
               }}>
               <option value="any">Any pier</option>
               <option value="manifest">Manifest orders (Port shift)</option>
-            </select>
+            </InAppSelect>
             <p id="orders-description" className="field-hint">
               {view.orders === "any" ? "A verified crate loads at either open pier."
                 : "Each crate is ordered to West or East Pier. The other pier refuses it."}
             </p>
             <label htmlFor="scale">Weighhouse</label>
-            <select id="scale" value={view.scale} disabled={reconnecting} aria-describedby="scale-description"
-              onChange={(event) => {
-                const variant = SCALES.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="scale" value={view.scale} disabled={reconnecting} aria-describedby="scale-description"
+              onChange={(value) => {
+                const variant = SCALES.find((id) => id === value)
                 if (variant) send("scale", variant)
               }}>
               <option value="single">Standard · instant inspection</option>
               <option value="shared">Shared scale (experiment)</option>
               <option value="checks">Shared scale, quick or full check (Port shift)</option>
-            </select>
+            </InAppSelect>
             <p id="scale-description" className="field-hint">
               {view.scale === "single" ? "Any number of seats can inspect crates at once, instantly."
                 : view.scale === "shared" ? "The scale inspects one crate at a time and an inspection takes 2 s. Seats wait for it. Results are the same."
                   : "One crate at a time. A quick check takes 1 s and skips the seal. A full check takes 3 s and verifies it. A swapped crate loaded after only a quick check is smuggled aboard, and the Smuggler wins when the ship leaves, unless an audit recalls it."}
             </p>
             <label htmlFor="harbour">Harbour events</label>
-            <select id="harbour" value={view.harbour} disabled={reconnecting} aria-describedby="harbour-description"
-              onChange={(event) => {
-                const variant = HARBOURS.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="harbour" value={view.harbour} disabled={reconnecting} aria-describedby="harbour-description"
+              onChange={(value) => {
+                const variant = HARBOURS.find((id) => id === value)
                 if (variant) send("harbour", variant)
               }}>
               <option value="none">None</option>
               <option value="tide">Tide window (experiment)</option>
-            </select>
+            </InAppSelect>
             <p id="harbour-description" className="field-hint">
               {view.harbour === "none" ? "No outside disruption during the shift."
                 : "Once, between 0:30 and 2:00, a tide gauge warns 20 s ahead and one pier closes for 15 s. Everyone sees it. Crates in hand stay valid."}
             </p>
             <label htmlFor="sabotage">Sabotage</label>
-            <select id="sabotage" value={view.sabotage} disabled={reconnecting} aria-describedby="sabotage-description"
-              onChange={(event) => {
-                const variant = SABOTAGES.find((id) => id === event.currentTarget.value)
+            <InAppSelect id="sabotage" value={view.sabotage} disabled={reconnecting} aria-describedby="sabotage-description"
+              onChange={(value) => {
+                const variant = SABOTAGES.find((id) => id === value)
                 if (variant) send("sabotage", variant)
               }}>
               <option value="seals">Seal swaps (current default)</option>
               <option value="jam">Swaps and station jam (experiment)</option>
-            </select>
+            </InAppSelect>
             <p id="sabotage-description" className="field-hint">
               {view.sabotage === "seals" ? "The Smuggler can swap two seals."
                 : "The Smuggler has 4 points: a swap costs 2, a jam costs 1. A jam stops one station for 20 s. Anyone can repair it in 3 s."}
             </p>
             <label htmlFor="investigation">Investigation</label>
-            <select id="investigation" value={view.investigation} disabled={reconnecting}
+            <InAppSelect id="investigation" value={view.investigation} disabled={reconnecting}
               aria-describedby="investigation-description"
-              onChange={(event) => {
-                const variant = INVESTIGATIONS.find((id) => id === event.currentTarget.value)
+              onChange={(value) => {
+                const variant = INVESTIGATIONS.find((id) => id === value)
                 if (variant) send("investigation", variant)
               }}>
               <option value="M0">Pier audit · 25-second vote</option>
               <option value="M1">Harbor Meeting · clock keeps running (experiment)</option>
               <option value="M2">Harbor Meeting · clock paused (Port shift)</option>
-            </select>
+            </InAppSelect>
             <p id="investigation-description" className="field-hint">
               {view.investigation === "M0" ? "Once evidence is shared, anyone can call one pier vote."
                 : "Once evidence is shared, anyone can call one meeting: 45 s discussion, 15 s vote."}
             </p>
+              </div>
+            </details>
             <label className="bot-option">
               <input type="checkbox" checked={view.fillWithBots} disabled={reconnecting}
                 onChange={(event) => send("bots", event.currentTarget.checked)} />
@@ -297,15 +305,15 @@ function Lobby({ view, notice, reconnecting, send }: {
             </label>
             {view.fillWithBots && <>
               <label htmlFor="bot-difficulty">Bot difficulty</label>
-              <select id="bot-difficulty" value={view.botDifficulty} disabled={reconnecting}
+              <InAppSelect id="bot-difficulty" value={view.botDifficulty} disabled={reconnecting}
                 aria-describedby="bot-difficulty-description"
-                onChange={(event) => {
-                  const difficulty = BOT_DIFFICULTIES.find((level) => level === event.currentTarget.value)
+                onChange={(value) => {
+                  const difficulty = BOT_DIFFICULTIES.find((level) => level === value)
                   if (difficulty) send("botDifficulty", difficulty)
                 }}>
                 {BOT_DIFFICULTIES.map((level) =>
                   <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-              </select>
+              </InAppSelect>
               <p id="bot-difficulty-description" className="field-hint">Changes how quickly bots act at stations and vote.</p>
             </>}
           </div>
