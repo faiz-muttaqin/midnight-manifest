@@ -36,6 +36,18 @@ Acceptance for the first slice:
 - Show large text and shape cues at 740 × 360, desktop and portrait. Test touch, keyboard, reduced motion, cancellation and recoverable mistakes. Human and physical-device findings remain separately recorded.
 - Keep runtime assets small, measure V0 render impact, and capture actual gameplay before and after. Implement original visuals and interaction layouts.
 
+## Next playable comparison
+
+The Warehouse and destination pier give each cargo run a clear route. The room can also enable two jobs shared by the crew. One player can unload a boat while another works the cargo route or checks a fishing line. The approach combines a predictable primary objective with work that becomes available as the shift runs.
+
+| Work | First action | While the timer runs | Completion |
+| --- | --- | --- | --- |
+| Boat landing | Unload with E or the action button | Stay within reach for three seconds | One unload contribution. The next boat becomes available after a rest. |
+| Fishing spot | Cast the shared line | Leave and do another task during the eight-second wait | Any player can return and land the catch. |
+| Land receiving candidate | Choose an incoming lot at the Warehouse | A teammate can stage or sort a different lot | Test delivery to the appropriate receiving rack as its own experiment. |
+
+Compare how often players split up, help one another, switch tasks and complete a first task unaided. Watch whether shared fishing feels like cooperation or credit stealing. The current optional experiment records side-work contributions separately. Use human sessions to decide whether and how incoming goods should feed the cargo economy.
+
 ## Spatial and visual direction
 
 Build a harbor that invites movement between distinct places. Give receiving, sorting, inspection, weighing, dispatch, repair and mooring their own recognizable silhouettes, materials and lighting. Place task points around the dock with multiple routes and clear sightlines. Use names, colors and symbols together. Use a compact task list or map only when it helps a player choose where to go. Each activity can have a distinct panel suited to its action, with consistent controls and readable feedback.

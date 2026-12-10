@@ -16,7 +16,8 @@ import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
 import { Modal } from "./ui/modal"
-import { nextTask, workProgress } from "./task-guide"
+import { dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
+import { dockWorkPoints } from "../shared/harbor-work"
 
 type Choice = ContextChoice & { action: Interaction }
 
@@ -25,7 +26,7 @@ const stationNoun = (station: StationId) => station === "weighhouse" ? "scale" :
 function nearbyAction(view: RoomView, position: Point): Choice | null {
   const layout = getLayout(view.layout)
   const { weighhouse, stamps, piers } = layout
-  if (view.phase !== "shift" || view.me.job) return null
+  if (view.phase !== "shift" || view.me.job || view.dockWork?.unload.by === view.me.slot) return null
   // E2: anyone can repair a jammed station, with or without a crate. It comes before that station's usual action.
   const station = stationAt(layout, position)
   if (station && view.jammedMs[station] > 0) return { action: "repair", verb: "Repair " + stationNoun(station) + " (3 s)", icon: "jam" }
@@ -35,6 +36,13 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
     }
     if (view.arrival === "warehouse" && (view.warehouseStock ?? 0) > 0 && within(position, layout.warehouse)) {
       return { action: "collect", verb: "Collect order", icon: "hand" }
+    }
+    const work = view.dockWork
+    if (work) {
+      const points = dockWorkPoints(layout)
+      const at = within(position, points.unload) ? "unload" : within(position, points.fishing) ? "fishing" : null
+      const choice = at && dockAction(work, at)
+      if (choice) return choice
     }
     // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
     const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
@@ -72,6 +80,7 @@ function objectiveFor(view: RoomView, target: string | undefined) {
   if (view.phase === "intro") return "Shift starts shortly"
   if (view.phase === "audit") return "Vote for a pier"
   if (view.phase === "meeting") return "Harbor Meeting"
+  if (view.dockWork?.unload.by === view.me.slot) return "Unloading · Stay at the landing"
   const job = view.me.job
   if (job) return job.action === "check" || job.action === "quick" || job.action === "full"
     ? "Checking · Stay at scale" : "Working · Stay nearby"
@@ -143,6 +152,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const layout = getLayout(view.layout)
   const action = nearbyAction(view, position)
   const target = nextTask(view, layout, position)
+  const dockCues = dockActivity(view, receivedAt)
   const progress = workProgress(view, layout, receivedAt)
   const quickCheck = view.scale === "checks" && view.phase === "shift" && !view.me.job && view.me.carry !== null &&
     view.crates[view.me.carry]?.check === "none" && within(position, getLayout(view.layout).weighhouse)
@@ -177,6 +187,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           players: movement.advance(mask, ms), ownSlot: view.me.slot, sorting: view.jobs === "sorting", warehousePickup: view.arrival === "warehouse", warehouseStock: view.warehouseStock,
           crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, jammed: jammedStations, names,
           taskTarget: canAct ? target : null, workProgress: canAct ? progress : null,
+          dockCues: canAct ? dockCues : undefined,
           uncheckedCarry: canAct && held !== null && !view.me.verified,
           tide: view.tide && { pier: view.tide.pier, stage: view.tide.stage },
         })}
@@ -191,6 +202,10 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               {view.nextWave && view.phase !== "intro" && (
                 <WavePill ms={view.nextWave.inMs} count={view.nextWave.count} receivedAt={receivedAt} />
               )}
+              {view.dockWork && <div className="pill dock-work-count" title="Harbor jobs completed">
+                <Icon name="boat" /><span className="sr-only">Harbor jobs complete </span>
+                {view.dockWork.unloaded + view.dockWork.catches}
+              </div>}
               <ClockPill ms={view.clockMs} receivedAt={receivedAt} frozen={view.phase === "intro" || view.phase === "meeting" && view.investigation === "M2"} />
             </>}
             right={<>
@@ -242,7 +257,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               <Icon name="scale" size={20} /><span>Quick check (1 s)</span>
             </button>
           )}
-          <ContextAction choice={action} working={!!view.me.job} pending={pending} blocked={!canAct || paused} onPress={interact} />
+          <ContextAction choice={action} working={!!view.me.job || view.dockWork?.unload.by === view.me.slot} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
       {sortingId && view.sorting && view.sorting.id === sortingId && (

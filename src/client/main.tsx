@@ -213,6 +213,12 @@ function Lobby({ view, notice, reconnecting, send }: {
                 : view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
                 : "Cargo reaches the Warehouse in three waves, at 0:00, 1:20 and 2:40, with a countdown."}
             </p>
+            <label className="bot-option">
+              <input type="checkbox" checked={Boolean(view.dockWork)} disabled={reconnecting}
+                onChange={(event) => send("harborWork", event.target.checked)} />
+              Harbor work (experiment)
+            </label>
+            {view.dockWork && <p className="field-hint">Fish and unload boats alongside the cargo shift.</p>}
             <details className="lobby-advanced">
               <summary>More shift options <span>Customize tasks and rules</span></summary>
               <div className="lobby-advanced-fields">
@@ -320,6 +326,7 @@ function Lobby({ view, notice, reconnecting, send }: {
             </>}
           </div>
         )}
+        {!isHost && view.dockWork && <p>Harbor work · Fishing and boat unloading</p>}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         {!isHost && (view.flow === "port"
           ? <p>Shift · Port shift: serve {view.quota} verified orders before departure</p>
@@ -377,6 +384,7 @@ function Results({ view, send, leave, reconnecting }: {
           <bdi style={smugglerSeat && { color: seatColor(smugglerSeat.slot) }}>{smuggler}</bdi>
           {smugglerSeat?.bot ? " · Bot" : ""}
         </dd></div>
+        {view.dockWork && <div><dt>Harbor jobs you completed</dt><dd>{view.dockWork.contribution}</dd></div>}
         <div><dt>{view.quota ? "Orders you loaded" : "Crates you loaded"}</dt><dd>{view.me.deliveries}</dd></div>
         <div><dt>Findings you shared</dt><dd>{view.me.sharedFindings}</dd></div>
       </dl>

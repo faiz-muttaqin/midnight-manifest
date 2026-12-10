@@ -5,8 +5,9 @@ import { test } from "node:test"
 import { Server, matchMaker } from "@colyseus/core"
 import { Client } from "@colyseus/sdk"
 import { WebSocketTransport } from "@colyseus/ws-transport"
+import { FISH_WAIT_MS, UNLOAD_MS, WORK_REST_MS, dockWorkPoints } from "../shared/harbor-work"
 import { VERSION } from "../shared/protocol"
-import { INTRO_MS, MEETING_MS, MEETING_RESULT_MS, PREPARED_MS, PREP_MS, SLOW_LOAD_MS, TICK_MS } from "../shared/world"
+import { INTRO_MS, MEETING_MS, MEETING_RESULT_MS, PREPARED_MS, PREP_MS, SLOW_LOAD_MS, TICK_MS, MARKET_LAYOUTS, walkable, within } from "../shared/world"
 import { MarketRoom } from "./market-room"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,7 +19,7 @@ class SimRoom extends MarketRoom {
   protected chooseSmuggler() { return 1 }
 }
 
-async function withShift(jobs: "standard" | "prep" | "sorting", run: (room: Sim, me: Sim, notices: string[]) => void) {
+async function withShift(jobs: "standard" | "prep" | "sorting", run: (room: Sim, me: Sim, notices: string[]) => void, harborWork = false) {
   const http = createServer()
   const server = new Server({ greet: false, gracefullyShutdown: false, transport: new WebSocketTransport({ server: http }) })
   server.define("simulation", SimRoom)
@@ -36,6 +37,7 @@ async function withShift(jobs: "standard" | "prep" | "sorting", run: (room: Sim,
     host.sendBytes = () => {}
     room.configureFlow(host, "classic")
     room.configureJobs(host, jobs)
+    if (harborWork) room.configureHarborWork(host, true)
     room.toggleReady(host)
     room.startRound(host)
     room.setSimulationInterval()
@@ -192,3 +194,69 @@ test("sorting is disabled in a standard shift", () => withShift("standard", (roo
   room.sortCargo(me, { id: "fake", destination: "west" }, () => {})
   assert.equal(room.viewFor(me).preparedMs.west, 0)
 }))
+
+
+test("Harbor work: landing and fishing positions are reachable and separate from loading", () => {
+  for (const layout of MARKET_LAYOUTS) {
+    const points = dockWorkPoints(layout)
+    assert.ok(walkable(points.unload.x, points.unload.z, layout))
+    assert.ok(walkable(points.fishing.x, points.fishing.z, layout))
+    assert.ok(!within(points.unload, layout.piers.west))
+    assert.ok(!within(points.fishing, layout.piers.east))
+  }
+})
+
+test("Harbor work: a cast can be left and recovered once by another player", () => withShift("standard", (room, me) => {
+  const points = dockWorkPoints(room.layout)
+  const other = [...room.players.values()].find((player: Sim) => player !== me) as Sim
+  const act = (player: Sim, kind: string) => {
+    player.actedAt = -Infinity
+    room.interact(player, kind, () => {})
+  }
+  me.position = room.layout.warehouse
+  act(me, "cast")
+  assert.equal(room.viewFor(me).dockWork.fishing.state, "available")
+  me.position = points.fishing
+  act(me, "cast")
+  assert.equal(room.viewFor(me).dockWork.fishing.ms, FISH_WAIT_MS)
+  act(me, "reel")
+  assert.equal(room.viewFor(me).dockWork.catches, 0)
+  me.position = room.layout.warehouse
+  advance(room, FISH_WAIT_MS)
+  assert.equal(room.viewFor(other).dockWork.fishing.state, "ready")
+  other.position = points.fishing
+  act(other, "reel")
+  act(other, "reel")
+  assert.equal(room.viewFor(me).dockWork.catches, 1)
+  assert.equal(room.viewFor(me).dockWork.contribution, 0)
+  assert.equal(room.viewFor(other).dockWork.contribution, 1)
+  advance(room, WORK_REST_MS)
+  assert.equal(room.viewFor(me).dockWork.fishing.state, "available")
+}, true))
+
+test("Harbor work: unloading reserves the landing, cancels on departure and credits only a completed job", () =>
+  withShift("standard", (room, me) => {
+    const points = dockWorkPoints(room.layout)
+    const other = [...room.players.values()].find((player: Sim) => player !== me) as Sim
+    const unload = (player: Sim) => {
+      player.actedAt = -Infinity
+      room.interact(player, "unload", () => {})
+    }
+    me.position = other.position = points.unload
+    me.carry = 0
+    unload(me)
+    assert.equal(room.viewFor(me).dockWork.unload.state, "available")
+    me.carry = null
+    unload(me)
+    unload(other)
+    assert.equal(room.viewFor(me).dockWork.unload.by, me.slot)
+    advance(room, UNLOAD_MS - TICK_MS)
+    me.position = room.layout.warehouse
+    advance(room, TICK_MS)
+    assert.equal(room.viewFor(me).dockWork.unloaded, 0)
+    unload(other)
+    advance(room, UNLOAD_MS)
+    assert.equal(room.viewFor(me).dockWork.unloaded, 1)
+    assert.equal(room.viewFor(other).dockWork.contribution, 1)
+    assert.equal(room.viewFor(me).delivered, 0)
+  }, true))
