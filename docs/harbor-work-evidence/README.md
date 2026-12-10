@@ -11,4 +11,4 @@ The V0 tool sampled three seconds in each state on the server's software rendere
 | Off | 59 | 172.5 | 15,289 | 0.8 / 4.5 | 50 / 100 / 116.7 |
 | On | 16 | 173.3 | 15,302 | 1.5 / 8.2 | 100 / 516.6 / 516.6 |
 
-Physical phones, dedicated touch play of the side jobs, human team pacing and the full V0 run remain open.
+The 740 × 360 touch-emulated run tapped Unload boat, Cast line and Land catch successfully. `mobile-unloading.jpg` shows the attended timer. Physical phones, human team pacing and the full V0 run remain open.
