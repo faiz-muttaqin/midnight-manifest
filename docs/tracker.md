@@ -45,6 +45,7 @@ Status values:
 | First Catch visual and level plan | Varied public dockworker appearances, local yellow control marker, gameplay-camera visual target and three-level design. | Identity implementation and pre-production | [First Catch plan](first-catch/README.md) | Next art/UI slice uses Compact. Parallel graybox planning covers a distinct Canal route and Twin Wharves. Campaign and cosmetic selection are separate packages. |
 | V2 Weighhouse visual | Timber balance with suspended pans in Scenery Preview. | Candidate | [Visual evidence](art-a02-weighhouse/README.md) | Gameplay-camera captures, V0 counts and footprint checks. Human recognition and physical-device review pending. |
 | Harbor task variety | Optional sorting stall at the west stamp table prepares a pier when a player matches its label. | Sorting experiment | [Task plan](harbor-task-variety.md) | Evaluate parallel work and comprehension on touch and keyboard. Mooring and inspection remain proposed. |
+| Lobby and meeting menus | In-app selection menus for lobby and meeting claims, and a reorganized lobby with prominent shift, map and jobs. | Implemented | [UI evidence](ui-menu-evidence/README.md) | Keyboard and touch-emulation checks passed. Physical-device and screen-reader checks remain. |
 
 ## Queue
 
