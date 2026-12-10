@@ -918,3 +918,20 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   color: #231b11; font-size: .85rem; font-weight: 900;
 }
 .world-cue[hidden] { display: none; }
+
+.dock-activity {
+  display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  padding: 3px 7px 3px 3px; border: 1px solid #849b8d; border-radius: 20px;
+  background: #102c30f5; color: #f5edd8; font-size: .72rem; font-weight: 750;
+}
+.dock-activity[data-ready="true"] { border-color: #ffda83; }
+.dock-timer {
+  display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%;
+  background: radial-gradient(circle, #153432 53%, transparent 56%),
+    conic-gradient(#80efb5 var(--work-progress, 0%), #355954 0);
+  color: #eff9dc; font-variant-numeric: tabular-nums;
+}
+.dock-activity[data-ready="true"] .dock-timer { background: #ffda83; color: #231b11; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .hud-top .dock-work-count { display: none; }
+}

@@ -1,8 +1,9 @@
+import type { DockWork, DockWorkAction } from "./harbor-work"
 import {
   MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type FlowId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 19
+export const VERSION = 20
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -22,7 +23,7 @@ export type Phase = "lobby" | "intro" | "shift" | "audit" | "meeting" | "results
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
-export type Interaction = "collect" | "take" | "weigh" | "quick" | "stamp" | "load" | "drop" | "prep" | "jam" | "repair"
+export type Interaction = DockWorkAction | "collect" | "take" | "weigh" | "quick" | "stamp" | "load" | "drop" | "prep" | "jam" | "repair"
 export type JobAction = "load" | "prep" | "check" | "quick" | "full" | "jam" | "repair"
 
 export type PlayerView = {
@@ -98,6 +99,7 @@ export type RoomView = {
   arrival: ArrivalId
   /** Orders ready for collection inside the Warehouse (warehouse pickup mode only). */
   warehouseStock?: number
+  dockWork?: DockWork
   /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */
   orders: OrdersId
   /** Fixed for the shift: the ship leaves when the last crate is loaded, or the shift runs to departure with a quota (experiment G0 1g). */

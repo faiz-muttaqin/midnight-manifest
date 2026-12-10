@@ -10,7 +10,8 @@ import {
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { buildWarehouse } from "./scenery/warehouse"
 import { buildWeighhouse } from "./scenery/weighhouse"
-import type { TaskTarget, WorkProgress } from "./task-guide"
+import { dockWorkPoints } from "../shared/harbor-work"
+import type { DockCue, TaskTarget, WorkProgress } from "./task-guide"
 import { seatColor } from "./ui/player-color"
 
 export const playerColor = seatColor
@@ -22,6 +23,7 @@ export type Frame = {
   sorting?: boolean
   warehousePickup?: boolean
   warehouseStock?: number
+  dockCues?: [DockCue, DockCue]
   taskTarget?: TaskTarget | null
   workProgress?: WorkProgress | null
   uncheckedCarry?: boolean
@@ -287,6 +289,7 @@ export class MarketScene {
   private taskArrow: HTMLSpanElement
   private workRing: HTMLSpanElement
   private unchecked: HTMLSpanElement
+  private dockMarkers: { label: HTMLSpanElement; timer: HTMLSpanElement; name: HTMLSpanElement; point: Point }[]
   private pickups = new Map<number, number>()
   private rendered = false
   private pickupRing = new Mesh(new RingGeometry(.42, .52, 24), new MeshBasicMaterial({ color: "#ffe49a", transparent: true, opacity: .8, depthWrite: false }))
@@ -356,6 +359,15 @@ export class MarketScene {
     this.taskArrow = this.makeWorldCue("task-arrow")
     this.workRing = this.makeWorldCue("station-progress")
     this.unchecked = this.makeWorldCue("unchecked-marker", "!")
+    const points = dockWorkPoints(layout)
+    this.dockMarkers = [points.unload, points.fishing].map((point) => {
+      const label = this.makeWorldCue("dock-activity")
+      const timer = document.createElement("span")
+      timer.className = "dock-timer"
+      const name = document.createElement("span")
+      label.append(timer, name)
+      return { label, timer, name, point }
+    })
     this.resize = new ResizeObserver(() => this.resizeCanvas())
     this.resize.observe(container)
     this.resizeCanvas()
@@ -473,6 +485,26 @@ export class MarketScene {
       this.placeCue(this.workRing, clamp(left, 22, this.size.width - 22), clamp(top, topEdge, bottomEdge))
       const fraction = clamp(1 - (work.end - performance.now()) / work.duration, 0, .995)
       this.workRing.style.setProperty("--work-progress", `${(100 * fraction).toFixed(1)}%`)
+    }
+    for (const [index, marker] of this.dockMarkers.entries()) {
+      const cue = frame.dockCues?.[index]
+      if (!cue) {
+        marker.label.hidden = true
+        continue
+      }
+      const { left, top } = this.screen(marker.point.x, .95, marker.point.z)
+      marker.label.hidden = left < 45 || left > this.size.width - 45 || top < topEdge || top > bottomEdge
+      if (marker.label.hidden) continue
+      this.placeCue(marker.label, left, top)
+      if (marker.name.textContent !== cue.label) marker.name.textContent = cue.label
+      marker.label.dataset.ready = String(cue.ready)
+      if (cue.end !== undefined && cue.duration) {
+        const remaining = Math.max(0, cue.end - performance.now())
+        const fraction = clamp(1 - remaining / cue.duration, 0, .995)
+        marker.timer.style.setProperty("--work-progress", `${(fraction * 100).toFixed(1)}%`)
+        const text = String(Math.max(1, Math.ceil(remaining / 1000)))
+        if (marker.timer.textContent !== text) marker.timer.textContent = text
+      } else if (marker.timer.textContent !== "!") marker.timer.textContent = "!"
     }
     if (own && !this.unchecked.hidden) {
       const { left, top } = this.screen(own.x, .76, own.z)
@@ -866,6 +898,7 @@ export class MarketScene {
     this.taskArrow.remove()
     this.workRing.remove()
     this.unchecked.remove()
+    for (const { label } of this.dockMarkers) label.remove()
     for (const { label } of this.labels) label.remove()
     for (const { tag } of this.avatars.values()) tag.remove()
   }

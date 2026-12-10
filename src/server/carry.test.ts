@@ -142,5 +142,5 @@ test("1g.2: the view carries the field with the expected type for a seat that ca
   const view = room.viewFor(me).me
   assert.equal(view.carryMs, null)
   assert.equal(view.carryPause, null)
-  assert.equal(VERSION, 19)
+  assert.equal(VERSION, 20)
 }))

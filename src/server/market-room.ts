@@ -1,3 +1,5 @@
+import { dockWorkPoints, type DockWorkAction } from "../shared/harbor-work"
+import { HarborWork } from "./harbor-work"
 import { randomBytes, randomInt, randomUUID } from "node:crypto"
 import { Room, ServerError, type Client } from "@colyseus/core"
 import {
@@ -175,6 +177,8 @@ export class MarketRoom extends Room {
    */
   private investigation: InvestigationId = "M2"
   private jobs: JobsId = "standard"
+  private harborWork = false
+  private dockWork = new HarborWork()
   private sorting: { id: string; destination: Pier } | null = null
   private sabotage: SabotageId = "seals"
   /** Jammed stations (E2). `from` is kept for the station log; `until` is when the jam wears off. */
@@ -303,6 +307,7 @@ export class MarketRoom extends Room {
     this.onMessage("layout", (client, id: unknown) => this.configureLayout(client, id))
     this.onMessage("cargo", (client, id: unknown) => this.configureCargo(client, id))
     this.onMessage("investigation", (client, id: unknown) => this.configureInvestigation(client, id))
+    this.onMessage("harborWork", (client, enabled: unknown) => this.configureHarborWork(client, enabled))
     this.onMessage("jobs", (client, id: unknown) => this.configureJobs(client, id))
     this.onMessage("sabotage", (client, id: unknown) => this.configureSabotage(client, id))
     this.onMessage("arrival", (client, id: unknown) => this.configureArrival(client, id))
@@ -441,6 +446,14 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
+  private configureHarborWork(client: Client, enabled: unknown) {
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
+      typeof enabled !== "boolean" || enabled === this.harborWork) return
+    this.harborWork = enabled
+    for (const player of this.players.values()) player.ready = player.bot !== null
+    this.publish()
+  }
+
   private configureJobs(client: Client, id: unknown) {
     if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
       !JOBS.some((variant) => variant === id) || id === this.jobs) return
@@ -560,6 +573,7 @@ export class MarketRoom extends Room {
     const player = this.players.get(client.sessionId)
     if (!player) return null
     player.online = false
+    if (this.dockWork.isUnloading(player.slot)) this.dockWork.cancelUnloading()
     player.mask = 0
     if (this.host === player.slot) {
       this.host = [...this.players.values()].find((candidate) => candidate.online && !candidate.bot)?.slot ?? null
@@ -602,6 +616,7 @@ export class MarketRoom extends Room {
       jobs: this.jobs,
       sorting: this.jobs === "sorting" ? this.sorting : null,
       arrival: this.arrival,
+      dockWork: this.harborWork ? this.dockWork.view(me.slot, this.meeting && this.investigation === "M2" ? this.meeting.began : now) : undefined,
       warehouseStock: this.arrival === "warehouse" ? this.cargo.filter((crate) => !crate.arrived && !crate.loaded).length : undefined,
       orders: this.orders,
       flow: this.flow,
@@ -784,6 +799,7 @@ export class MarketRoom extends Room {
       return
     }
     this.lock()
+    this.dockWork = new HarborWork()
     const smuggler = roster[this.chooseSmuggler(roster.length)]
     const portShift = this.flow === "port"
     const crateCount = portShift ? portSlots(roster.length) : cargoCount(this.cargoProfile, roster.length)
@@ -916,10 +932,13 @@ export class MarketRoom extends Room {
       // A3: online shift time, and the part of it with no motion and no job. Humans only, and only while the shift runs.
       if (this.phase === "shift" && player.online && !player.bot) {
         player.stats.onlineMs += TICK_MS
-        if (!moved && !player.job) player.stats.idleMs += TICK_MS
+        if (!moved && !player.job && !this.dockWork.isUnloading(player.slot)) player.stats.idleMs += TICK_MS
       }
     }
-    if (this.phase === "shift") this.advanceJobs(now)
+    if (this.phase === "shift") {
+      this.advanceJobs(now)
+      if (this.harborWork) this.advanceDockWork(now)
+    }
     if (this.phase === "results") return
     this.tickNumber = (this.tickNumber + 1) & 0xffff
     if (this.tickNumber % 2 !== 0) return
@@ -1032,7 +1051,9 @@ export class MarketRoom extends Room {
     player.actedAt = this.now()
     const crate = player.carry === null ? null : this.cargo[player.carry]
     const label = actionLabel(action)
+    if (this.dockWork.isUnloading(player.slot)) return reply("Finish unloading or step away.")
     if (player.job) return this.refuse(reply, label, "busy", "Finish the job at the pier first, or step away to stop it.", player)
+    if (action === "unload" || action === "cast" || action === "reel") return this.interactDockWork(player, action, reply)
     if (action === "prep" && this.jobs !== "standard") return this.prepare(player, reply)
     if (action === "jam") return this.startJam(player, reply)
     if (action === "repair") return this.startRepair(player, reply)
@@ -1099,6 +1120,25 @@ export class MarketRoom extends Room {
       }
     }
     this.refuse(reply, label, "wrong_station", "Move closer to the right station.", player)
+  }
+
+  private interactDockWork(player: Player, action: DockWorkAction, reply: Reply) {
+    if (!this.harborWork || !player.online) return
+    if (player.carry !== null) return reply("Set your crate down first.")
+    const stations = dockWorkPoints(this.layout)
+    const point = action === "unload" ? stations.unload : stations.fishing
+    if (!within(player.position, point)) return reply("Move closer to the work area.")
+    const message = this.dockWork.interact(action, player.slot, this.now())
+    if (!message) return reply("That job is not available yet.")
+    reply(message)
+    this.publish()
+  }
+
+  private advanceDockWork(now: number) {
+    const landing = dockWorkPoints(this.layout).unload
+    if (this.dockWork.advance(now, (slot) => [...this.players.values()].some((player) =>
+      player.slot === slot && player.online && !player.departed && player.carry === null &&
+      !player.job && within(player.position, landing)))) this.publish()
   }
 
   /**
@@ -1516,6 +1556,7 @@ export class MarketRoom extends Room {
 
   /** Investigations stop work, so timed pier jobs are cancelled rather than finishing in the background. */
   private stopJobs() {
+    this.dockWork.cancelUnloading()
     for (const player of this.players.values()) player.job = null
   }
 
@@ -1646,6 +1687,7 @@ export class MarketRoom extends Room {
       this.roundEnd += elapsed
       for (const crate of this.cargo) if (!crate.arrived) crate.arriveAt += elapsed
       if (this.port) this.port.nextArrivalAt += elapsed
+      this.dockWork.postpone(elapsed)
       for (const pier of PIERS_LIST) if (this.prepared[pier] > meeting.began) this.prepared[pier] += elapsed
       if (this.tide && (this.tide.stage === "pending" || this.tide.stage === "warned")) {
         this.tide.warnAt += elapsed
@@ -1823,6 +1865,7 @@ export class MarketRoom extends Room {
     const smuggled = this.cargo.some((crate) => crate.smuggled)
     const smuggler = [...this.players.values()].find((player) => player.role === "smuggler")
     const wasActive = this.phase === "shift" || this.phase === "audit" || this.phase === "meeting"
+    this.dockWork.cancelUnloading()
     this.phase = "results"
     this.result = {
       winner,
@@ -1877,6 +1920,7 @@ export class MarketRoom extends Room {
       player.vote = null
     }
     this.phase = "lobby"
+    this.dockWork = new HarborWork()
     this.cargo = prepareCargo(this.layout)
     this.port = null
     this.evidence = []
