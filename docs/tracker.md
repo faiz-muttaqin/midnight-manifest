@@ -44,7 +44,7 @@ Status values:
 | V1 Warehouse miniature polish | Jade slate canopy, braced timber bays, capped amber lamps and distinct decorative stock in the existing Warehouse Preview. | Candidate in visual review | [Evidence and acceptance](art-a01-miniature/README.md) | Both layouts, 4 and 8 seats, matched V0 measurements and gameplay captures. Current stays the default. Independent review, label-off human recognition and physical-device checks are pending. |
 | First Catch visual and level plan | Varied public dockworker appearances, local yellow control marker, gameplay-camera visual target and three-level design. | Identity implementation and pre-production | [First Catch plan](first-catch/README.md) | Next art/UI slice uses Compact. Parallel graybox planning covers a distinct Canal route and Twin Wharves. Campaign and cosmetic selection are separate packages. |
 | V2 Weighhouse visual | Timber balance with suspended pans in Scenery Preview. | Candidate | [Visual evidence](art-a02-weighhouse/README.md) | Gameplay-camera captures, V0 counts and footprint checks. Human recognition and physical-device review pending. |
-| Harbor task variety | Expand the existing social-deduction game with distinct harbor work and distributed stations. | Design in progress | [Task plan](harbor-task-variety.md) | Prototype sorting as an opt-in slice, then mooring and inspection. Evaluate parallel work, touch usability, server authority and bot support. |
+| Harbor task variety | Optional sorting stall at the west stamp table prepares a pier when a player matches its label. | Sorting experiment | [Task plan](harbor-task-variety.md) | Evaluate parallel work and comprehension on touch and keyboard. Mooring and inspection remain proposed. |
 
 ## Queue
 

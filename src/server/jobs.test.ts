@@ -18,7 +18,7 @@ class SimRoom extends MarketRoom {
   protected chooseSmuggler() { return 1 }
 }
 
-async function withShift(jobs: "standard" | "prep", run: (room: Sim, me: Sim, notices: string[]) => void) {
+async function withShift(jobs: "standard" | "prep" | "sorting", run: (room: Sim, me: Sim, notices: string[]) => void) {
   const http = createServer()
   const server = new Server({ greet: false, gracefullyShutdown: false, transport: new WebSocketTransport({ server: http }) })
   server.define("simulation", SimRoom)
@@ -141,4 +141,54 @@ test("B2: standard jobs keep instant loading and ignore prep", () => withShift("
   verifiedAtWestPier(room, me)
   room.interact(me, "load", () => {})
   assert.equal(room.cargo[0].loaded, true)
+}))
+
+
+test("sorting validates distance and labels, then prepares a pier once", () => withShift("sorting", (room, me, notices) => {
+  const first = room.viewFor(me).sorting
+  assert.ok(first)
+  room.sortCargo(me, { id: first.id, destination: first.destination }, (text: string) => notices.push(text))
+  assert.match(notices.at(-1)!, /Stand at the sorting stall/)
+  assert.equal(room.viewFor(me).sorting.id, first.id)
+
+  room.time += 200
+  me.position = { ...room.layout.stamps.west }
+  const wrong = first.destination === "west" ? "east" : "west"
+  room.sortCargo(me, { id: first.id, destination: wrong }, (text: string) => notices.push(text))
+  assert.match(notices.at(-1)!, /other tray/)
+  assert.equal(room.viewFor(me).preparedMs[first.destination], 0)
+
+  room.time += 200
+  me.carry = 0
+  room.sortCargo(me, { id: first.id, destination: first.destination }, (text: string) => notices.push(text))
+  assert.equal(room.viewFor(me).preparedMs[first.destination], 0)
+  me.carry = null
+
+  room.time += 200
+  room.sortCargo(me, { id: first.id, destination: first.destination }, (text: string) => notices.push(text))
+  assert.ok(room.viewFor(me).preparedMs[first.destination] > PREPARED_MS - 200)
+  const next = room.viewFor(me).sorting
+  assert.notEqual(next.id, first.id)
+  assert.equal(next.destination, wrong)
+  const storyCount = room.story.length
+  const teammate: Sim = [...room.players.values()].find((player: Sim) => player.slot !== me.slot)
+  teammate.position = { ...room.layout.stamps.west }
+  assert.equal(room.viewFor(teammate).sorting.id, next.id, "other seats see the same current label")
+  room.sortCargo(teammate, { id: first.id, destination: first.destination }, () => {})
+  room.sortCargo(me, { id: first.id, destination: first.destination }, () => {})
+  room.sortCargo(me, { id: next.id, destination: "invalid" }, () => {})
+  assert.equal(room.story.length, storyCount)
+  assert.equal(room.viewFor(me).sorting.id, next.id)
+
+  room.time += 200
+  room.closure = { pier: next.destination, until: room.time + 1_000 }
+  room.sortCargo(me, { id: next.id, destination: next.destination }, (text: string) => notices.push(text))
+  assert.match(notices.at(-1)!, /unavailable/)
+  assert.equal(room.viewFor(me).sorting.id, next.id)
+}))
+
+test("sorting is disabled in a standard shift", () => withShift("standard", (room, me) => {
+  assert.equal(room.viewFor(me).sorting, null)
+  room.sortCargo(me, { id: "fake", destination: "west" }, () => {})
+  assert.equal(room.viewFor(me).preparedMs.west, 0)
 }))

@@ -2,7 +2,7 @@ import {
   MAX_PLAYERS, type ArrivalId, type CargoProfileId, type OrdersId, type FlowId, type HarbourId, type ScaleId, type InvestigationId, type JobsId, type LayoutId, type Pier, type PlaceId, type Point, type SabotageId, type Seal, type StationId,
 } from "./world"
 
-export const VERSION = 17
+export const VERSION = 18
 export const ROOM_TYPE = "market"
 export const ROOM_CODE = /^[A-Z2-9]{6}$/
 export const NAMES = ["Sam", "Noor", "Linh", "Ari", "Mika", "Kai", "Remy", "Jules", "Robin", "June"] as const
@@ -17,6 +17,7 @@ export function displayName(value: unknown) {
   }
   return name
 }
+export type SortRequest = { id: string; destination: Pier }
 export type Phase = "lobby" | "intro" | "shift" | "audit" | "meeting" | "results"
 export type Role = "crew" | "smuggler"
 export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const
@@ -91,6 +92,8 @@ export type RoomView = {
   investigation: InvestigationId
   /** Fixed for the shift: standard jobs, or the pier-preparation experiment (B2). */
   jobs: JobsId
+  /** Public task shown at the sorting stall in the optional sorting experiment. */
+  sorting?: { id: string; destination: Pier } | null
   /** Fixed for the shift: all cargo at the start, or timed waves (experiment G0). */
   arrival: ArrivalId
   /** Fixed for the shift: any pier, or each crate ordered to one pier (experiment G0). */

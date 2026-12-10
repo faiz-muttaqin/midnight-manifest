@@ -784,3 +784,17 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .survey-choice input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
 .survey-ends { display: flex; justify-content: space-between; margin: 4px 0 0; font-size: .75rem; color: var(--muted); max-width: 20rem; }
 .survey-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+
+/* Sorting stall: large destination targets fit touch screens and keyboard navigation. */
+.sort-open { min-height: 48px; }
+.sorting-sheet { width: min(460px, calc(100% - 24px)); }
+.sort-label {
+  display: grid; gap: 4px; padding: 14px 16px; margin: 16px 0;
+  border: 1px solid #bb985f; border-radius: 10px; background: #4a382a; color: #fff3d8;
+}
+.sort-label span { font-size: .85rem; }
+.sort-label strong { font-size: 1.3rem; }
+.sort-trays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sort-tray { min-height: 68px; display: grid; justify-items: center; gap: 4px; }
+.sort-tray span { font-size: 1.4rem; line-height: 1; }

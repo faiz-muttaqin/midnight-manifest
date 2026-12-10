@@ -31,8 +31,8 @@ export const MEETING_MS = MEETING_DISCUSSION_MS + MEETING_VOTE_MS + MEETING_RESU
  * unprepared pier a 3 s job at the pier, and lets anyone with empty hands prepare a pier
  * (3 s) so it loads instantly for the next 40 s. Help is optional: an unprepared pier still works.
  */
-export type JobsId = "standard" | "prep"
-export const JOBS: readonly JobsId[] = ["standard", "prep"]
+export type JobsId = "standard" | "prep" | "sorting"
+export const JOBS: readonly JobsId[] = ["standard", "prep", "sorting"]
 export const PREP_MS = 3_000
 export const PREPARED_MS = 40_000
 export const SLOW_LOAD_MS = 3_000
