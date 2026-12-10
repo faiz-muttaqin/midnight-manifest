@@ -239,7 +239,7 @@ export function ScalePill({ state, receivedAt, names }: { state: ScaleState; rec
     <div className="pill scale-pill" data-busy={busy} role="status">
       <Icon name="scale" />
       <span>
-        {busy ? <>Scale · {names[state.by!] ?? "Someone"} · <Countdown ms={state.busyMs} receivedAt={receivedAt} /></> : "Scale free"}
+        {busy ? <>Scale · <span className="scale-user">{names[state.by!] ?? "Someone"}</span> · <Countdown ms={state.busyMs} receivedAt={receivedAt} /></> : "Scale free"}
         {state.queue > 0 && <> · {state.queue} waiting</>}
       </span>
     </div>
