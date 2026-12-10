@@ -12,7 +12,7 @@ export type Settings = {
 }
 
 const KEY = "midnight-manifest:settings"
-const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto", camera: "standard", scenery: "current" }
+const defaults: Settings = { motion: "system", touch: "auto", text: "default", fullscreen: "auto", camera: "standard", scenery: "preview" }
 
 function load(): Settings {
   try {

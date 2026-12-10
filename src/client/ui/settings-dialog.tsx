@@ -31,7 +31,7 @@ const motionOptions = [["system", "Match device"], ["reduce", "Reduce"], ["full"
 const touchOptions = [["joystick", "Joystick"], ["dpad", "D-pad"]] as const
 const textOptions = [["default", "Default"], ["large", "Large"]] as const
 const cameraOptions = [["standard", "Standard"], ["perspective", "Perspective"]] as const
-const sceneryOptions = [["current", "Current"], ["preview", "Preview"]] as const
+const sceneryOptions = [["preview", "Harbor"], ["current", "Basic"]] as const
 const fullscreenOptions = [["auto", "On"], ["off", "Off"]] as const
 
 export function SettingsDialog({ onClose, onLeave }: { onClose: () => void; onLeave?: () => void }) {
@@ -57,7 +57,7 @@ export function SettingsDialog({ onClose, onLeave }: { onClose: () => void; onLe
           hint="Both follow you around the dock. Perspective adds a mild depth effect and is an experiment."
           onChange={(camera) => update({ camera })} />
         <Choice<ScenerySetting> legend="Scenery" name="scenery" value={settings.scenery} options={sceneryOptions}
-          hint="Preview adds an experimental storehouse behind the Warehouse. It is decoration only: cargo, reach and movement do not change."
+          hint="Harbor shows the Warehouse building and Weighhouse. Basic uses simpler scenery."
           onChange={(scenery) => update({ scenery })} />
         <Choice<FullscreenSetting> legend="Full screen when playing" name="fullscreen" value={settings.fullscreen}
           options={fullscreenOptions}
