@@ -32,6 +32,9 @@ function nearbyAction(view: RoomView, position: Point): Choice | null {
     if (view.crates.some((crate) => crate.arrived && crate.carrier === null && !crate.loaded && within(position, crate.position))) {
       return { action: "take", verb: "Pick up", icon: "hand" }
     }
+    if (view.arrival === "warehouse" && (view.warehouseStock ?? 0) > 0 && within(position, layout.warehouse)) {
+      return { action: "collect", verb: "Collect order", icon: "hand" }
+    }
     // Pier-prep jobs (B2): empty hands at an open, unprepared pier can prepare it.
     const pier = PIERS_LIST.find((candidate) => within(position, piers[candidate]))
     if (view.jobs !== "standard" && pier && pier !== view.closedPier && view.preparedMs[pier] === 0) {
@@ -90,7 +93,12 @@ function objectiveFor(view: RoomView, sharedFinding: boolean) {
     ? view.me.jamCooldownMs > 0 ? ". Your jam is cooling down" : ", or jam a station when nobody is watching" : ""
   if (carry === null) {
     const wait = view.nextWave && !view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)
-    const text = wait
+    const text = view.arrival === "warehouse" && (view.warehouseStock ?? 0) > 0
+      ? "Collect an order at the Warehouse"
+      : view.arrival === "warehouse" && view.crates.some((crate) => crate.arrived && !crate.loaded && crate.carrier === null)
+        ? "Pick up the crate left on the dock"
+      : view.arrival === "warehouse" ? "No orders ready. Help the crew while the Warehouse restocks"
+      : wait
       ? "No cargo at the Warehouse yet. The next wave is on its way" + (view.jobs !== "standard" ? ". Help by preparing a pier" : "")
       : view.jobs !== "standard" && view.crates.every((crate) => crate.loaded || crate.carrier !== null)
         ? "No free crate. Help by preparing a pier"
@@ -216,7 +224,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         layout={getLayout(view.layout)}
         active={active}
         advance={(mask, ms) => ({
-          players: movement.advance(mask, ms), ownSlot: view.me.slot, sorting: view.jobs === "sorting",
+          players: movement.advance(mask, ms), ownSlot: view.me.slot, sorting: view.jobs === "sorting", warehousePickup: view.arrival === "warehouse", warehouseStock: view.warehouseStock,
           crates: view.crates.filter((crate) => crate.arrived), closedPier: view.closedPier, jammed: jammedStations, names,
           tide: view.tide && { pier: view.tide.pier, stage: view.tide.stage },
         })}

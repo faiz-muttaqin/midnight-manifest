@@ -285,11 +285,16 @@ const load: Goal = {
   },
 }
 
+function canCollect(context: ShiftContext, seat: Seat) {
+  const stock = context.view.arrival === "warehouse" ? context.view.warehouseStock ?? 0 : 0
+  return stock > 0 && (!seat.share || mayStartChain(context, seat.memory, stock))
+}
+
 /** Empty-handed: walk to the nearest free crate and take it, keeping the same crate while it stays free. */
 const fetch: Goal = {
   id: "fetch",
   score: (context, seat) =>
-    inShift(context) && context.view.me.carry === null && availableCrates(context, seat).length ? TIER.fetch : 0,
+    inShift(context) && context.view.me.carry === null && (availableCrates(context, seat).length || canCollect(context, seat)) ? TIER.fetch : 0,
   run(context, seat) {
     if (!inShift(context)) return WAIT
     const { memory } = seat
@@ -300,7 +305,8 @@ const fetch: Goal = {
         return best === null || distance < distanceSquared(context.position, best.position) ? crate : best
       }, null)
     memory.targetCrate = target?.id ?? null
-    if (!target) return WAIT
+    if (!target) return canCollect(context, seat)
+      ? seat.station.step(context.position, context.layout.warehouse, "collect", context.now, context.layout) : WAIT
     return seat.station.step(context.position, target.position, "take", context.now, context.layout)
   },
 }

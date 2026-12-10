@@ -83,8 +83,8 @@ export function stationAt(layout: MarketLayout, position: Point): StationId | nu
  * when the shift begins. `waves` splits the crates across timed arrivals so there is work to
  * sequence over the shift. Total crates follow the cargo profile either way.
  */
-export type ArrivalId = "start" | "waves"
-export const ARRIVALS: readonly ArrivalId[] = ["start", "waves"]
+export type ArrivalId = "start" | "waves" | "warehouse"
+export const ARRIVALS: readonly ArrivalId[] = ["start", "waves", "warehouse"]
 /** When each wave reaches the Warehouse, measured from the start of the shift (after the intro). */
 export const WAVE_AT_MS: readonly number[] = [0, 80_000, 160_000]
 
