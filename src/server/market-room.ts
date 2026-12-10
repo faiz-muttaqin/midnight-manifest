@@ -602,6 +602,7 @@ export class MarketRoom extends Room {
       jobs: this.jobs,
       sorting: this.jobs === "sorting" ? this.sorting : null,
       arrival: this.arrival,
+      warehouseStock: this.arrival === "warehouse" ? this.cargo.filter((crate) => !crate.arrived && !crate.loaded).length : undefined,
       orders: this.orders,
       flow: this.flow,
       telemetry: telemetry.enabled,
@@ -697,7 +698,7 @@ export class MarketRoom extends Room {
 
   /** The next wave still to reach the Warehouse, with the time left on the departure clock's frame of reference. */
   private nextWave(now: number): RoomView["nextWave"] {
-    if (this.flow === "port") return null
+    if (this.flow === "port" || this.arrival === "warehouse") return null
     if (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting") return null
     const waiting = this.cargo.filter((crate) => !crate.arrived)
     if (!waiting.length) return null
@@ -790,6 +791,7 @@ export class MarketRoom extends Room {
       this.orders === "manifest" ? this.chooseDestinations(crateCount) : [])
     this.port = portShift ? { served: 0, smuggledAboard: 0, quickAboard: 0, nextArrivalAt: 0, recalled: 0, aboard: [], returns: [] } : null
     if (portShift) for (const crate of this.cargo.slice(portStartOpen(roster.length))) crate.arrived = false
+    if (this.arrival === "warehouse") for (const crate of this.cargo) crate.arrived = false
     this.result = null
     this.evidence = []
     this.story = []
@@ -987,6 +989,7 @@ export class MarketRoom extends Room {
 
   /** Brings in every wave that is due. Everyone is told, so the arrival is a shared, visible event. */
   private advanceWaves(now: number) {
+    if (this.arrival === "warehouse") return
     if ((this.arrival !== "waves" && !this.port) || (this.phase !== "shift" && this.phase !== "audit" && this.phase !== "meeting")) return
     if (this.meeting && this.investigation === "M2") return
     const due = this.cargo.filter((crate) => !crate.arrived && now >= crate.arriveAt)
@@ -1033,6 +1036,22 @@ export class MarketRoom extends Room {
     if (action === "prep" && this.jobs !== "standard") return this.prepare(player, reply)
     if (action === "jam") return this.startJam(player, reply)
     if (action === "repair") return this.startRepair(player, reply)
+    if (action === "collect" && this.arrival === "warehouse") {
+      if (crate) return this.refuse(reply, label, "hands_full", "Set your crate down before collecting another order.", player)
+      if (!within(player.position, this.layout.warehouse)) return this.refuse(reply, label, "wrong_station", "Move closer to the Warehouse.", player)
+      const stock = this.cargo.filter((item) => !item.arrived && !item.loaded && item.carrier === null)
+      const target = stock.find((item) => !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
+      if (!target) return this.refuse(reply, label, stock.length ? "pickup_hold" : "not_near_crate",
+        stock.length ? "Let someone else collect that order, or wait a few seconds." : "No orders are ready at the Warehouse.", player)
+      target.arrived = true
+      target.carrier = player.slot
+      player.carry = target.id
+      player.carryUntil = this.now() + CARRY_MS
+      player.carryWarned = false
+      this.track("crate_pickup", { crate: target.id }, player)
+      reply("Order collected. Take it to the Weighhouse.")
+      return this.publish()
+    }
     if (action === "take" && !crate) {
       const nearby = this.cargo.filter((item) =>
         item.arrived && !item.loaded && item.carrier === null && within(player.position, item.position))
@@ -1444,6 +1463,7 @@ export class MarketRoom extends Room {
     const crate = this.cargo[player.carry]
     crate.position = backToWarehouse ? this.layout.cargoSlots[crate.id] : player.position
     crate.carrier = null
+    if (backToWarehouse && this.arrival === "warehouse") crate.arrived = false
     player.carry = null
     player.carryWarned = false
   }
@@ -1788,7 +1808,7 @@ export class MarketRoom extends Room {
         // A recalled crate comes back at once, with the seal that was swapped, and must be fully checked.
         crate.seal = returned.seal
         crate.alteredAt = returned.pier
-        crate.arrived = true
+        crate.arrived = this.arrival !== "warehouse"
         crate.arriveAt = now
       } else {
         crate.arrived = false

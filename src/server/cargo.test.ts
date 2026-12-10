@@ -22,7 +22,7 @@ class SimRoom extends MarketRoom {
   }
 }
 
-type Options = { arrival?: "start" | "waves"; orders?: "any" | "manifest"; investigation?: "M0" | "M2"; cargo?: "baseline" | "scaled" }
+type Options = { botsActive?: boolean; flow?: "classic" | "port"; arrival?: "start" | "waves" | "warehouse"; orders?: "any" | "manifest"; investigation?: "M0" | "M2"; cargo?: "baseline" | "scaled" }
 
 async function withShift(options: Options, run: (room: Sim, me: Sim, notices: string[]) => void) {
   const http = createServer()
@@ -40,7 +40,7 @@ async function withShift(options: Options, run: (room: Sim, me: Sim, notices: st
     const notices: string[] = []
     host.send = (type: string, text: string) => { if (type === "notice") notices.push(text) }
     host.sendBytes = () => {}
-    room.configureFlow(host, "classic")
+    room.configureFlow(host, options.flow ?? "classic")
     if (options.arrival) room.configureArrival(host, options.arrival)
     if (options.orders) room.configureOrders(host, options.orders)
     if (options.investigation) room.configureInvestigation(host, options.investigation)
@@ -49,7 +49,7 @@ async function withShift(options: Options, run: (room: Sim, me: Sim, notices: st
     room.startRound(host)
     room.setSimulationInterval()
     advance(room, INTRO_MS)
-    for (const player of room.players.values()) if (player.bot) player.bot.decide = () => ({ mask: 0 })
+    if (!options.botsActive) for (const player of room.players.values()) if (player.bot) player.bot.decide = () => ({ mask: 0 })
     const me = [...room.players.values()].find((player: Sim) => !player.bot)
     run(room, me, notices)
   } finally {
@@ -215,3 +215,79 @@ test("G0: only the host can change the options, only in the lobby, and a change 
     await server.gracefullyShutdown(false)
   }
 })
+
+
+test("Warehouse pickup: server validates location, hands, stock and competing players", () =>
+  withShift({ arrival: "warehouse" }, (room, me) => {
+    assert.equal(room.viewFor(me).warehouseStock, 3)
+    assert.equal(room.viewFor(me).nextWave, null)
+    assert.ok(room.cargo.every((crate: Sim) => !crate.arrived))
+    let notice = ""
+    me.position = { ...room.layout.piers.west }
+    room.interact(me, "collect", (text: string) => { notice = text })
+    assert.match(notice, /closer to the Warehouse/)
+    assert.equal(me.carry, null)
+    me.actedAt = -Infinity
+    me.position = { ...room.layout.warehouse }
+    room.interact(me, "collect", () => {})
+    assert.equal(me.carry, 0)
+    assert.equal(room.cargo[0].carrier, me.slot)
+    assert.equal(room.viewFor(me).warehouseStock, 2)
+    me.actedAt = -Infinity
+    room.interact(me, "collect", (text: string) => { notice = text })
+    assert.match(notice, /Set your crate down/)
+    const other = [...room.players.values()].find((player: Sim) => player !== me) as Sim
+    other.position = { ...room.layout.warehouse }
+    other.actedAt = -Infinity
+    room.interact(other, "collect", () => {})
+    assert.equal(other.carry, 1)
+    assert.notEqual(other.carry, me.carry)
+    room.releaseCargo(me, true)
+    assert.equal(room.cargo[0].arrived, false)
+    assert.equal(room.viewFor(me).warehouseStock, 2)
+    me.pickupHold = { crate: 0, until: room.time + 12000 }
+    room.cargo[2].loaded = true
+    me.actedAt = -Infinity
+    room.interact(me, "collect", (text: string) => { notice = text })
+    assert.match(notice, /Let someone else/)
+    assert.equal(me.carry, null)
+    advance(room, 12_100)
+    me.actedAt = -Infinity
+    room.interact(me, "collect", () => {})
+    assert.equal(me.carry, 0)
+  }))
+
+test("Warehouse pickup: Port replacements and recalls return to stock without appearing on the dock", () =>
+  withShift({ flow: "port", arrival: "warehouse", orders: "any" }, (room, me) => {
+    const total = room.cargo.length
+    me.position = { ...room.layout.warehouse }
+    room.interact(me, "collect", () => {})
+    assert.equal(room.viewFor(me).warehouseStock, total - 1)
+    me.position = { ...room.layout.piers.west }
+    room.cargo[0].checked = true
+    room.cargo[0].check = "full"
+    me.actedAt = -Infinity
+    room.interact(me, "load", () => {})
+    assert.equal(room.cargo[0].loaded, true)
+    advance(room, 1600)
+    assert.equal(room.cargo[0].loaded, false)
+    assert.equal(room.cargo[0].arrived, false)
+    assert.equal(room.viewFor(me).warehouseStock, total)
+    advance(room, 40_000)
+    assert.ok(room.cargo.every((crate: Sim) => !crate.arrived), "no timed dock spawns")
+    room.cargo[0].loaded = true
+    room.cargo[0].loadedAt = room.time - 2000
+    room.port.returns.push({ seal: "Triangle", pier: "west" })
+    room.advancePort(room.time)
+    assert.equal(room.cargo[0].arrived, false)
+    assert.equal(room.cargo[0].seal, "Triangle")
+    assert.equal(room.cargo[0].alteredAt, "west")
+  }))
+
+
+test("Warehouse pickup: bots can collect orders through the normal station interaction", () =>
+  withShift({ flow: "port", arrival: "warehouse", botsActive: true }, (room, me) => {
+    advance(room, 60_000)
+    assert.ok(room.port.served > 0, "bots should collect, check and load orders")
+    assert.ok(room.viewFor(me).warehouseStock >= 0)
+  }))

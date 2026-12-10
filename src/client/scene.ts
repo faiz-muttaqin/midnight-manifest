@@ -19,6 +19,8 @@ export type Frame = {
   crates: CrateView[]
   ownSlot: number
   sorting?: boolean
+  warehousePickup?: boolean
+  warehouseStock?: number
   closedPier?: Pier | null
   /** The tide window (P6): rising water marks the pier that is about to close, and stays while it is shut. */
   tide?: { pier: Pier; stage: "warning" | "closed" } | null
@@ -278,6 +280,10 @@ export class MarketScene {
   private clock = 0
   private projected = new Vector3()
   private loading = new Map<number, { from: Point; to: Point; started: number }>()
+  private pickups = new Map<number, number>()
+  private rendered = false
+  private pickupRing = new Mesh(new RingGeometry(.42, .52, 24), new MeshBasicMaterial({ color: "#ffe49a", transparent: true, opacity: .8, depthWrite: false }))
+  private pickupAt = -Infinity
   private viewWidth = VIEW_WIDTH.desktop
   /** Half of the visible ground width and of the visible height, both measured at the screen centre. */
   private halfWidth = 1
@@ -322,6 +328,10 @@ export class MarketScene {
     this.focus.rotation.x = -Math.PI / 2
     this.focus.visible = false
     this.scene.add(this.focus)
+    this.pickupRing.rotation.x = -Math.PI / 2
+    this.pickupRing.position.set(warehouse.x, .04, warehouse.z)
+    this.pickupRing.visible = false
+    this.scene.add(this.pickupRing)
     this.closed = { west: this.makeBarrier(piers.west), east: this.makeBarrier(piers.east) }
     this.tideMarks = { west: this.makeTideMark(piers.west), east: this.makeTideMark(piers.east) }
     this.jamMarks = Object.fromEntries(STATIONS.map((station) => [station, this.makeJamMark(stationPoint(layout, station))])) as Record<StationId, Group>
@@ -621,7 +631,7 @@ export class MarketScene {
       }
     }
     const shownBefore = this.crates.map((crate) => crate.visible)
-    for (const crate of this.crates) crate.visible = false
+    for (const crate of this.crates) if (crate) crate.visible = false
     this.marker.visible = false
     this.focus.visible = false
     const smoothing = Math.min(1, elapsedMs / 85)
@@ -705,6 +715,11 @@ export class MarketScene {
       const avatar = data.carrier === null ? null : this.avatars.get(data.carrier)
       const carrier = avatar?.figure.visible ? avatar.figure : null
 
+      // The server transfers stock directly to the carrier; a brief pop and ripple acknowledge it.
+      if (frame.warehousePickup && this.rendered && carrier && !shownBefore[data.id] && !still) {
+        this.pickups.set(data.id, this.clock)
+        this.pickupAt = this.clock
+      }
       // Animate a newly loaded crate onto its boat instead of making it vanish.
       if (data.loaded && !this.wasLoaded[data.id] && shownBefore[data.id] && !still) {
         const from = { x: crate.position.x, z: crate.position.z }
@@ -740,7 +755,10 @@ export class MarketScene {
         crate.position.set(carrier.position.x + Math.sin(facing) * .3, .26 + avatar.rig.body.position.y,
           carrier.position.z + Math.cos(facing) * .3)
         crate.rotation.y = facing
-        crate.scale.setScalar(.78)
+        const pickup = this.pickups.get(data.id)
+        const progress = pickup === undefined || still ? 1 : Math.min(1, (this.clock - pickup) / 260)
+        crate.scale.setScalar(.78 * (1 - (1 - progress) ** 3))
+        if (progress >= 1) this.pickups.delete(data.id)
       } else {
         crate.position.set(data.position.x, 0, data.position.z)
         crate.rotation.y = 0
@@ -749,7 +767,10 @@ export class MarketScene {
     }
 
     if (own) {
-      const target = this.focusTarget(own, frame.crates, frame.ownSlot)
+      const target = this.focusTarget(own, frame.crates, frame.ownSlot) ??
+        (frame.warehousePickup && (frame.warehouseStock ?? 0) > 0 &&
+          !frame.crates.some((crate) => crate.carrier === frame.ownSlot) && within(own, this.layout.warehouse)
+          ? this.layout.warehouse : null)
       if (target) {
         this.focus.visible = true
         this.focus.position.set(target.x, .03, target.z)
@@ -758,6 +779,13 @@ export class MarketScene {
       }
     }
 
+    const pickupProgress = (this.clock - this.pickupAt) / 600
+    this.pickupRing.visible = !still && pickupProgress >= 0 && pickupProgress < 1
+    if (this.pickupRing.visible) {
+      this.pickupRing.scale.setScalar(1 + pickupProgress)
+      this.pickupRing.material.opacity = .8 * (1 - pickupProgress)
+    }
+    this.rendered = true
     if (!still) this.ripples.position.x = Math.sin(this.clock * .0004) * .35
     this.closed.west.visible = frame.closedPier === "west"
     this.closed.east.visible = frame.closedPier === "east"

@@ -41,7 +41,7 @@ export const TELEMETRY_EVENTS = [
 ] as const
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number]
 
-const INTERACTION_LABELS = ["take", "drop", "weigh", "quick", "stamp", "load", "prep", "jam", "repair"] as const
+const INTERACTION_LABELS = ["collect", "take", "drop", "weigh", "quick", "stamp", "load", "prep", "jam", "repair"] as const
 const ACTION_LABELS = [...INTERACTION_LABELS, "audit", "start", "other"] as const
 export type ActionLabel = (typeof ACTION_LABELS)[number]
 

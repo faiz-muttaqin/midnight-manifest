@@ -197,6 +197,22 @@ function Lobby({ view, notice, reconnecting, send }: {
                 : view.jobs === "prep" ? "Loading takes 3 s unless someone prepared that pier. Preparing takes 3 s and lasts 40 s."
                 : "Sort a destination label at the west stamp table to prepare its pier. Loading takes 3 s at an unprepared pier."}
             </p>
+            <label htmlFor="arrival">Cargo arrival</label>
+            <InAppSelect id="arrival" value={view.arrival} disabled={reconnecting} aria-describedby="arrival-description"
+              onChange={(value) => {
+                const variant = ARRIVALS.find((id) => id === value)
+                if (variant) send("arrival", variant)
+              }}>
+              <option value="start">All at start</option>
+              <option value="waves">Waves (experiment)</option>
+              <option value="warehouse">Warehouse pickup (experiment)</option>
+            </InAppSelect>
+            <p id="arrival-description" className="field-hint">
+              {view.flow === "port" && view.arrival === "start" ? "Not used in a Port shift: orders keep arriving."
+                : view.arrival === "warehouse" ? "Collect orders directly from the Warehouse. Replacements return to its stock."
+                : view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
+                : "Cargo reaches the Warehouse in three waves, at 0:00, 1:20 and 2:40, with a countdown."}
+            </p>
             <details className="lobby-advanced">
               <summary>More shift options <span>Customize tasks and rules</span></summary>
               <div className="lobby-advanced-fields">
@@ -212,20 +228,6 @@ function Lobby({ view, notice, reconnecting, send }: {
             <p id="cargo-description" className="field-hint">
               {view.flow === "port" ? "Not used in a Port shift: orders keep arriving and the quota replaces the crate count."
                 : <>This shift needs {cargoCount(view.cargoProfile, view.players.length)} crates.</>}
-            </p>
-            <label htmlFor="arrival">Cargo arrival</label>
-            <InAppSelect id="arrival" value={view.arrival} disabled={reconnecting} aria-describedby="arrival-description"
-              onChange={(value) => {
-                const variant = ARRIVALS.find((id) => id === value)
-                if (variant) send("arrival", variant)
-              }}>
-              <option value="start">All at start</option>
-              <option value="waves">Waves (experiment)</option>
-            </InAppSelect>
-            <p id="arrival-description" className="field-hint">
-              {view.flow === "port" && view.arrival === "start" ? "Not used in a Port shift: orders keep arriving."
-                : view.arrival === "start" ? "Every crate is at the Warehouse when the shift begins."
-                : "Cargo reaches the Warehouse in three waves, at 0:00, 1:20 and 2:40, with a countdown."}
             </p>
             <label htmlFor="orders">Orders</label>
             <InAppSelect id="orders" value={view.orders} disabled={reconnecting} aria-describedby="orders-description"
@@ -324,6 +326,7 @@ function Lobby({ view, notice, reconnecting, send }: {
           : <p>Cargo · {cargoCount(view.cargoProfile, view.players.length)} crates</p>)}
         {!isHost && view.jobs === "prep" && <p>Jobs · Pier prep: loading takes 3 s unless the pier is prepared</p>}
         {!isHost && view.jobs === "sorting" && <p>Jobs · Sorting stall at the west stamp table prepares piers for faster loading</p>}
+        {!isHost && view.arrival === "warehouse" && <p>Cargo arrival · Collect orders from the Warehouse</p>}
         {!isHost && view.arrival === "waves" && <p>Cargo arrival · Waves at 0:00, 1:20 and 2:40</p>}
         {!isHost && view.scale === "shared" && <p>Weighhouse · Shared scale: one crate at a time</p>}
         {!isHost && view.scale === "checks" && <p>Weighhouse · Shared scale: quick check (1 s) or full check (3 s)</p>}
