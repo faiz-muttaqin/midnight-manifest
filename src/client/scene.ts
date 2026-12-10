@@ -10,6 +10,7 @@ import {
 import { buildCharacter, characterGeometries, poseCharacter, type CharacterRig } from "./character"
 import { buildWarehouse } from "./scenery/warehouse"
 import { buildWeighhouse } from "./scenery/weighhouse"
+import type { TaskTarget, WorkProgress } from "./task-guide"
 import { seatColor } from "./ui/player-color"
 
 export const playerColor = seatColor
@@ -21,6 +22,9 @@ export type Frame = {
   sorting?: boolean
   warehousePickup?: boolean
   warehouseStock?: number
+  taskTarget?: TaskTarget | null
+  workProgress?: WorkProgress | null
+  uncheckedCarry?: boolean
   closedPier?: Pier | null
   /** The tide window (P6): rising water marks the pier that is about to close, and stays while it is shut. */
   tide?: { pier: Pier; stage: "warning" | "closed" } | null
@@ -280,6 +284,9 @@ export class MarketScene {
   private clock = 0
   private projected = new Vector3()
   private loading = new Map<number, { from: Point; to: Point; started: number }>()
+  private taskArrow: HTMLSpanElement
+  private workRing: HTMLSpanElement
+  private unchecked: HTMLSpanElement
   private pickups = new Map<number, number>()
   private rendered = false
   private pickupRing = new Mesh(new RingGeometry(.42, .52, 24), new MeshBasicMaterial({ color: "#ffe49a", transparent: true, opacity: .8, depthWrite: false }))
@@ -346,6 +353,9 @@ export class MarketScene {
     this.jamLabels.east_pier = { entry: this.addLabel("East Pier", { x: piers.east.x, z: piers.east.z + 1.05 }), text: "East Pier" }
     this.sortingLabel = this.addLabel("Stamp table", { x: stamps.west.x, z: stamps.west.z + .7 }, "map-label minor")
     this.addLabel("Stamp table", { x: stamps.east.x, z: stamps.east.z + .7 }, "map-label minor")
+    this.taskArrow = this.makeWorldCue("task-arrow")
+    this.workRing = this.makeWorldCue("station-progress")
+    this.unchecked = this.makeWorldCue("unchecked-marker", "!")
     this.resize = new ResizeObserver(() => this.resizeCanvas())
     this.resize.observe(container)
     this.resizeCanvas()
@@ -425,6 +435,49 @@ export class MarketScene {
   private screen(x: number, y: number, z: number) {
     const point = this.projected.set(x, y, z).project(this.camera)
     return { left: (point.x + 1) / 2 * this.size.width, top: (1 - point.y) / 2 * this.size.height }
+  }
+
+  private makeWorldCue(className: string, text = "") {
+    const cue = document.createElement("span")
+    cue.className = "world-cue " + className
+    cue.textContent = text
+    cue.hidden = true
+    cue.setAttribute("aria-hidden", "true")
+    this.container.append(cue)
+    return cue
+  }
+
+  private placeCue(element: HTMLElement, left: number, top: number) {
+    element.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -50%)`
+  }
+
+  private updateTaskCues(frame: Frame, own: Point | null) {
+    const { taskTarget: target, workProgress: work } = frame
+    const topEdge = this.insets.top + 22
+    const bottomEdge = Math.max(topEdge, this.size.height - this.insets.bottom - 22)
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+    this.taskArrow.hidden = !target
+    this.workRing.hidden = !work
+    this.unchecked.hidden = !own || !frame.uncheckedCarry || !!work
+    if (target) {
+      const { left, top } = this.screen(target.point.x, 1.2, target.point.z)
+      const x = clamp(left, 22, this.size.width - 22)
+      const y = clamp(top, topEdge, bottomEdge)
+      this.placeCue(this.taskArrow, x, y)
+      const angle = x === left && y === top ? 180 : Math.atan2(top - y, left - x) * 180 / Math.PI + 90
+      this.taskArrow.style.setProperty("--arrow-angle", `${angle}deg`)
+      this.taskArrow.dataset.blocked = String(Boolean(target.blocked))
+    }
+    if (work) {
+      const { left, top } = this.screen(work.point.x, 1.45, work.point.z)
+      this.placeCue(this.workRing, clamp(left, 22, this.size.width - 22), clamp(top, topEdge, bottomEdge))
+      const fraction = clamp(1 - (work.end - performance.now()) / work.duration, 0, .995)
+      this.workRing.style.setProperty("--work-progress", `${(100 * fraction).toFixed(1)}%`)
+    }
+    if (own && !this.unchecked.hidden) {
+      const { left, top } = this.screen(own.x, .76, own.z)
+      this.placeCue(this.unchecked, clamp(left + 23, 12, this.size.width - 12), clamp(top, topEdge, bottomEdge))
+    }
   }
 
   private resizeCanvas() {
@@ -673,6 +726,7 @@ export class MarketScene {
     }
 
     this.follow(own, elapsedMs, still)
+    this.updateTaskCues(frame, own)
 
     // Name tags for other players only: the gold ring already marks the local player,
     // and a tag above your own head would cover the crate you are walking towards.
@@ -809,6 +863,9 @@ export class MarketScene {
     })
     this.renderer.dispose()
     this.renderer.domElement.remove()
+    this.taskArrow.remove()
+    this.workRing.remove()
+    this.unchecked.remove()
     for (const { label } of this.labels) label.remove()
     for (const { tag } of this.avatars.values()) tag.remove()
   }

@@ -285,18 +285,19 @@ export function EvidenceButton({ count, attention, onPress }: { count: number; a
 }
 
 /** The one prominent action. Shows what E or a tap will do, or why it is unavailable. */
-export function ContextAction({ choice, pending, blocked, onPress }: {
+export function ContextAction({ choice, pending, blocked, onPress, working = false }: {
   choice: ContextChoice | null
   pending: boolean
   blocked: boolean
+  working?: boolean
   onPress: () => void
 }) {
   return (
     <button type="button" className="primary context-action" onClick={onPress}
       data-pending={pending} aria-busy={pending} aria-keyshortcuts="E"
       disabled={!choice || blocked}>
-      <Icon name={choice?.icon ?? "lantern"} size={26} />
-      <span className="verb">{choice?.verb ?? "Move to a station"}</span>
+      <Icon name={choice?.icon ?? (working ? "clock" : "lantern")} size={26} />
+      <span className="verb">{choice?.verb ?? (working ? "In progress" : "Move to a station")}</span>
       {choice && <kbd className="kbd-hint" aria-hidden="true">E</kbd>}
     </button>
   )
