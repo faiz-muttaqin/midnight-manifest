@@ -25,6 +25,8 @@ The server validates proximity, crate ownership, phase, and the current role bef
 
 Names allow 2–20 characters, including letters and marks from supported writing systems, numbers, spaces, and simple punctuation. Duplicate names get a numeric suffix. Each seat has its own shirt, headwear, portrait and name-tag colour. Display names identify players in the roster and name tags. Bot seats are labelled in the lobby and on the map. A bot Smuggler is labelled on the results screen.
 
+New devices start with **Harbor** scenery, showing the Warehouse building and Weighhouse. Players can choose **Basic** scenery in Settings. A previously saved scenery choice is kept on that device.
+
 A room starts with **Canal market**, which has a bigger footprint, two crossings around a canal, and cargo stations further apart. The host can choose **Compact market** in the lobby for comparison. Changing layout resets human ready states. The layout stays fixed during an active shift. Both layouts share the same cargo, sabotage, audit and time limits.
 
 The host can choose the **Cargo** profile in the lobby. **Standard** (the default) needs three crates. **Scaled** is an experiment that needs one crate per seat, at least three and at most eight. Its extra crates wait in a second row at the Warehouse. Seal shapes repeat, so crates are told apart by number. The HUD, role card and results show the actual count. Changing the profile resets human ready states, and it stays fixed through the shift and rematch.
