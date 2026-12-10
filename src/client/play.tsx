@@ -242,7 +242,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               <Icon name="scale" size={20} /><span>Quick check (1 s)</span>
             </button>
           )}
-          <ContextAction choice={action} pending={pending} blocked={!canAct || paused} onPress={interact} />
+          <ContextAction choice={action} working={!!view.me.job} pending={pending} blocked={!canAct || paused} onPress={interact} />
         </>} />
 
       {sortingId && view.sorting && view.sorting.id === sortingId && (
