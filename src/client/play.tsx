@@ -1,8 +1,8 @@
 import { JobBoard } from "./ui/job-board"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { type ClaimRequest, type CrateView, type Interaction, type RoomView, type SortRequest } from "../shared/protocol"
+import { type ClaimRequest, type Interaction, type RoomView, type SortRequest } from "../shared/protocol"
 import {
-  CRATES, PIERS_LIST, SABOTAGE_PLANS, STATIONS, STATION_LABELS, WEIGHHOUSE, getLayout, pierLabel, stationAt, stationPier, step, swapsLeft,
+  PIERS_LIST, SABOTAGE_PLANS, STATIONS, STATION_LABELS, getLayout, pierLabel, stationAt, stationPier, swapsLeft,
   within, type Pier, type Point, type StationId,
 } from "../shared/world"
 import { Icon } from "./icons"
@@ -16,7 +16,7 @@ import { MeetingSheet } from "./ui/meeting"
 import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
-import { Modal } from "./ui/modal"
+import { SortOrder } from "./ui/sort-order"
 import { jobCards, type JobCard, dispatchOrder, dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
 import { dockWorkPoints } from "../shared/harbor-work"
 
@@ -306,38 +306,15 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
       {jobsOpen && showJobs && <JobBoard cards={cards} view={view} receivedAt={receivedAt}
         close={() => setJobsOpen(false)} choose={card => { setPin(card.id); setJobsOpen(false) }} />}
       {sortingId && view.sorting && view.sorting.id === sortingId && (
-        <Modal className="sheet sorting-sheet" labelledBy="sorting-title" onClose={() => setSortingId(null)}>
-          <div className="sheet-body">
-            <div className="sheet-head">
-              <h2 id="sorting-title" data-autofocus tabIndex={-1}>Sort the order</h2>
-              <button type="button" className="quiet icon-button" onClick={() => setSortingId(null)} aria-label="Close sorting">
-                <Icon name="close" />
-              </button>
-            </div>
-            <p>Match the label to a tray. A sorted order prepares that pier for faster loading.</p>
-            <div className="sort-label">
-              <span>Shipping label</span>
-              <strong>{view.sorting.destination === "west" ? "← West Pier" : "East Pier →"}</strong>
-            </div>
-            <div className="sort-trays">
-              {PIERS_LIST.map((pier) => (
-                <button key={pier} type="button" className="secondary sort-tray" disabled={reconnecting || !canAct}
-                  onClick={() => {
-                    if (pier !== view.sorting!.destination) setSortFeedback("That label belongs in the other tray. Try again.")
-                    else if (view.preparedMs[pier] > 0) setSortFeedback("That pier is already prepared. Try again when it needs supplies.")
-                    else if (view.closedPier === pier || view.jammedMs[pier === "west" ? "west_pier" : "east_pier"] > 0) {
-                      setSortFeedback("That pier is unavailable. Try again when it reopens.")
-                    } else setSortFeedback("Sending order…")
-                    send("sort", { id: sortingId, destination: pier })
-                  }}>
-                  <span aria-hidden="true">{pier === "west" ? "←" : "→"}</span>
-                  {pierLabel(pier)}
-                </button>
-              ))}
-            </div>
-            <p role="status" aria-live="polite">{sortFeedback}</p>
-          </div>
-        </Modal>
+        <SortOrder destination={view.sorting.destination} feedback={sortFeedback} disabled={!canAct}
+          close={() => setSortingId(null)} choose={pier => {
+            if (pier !== view.sorting!.destination) setSortFeedback("That label belongs in the other tray. Try again.")
+            else if (view.preparedMs[pier] > 0) setSortFeedback("That pier is already prepared. Try again when it needs supplies.")
+            else if (view.closedPier === pier || view.jammedMs[pier === "west" ? "west_pier" : "east_pier"] > 0) {
+              setSortFeedback("That pier is unavailable. Try again when it reopens.")
+            } else setSortFeedback("Sending order…")
+            send("sort", { id: sortingId, destination: pier })
+          }} />
       )}
       {reveal && <RoleReveal role={role} sabotage={view.sabotage} auto={reveal === "auto"} onClose={() => setReveal(null)} crates={view.crates.length} quota={view.quota}
         startsIn={view.phase === "intro" ? { ms: view.introMs, receivedAt } : undefined} />}
@@ -351,66 +328,6 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
         <MeetingSheet view={view} receivedAt={receivedAt} reconnecting={reconnecting} send={send} />
       )}
       {reconnecting && <ReconnectOverlay onLeave={leave} />}
-    </div>
-  )
-}
-
-const trainingCrate: CrateView = {
-  id: 0, position: CRATES[0].position, carrier: null, loaded: false, expectedSeal: "Square", kg: 12,
-  arrived: true, destination: null, check: "none",
-}
-
-export function PracticeScreen({ exit, paused, openSettings }: {
-  exit: () => void
-  paused: boolean
-  openSettings: () => void
-}) {
-  const avatar = useRef<Point>({ x: -2.9, z: -1.65 })
-  const [position, setPosition] = useState(avatar.current)
-  const [carrying, setCarrying] = useState(false)
-  const [done, setDone] = useState(false)
-  const nearby = within(position, carrying ? WEIGHHOUSE : trainingCrate.position)
-  const interact = () => {
-    if (!nearby || done) return
-    if (carrying) setDone(true)
-    else setCarrying(true)
-  }
-  const choice: ContextChoice | null = nearby && !done
-    ? carrying ? { verb: "Inspect seal", icon: "scale" } : { verb: "Pick up", icon: "hand" }
-    : null
-
-  return (
-    <div className="shift-root">
-      <WorldBoard
-        active={!done && !paused} onPosition={setPosition} interact={interact}
-        advance={(mask, ms) => {
-          avatar.current = step(avatar.current, mask, ms)
-          return {
-            ownSlot: 0, players: [{ slot: 0, position: avatar.current }],
-            crates: [{ ...trainingCrate, carrier: carrying ? 0 : null }],
-          }
-        }}
-        overlay={
-          <TopHud
-            left={<>
-              <div className="pill"><Icon name="practice" /><span>Practice</span></div>
-              <button type="button" className="pill" onClick={exit}>Back to rooms</button>
-            </>}
-            right={<><FullscreenButton /><SettingsButton onPress={openSettings} /></>}
-            banner={<RotateHint />} />
-        }
-        info={<>
-          <Objective text={done
-            ? "Crate verified. You matched the square seal. In a shift, load verified crates at a pier. In a Port shift each order names its pier, and a quick check is faster but skips the seal"
-            : carrying ? "Carry the crate to the Weighhouse and inspect its seal"
-              : "Move to the crate at the Warehouse, then pick it up"} />
-          {(carrying || done) && <HeldCrate crate={trainingCrate} seal="Square" verified={done} />}
-        </>}
-        side={done
-          ? <button type="button" className="primary context-action" onClick={exit}>
-            <Icon name="check" size={26} /><span className="verb">Back to rooms</span>
-          </button>
-          : <ContextAction choice={choice} pending={false} blocked={paused} onPress={interact} />} />
     </div>
   )
 }

@@ -28,7 +28,7 @@ initSettings()
 if (new URLSearchParams(location.search).has("stats")) void import("./dev-stats")
 
 const GameScreen = lazy(() => import("./play").then((module) => ({ default: module.GameScreen })))
-const PracticeScreen = lazy(() => import("./play").then((module) => ({ default: module.PracticeScreen })))
+const PracticeScreen = lazy(() => import("./practice-screen").then((module) => ({ default: module.PracticeScreen })))
 
 type Session = { room: Room; movement: MovementSession }
 type View = { value: RoomView; receivedAt: number }
@@ -84,7 +84,7 @@ function Landing({ busy, error, name, setName, open, practice }: {
           </div>
         </form>
         <button className="quiet" type="button" onClick={practice} disabled={busy}>
-          <Icon name="practice" />Try solo practice
+          <Icon name="practice" />Try solo practice · 7 tasks
         </button>
         {busy && <p className="notice" role="status">Connecting to the room…</p>}
         {error && <p className="notice warning" role="alert">{error}</p>}

@@ -86,14 +86,16 @@ The host can set bot difficulty to Easy, Normal or Hard in the lobby. Difficulty
 | --- | --- | --- |
 | Landing | The market, the length of a round, and what is at stake | Creates or joins a room, or starts solo practice |
 | Lobby | Room code, share link, map layout, colored roster and start conditions | Shares the link, marks ready, and starts when the crew is ready. The host can change layout and bot fill. |
-| Practice | A single crate and a clear next step | Moves to the crate, carries it to the Weighhouse, and inspects its seal |
+| Practice | Seven guided tasks on Compact | Choose a Warehouse order, weigh, load, cast, sort, unload and land the catch |
 | Shift | Private role, departure time, cargo progress, and a contextual action | Moves, handles cargo, shares a finding, or calls the audit |
 | Audit | Shared evidence and a choice between two piers | Votes and waits for the result |
 | Results | Winner, cause, actual contributions, and the Smuggler reveal | Plays again with the same group or leaves |
 
 In shifts, follow the dotted trail to the next station. It bends around stalls and water and disappears in reach. At a sorting stall press E or tap Sort orders. When multiple jobs are enabled, open Jobs with empty hands to choose a route. The board shows downtime and the player's contributions. It does not pause the clock or claim a station. A delivery can suggest nearby fishing or unloading. The player can keep taking orders instead.
 
-Practice teaches the first action through interaction. The in-round objective stays visible at the map. Keep control prompts contextual and available in both keyboard and touch layouts. If a device loses connectivity, use a clear reconnection state and restore the player's server state once it returns. The [storyboard](../storyboard/index.html) separately explores a shape-matching onboarding prompt and two scripted result branches. [Onboarding for Games](https://developer.apple.com/app-store/onboarding-for-games/)
+Solo practice is local. Follow the route and tap the action or press E. Choose either pier at the Warehouse. The scale, loading and unloading require staying nearby for three seconds. The line can be left unattended while sorting and unloading. A wrong tray allows another attempt. The completion screen offers a replay with the opposite suggested route. Practice has no adversary, quota, carry expiry, saved progression or match credit. It teaches the Working Harbor stations in a fixed order. Live jobs can be done in parallel and in any order the cargo rules permit.
+
+The in-round objective stays visible at the map. Keep control prompts contextual and available in both keyboard and touch layouts. If a device loses connectivity, use a clear reconnection state and restore the player's server state once it returns. The [storyboard](../storyboard/index.html) separately explores a shape-matching onboarding prompt and two scripted result branches. [Onboarding for Games](https://developer.apple.com/app-store/onboarding-for-games/)
 
 ## Controls and display
 
