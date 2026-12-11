@@ -8,6 +8,12 @@ import { type Seal } from "../shared/world"
  * or pass `title` to expose a text alternative.
  */
 const paths = {
+  fish: (
+    <>
+      <path d="M6 12C9 5 16 4 22 12C16 20 9 19 6 12L2 8v8l4-4M11 7l-1-3 6 2" />
+      <circle cx="17" cy="11" r=".8" fill="currentColor" />
+    </>
+  ),
   crate: (
     <>
       <rect x="3.5" y="6" width="17" height="13" rx="1.5" />

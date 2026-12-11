@@ -55,6 +55,18 @@ export function dockActivity(view: RoomView, receivedAt: number): [DockCue, Dock
   return [unload, fishing]
 }
 
+function cargoTarget(view: RoomView, layout: MarketLayout, position: Point): TaskTarget | null {
+  const offers = view.warehouseOffers
+  const count = offers ? offers.west + offers.east : view.warehouseStock ?? 0
+  if (count > 0) return { point: layout.warehouse, label: "Collect at Warehouse" }
+  let nearest: Point | null = null
+  for (const crate of view.crates) {
+    if (crate.arrived && !crate.loaded && crate.carrier === null &&
+      (!nearest || distance(position, crate.position) < distance(position, nearest))) nearest = crate.position
+  }
+  return nearest ? { point: nearest, label: "Pick up a crate" } : null
+}
+
 export function nextTask(view: RoomView, layout: MarketLayout, position: Point): TaskTarget | null {
   if (view.phase !== "shift" || view.me.job || view.dockWork?.unload.by === view.me.slot) return null
   if (view.me.carry === null) {
@@ -66,13 +78,8 @@ export function nextTask(view: RoomView, layout: MarketLayout, position: Point):
     }) : []
     const nearby = dockTargets.find((target) => within(position, target.point))
     if (nearby) return nearby
-    if ((view.warehouseStock ?? 0) > 0) return { point: layout.warehouse, label: "Collect at Warehouse" }
-    let nearest: Point | null = null
-    for (const crate of view.crates) {
-      if (crate.arrived && !crate.loaded && crate.carrier === null &&
-        (!nearest || distance(position, crate.position) < distance(position, nearest))) nearest = crate.position
-    }
-    if (nearest) return { point: nearest, label: "Pick up a crate" }
+    const cargo = cargoTarget(view, layout, position)
+    if (cargo) return cargo
     return dockTargets.sort((a, b) => distance(position, a.point) - distance(position, b.point))[0] ?? null
   }
   if (!view.me.verified) {
@@ -103,4 +110,49 @@ export function dispatchOrder(view: Pick<RoomView, "warehouseOffers" | "closedPi
     pier, count, status, priority,
     action: pier === "west" ? "collectWest" as const : "collectEast" as const,
   }
+}
+
+export type JobCard = TaskTarget & {
+  id: "cargo" | "sort" | "fishing" | "unload" | "west" | "east"
+  icon: "crate" | "stamp" | "boat" | "lantern" | "fish"
+  detail: string
+  ms?: number
+}
+
+/** Public station state only. Picking a route is private and never reserves the job. */
+export function jobCards(view: RoomView, layout: MarketLayout, position: Point): JobCard[] {
+  if (view.phase !== "shift" || view.me.job || view.me.carry !== null || view.dockWork?.unload.by === view.me.slot) return []
+  const cargo = cargoTarget(view, layout, position)
+  const cards: JobCard[] = [
+    { id: "cargo", icon: "crate", label: "Cargo", point: layout.warehouse, ...cargo,
+      detail: cargo ? "Weigh, then deliver to the pier" : "No free orders", blocked: !cargo },
+  ]
+  if (view.sorting) {
+    const pier = view.sorting.destination
+    const ms = view.preparedMs[pier]
+    const blocked = pier === view.closedPier || view.jammedMs[pierStation(pier)] > 0
+    cards.push({ id: "sort", label: "Sort at west stall", point: layout.stamps.west, icon: "stamp",
+      detail: pierLabel(pier) + (blocked ? " unavailable" : ms ? " ready" : " · Speed up loading"),
+      blocked: blocked || ms > 0, ms })
+  }
+  const work = view.dockWork
+  if (work) {
+    const points = dockWorkPoints(layout)
+    const fishing = dockAction(work, "fishing")
+    const unload = dockAction(work, "unload")
+    cards.push({ id: "fishing", point: points.fishing, label: fishing?.verb ?? "Fishing", icon: "fish",
+      detail: { available: "East · Cast and come back", waiting: "Waiting for a bite", ready: "East · A fish is biting!", resting: "Next cast" }[work.fishing.state],
+      blocked: !fishing, ms: work.fishing.ms })
+    cards.push({ id: "unload", point: points.unload, label: "Unload boat", icon: "boat",
+      detail: { available: "West · Stay for 3 seconds", working: "In progress", resting: "Next boat" }[work.unload.state],
+      blocked: !unload, ms: work.unload.ms })
+  }
+  if (view.jobs !== "standard") {
+    for (const pier of PIERS_LIST) {
+      if (view.preparedMs[pier] || view.closedPier === pier || view.jammedMs[pierStation(pier)]) continue
+      cards.push({ id: pier, label: "Prepare " + pierLabel(pier), icon: "lantern", point: layout.piers[pier],
+        detail: "3 seconds · Fast loads for 40s" })
+    }
+  }
+  return cards
 }

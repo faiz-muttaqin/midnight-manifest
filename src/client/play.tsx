@@ -1,3 +1,4 @@
+import { JobBoard } from "./ui/job-board"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { type ClaimRequest, type CrateView, type Interaction, type RoomView, type SortRequest } from "../shared/protocol"
 import {
@@ -16,7 +17,7 @@ import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
 import { Modal } from "./ui/modal"
-import { dispatchOrder, dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
+import { jobCards, type JobCard, dispatchOrder, dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
 import { dockWorkPoints } from "../shared/harbor-work"
 
 type Choice = ContextChoice & { action: Interaction }
@@ -154,7 +155,24 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const tickets = action?.action === "collect" && view.warehouseOffers
     ? PIERS_LIST.map(pier => dispatchOrder(view, pier)) : []
   const suggested = tickets.filter(ticket => ticket.count > 0).sort((a, b) => b.priority - a.priority || b.count - a.count)[0]
-  const target = nextTask(view, layout, position)
+  const [jobsOpen, setJobsOpen] = useState(false)
+  const [pin, setPin] = useState<JobCard["id"] | null>(null)
+  const lastDelivery = useRef(view.me.deliveries)
+  const cards = jobCards(view, layout, position)
+  const pinned = cards.find(card => card.id === pin && !card.blocked)
+  const target = pinned ?? nextTask(view, layout, position) ?? cards.find(card => !card.blocked) ?? null
+  const showJobs = cards.length > 1
+  useEffect(() => {
+    if (!showJobs || reconnecting) setJobsOpen(false)
+    if (pin && !pinned) setPin(null)
+    // Suggest one nearby side job after delivery. It never blocks another cargo run.
+    if (lastDelivery.current < view.me.deliveries) {
+      const nearby = cards.find(card => !card.blocked && (card.id === "fishing" || card.id === "unload") &&
+        within(position, card.point, 5))
+      if (nearby) setPin(nearby.id)
+    }
+    lastDelivery.current = view.me.deliveries
+  }, [showJobs, reconnecting, pin, pinned?.id, view.me.deliveries])
   const dockCues = dockActivity(view, receivedAt)
   const progress = workProgress(view, layout, receivedAt)
   const quickCheck = view.scale === "checks" && view.phase === "shift" && !view.me.job && view.me.carry !== null &&
@@ -165,7 +183,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
   const shared = Boolean(found && view.evidence.some((item) => item.crate === found.crate && item.pier === found.pier))
   const evidenceCount = view.evidence.length + (found && !shared ? 1 : 0) + (view.auditReport ? 1 : 0)
   const canAct = view.phase === "shift" && !reconnecting
-  const active = canAct && !paused && !evidenceOpen && reveal === null && sortingId === null
+  const active = canAct && !paused && !evidenceOpen && !jobsOpen && reveal === null && sortingId === null
   const atSorting = view.jobs === "sorting" && view.me.carry === null &&
     within(position, getLayout(view.layout).stamps.west)
   useEffect(() => {
@@ -175,8 +193,19 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
     if (sortingId && notice) setSortFeedback(notice.text)
   }, [notice?.id])
 
+  const canSort = atSorting && view.sorting && !view.me.job && !action && cards.some(card => card.id === "sort" && !card.blocked)
+  const prompt: ContextChoice | null = canSort ? { verb: "Sort orders", icon: "stamp" }
+    : suggested ? { verb: "Take " + pierLabel(suggested.pier) + " order", icon: "crate" }
+    : tickets.length ? null : action
   const interact = (choice = tickets.length ? suggested?.action : action?.action) => {
-    if (!choice || !active || guard.current) return
+    if (!active || guard.current) return
+    if (canSort && view.sorting) {
+      setSortFeedback("")
+      setSortingId(view.sorting.id)
+      setPin(null)
+      return
+    }
+    if (!choice) return
     begin()
     send("interact", choice)
   }
@@ -237,18 +266,23 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <Toast notice={notice} />
         </>}
         info={<>
-          {tickets.length ? (
-            <div className="dispatch-tickets" role="group" aria-label="Warehouse orders">
-              {tickets.map(ticket => (
-                <button key={ticket.pier} type="button" disabled={!active || pending || !ticket.count}
-                  data-pier={ticket.pier} data-suggested={suggested === ticket}
-                  onClick={() => interact(ticket.action)}>
-                  <strong>{ticket.pier === "west" ? "← West" : "East →"} ×{ticket.count}</strong>
-                  <small>{ticket.count ? ticket.status : "Out of stock"}</small>
-                </button>
-              ))}
-            </div>
-          ) : <Objective text={objectiveFor(view, target?.label)} />}
+          <div className="job-guide">
+            {showJobs && <button type="button" className="choose-job" aria-label="Choose a job" aria-haspopup="dialog"
+              disabled={!active} onClick={() => setJobsOpen(true)}><Icon name={view.dockWork?.fishing.state === "ready" ? "fish" : "practice"} />
+              {view.dockWork?.fishing.state === "ready" ? "Bite!" : "Jobs"}</button>}
+            {tickets.length ? (
+              <div className="dispatch-tickets" role="group" aria-label="Warehouse orders">
+                {tickets.map(ticket => (
+                  <button key={ticket.pier} type="button" disabled={!active || pending || !ticket.count}
+                    data-pier={ticket.pier} data-suggested={suggested === ticket}
+                    onClick={() => interact(ticket.action)}>
+                    <strong>{ticket.pier === "west" ? "← West" : "East →"} ×{ticket.count}</strong>
+                    <small>{ticket.count ? ticket.status : "Out of stock"}</small>
+                  </button>
+                ))}
+              </div>
+            ) : <Objective text={objectiveFor(view, target?.label)} />}
+          </div>
           {view.scale === "checks" && <ScaleLog log={view.scaleLog} names={names} />}
           {held && view.me.carrySeal && (
             <HeldCrate crate={held} seal={view.me.carrySeal} verified={view.me.verified}
@@ -257,12 +291,6 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           )}
         </>}
         side={<>
-          {atSorting && view.sorting && (
-            <button type="button" className="secondary sort-open" disabled={!canAct || paused || !!view.me.job}
-              onClick={() => { setSortFeedback(""); setSortingId(view.sorting!.id) }}>
-              <Icon name="crate" />Sort orders
-            </button>
-          )}
           <EvidenceButton count={evidenceCount} attention={Boolean(found && !shared)}
             onPress={() => setEvidenceOpen(true)} />
           {quickCheck && (
@@ -271,9 +299,12 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               <Icon name="scale" size={20} /><span>Quick check (1 s)</span>
             </button>
           )}
-          <ContextAction choice={suggested ? { verb: "Take " + pierLabel(suggested.pier) + " order", icon: "crate" } : tickets.length ? null : action} working={!!view.me.job || view.dockWork?.unload.by === view.me.slot} pending={pending} blocked={!active} onPress={() => interact()} />
+          <ContextAction choice={prompt}
+            working={!!view.me.job || view.dockWork?.unload.by === view.me.slot} pending={pending} blocked={!active} onPress={() => interact()} />
         </>} />
 
+      {jobsOpen && showJobs && <JobBoard cards={cards} view={view} receivedAt={receivedAt}
+        close={() => setJobsOpen(false)} choose={card => { setPin(card.id); setJobsOpen(false) }} />}
       {sortingId && view.sorting && view.sorting.id === sortingId && (
         <Modal className="sheet sorting-sheet" labelledBy="sorting-title" onClose={() => setSortingId(null)}>
           <div className="sheet-body">
