@@ -742,6 +742,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .banner.prepared { border-style: solid; border-color: #7fc9a2; background: #173f35f2; color: #e9fff2; }
 
 /* G0: manifest order tag on the held crate, and the cargo wave countdown. */
+.held-chip .dest-tag > span { display: inline; }
 .dest-tag { display: block; margin-top: 2px; font-weight: 700; color: #fff3d8; }
 .pill.wave-pill[data-soon="true"] { border-color: var(--gold); animation: wave-pulse 1.2s ease-in-out infinite; }
 @keyframes wave-pulse { 50% { background: #3a3318f2; } }
@@ -992,4 +993,24 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   .hud-top .dock-work-count { display: none; }
   .dispatch-tickets { min-width: 0; }
   .dispatch-tickets button { font-size: .8rem; padding: 3px; }
+}
+
+.lesson-dots { display: flex; gap: 4px; }
+.lesson-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #78938e; }
+.lesson-dots i[data-complete="true"] { background: var(--jade); }
+.lesson-dots i[data-current="true"] { border: 3px solid var(--gold); }
+.practice-result { margin: auto; width: min(520px, 94vw); max-height: 94dvh; overflow: auto; border-radius: 18px; }
+.practice-result .result { --pad: 22px; display: grid; gap: 14px; margin: 0; animation: arrive .32s ease-out; }
+.practice-result h2 { color: var(--jade); font-size: 2.6rem; }
+.practice-awards { display: flex; flex-wrap: wrap; gap: 10px; color: var(--gold); }
+.practice-awards span { display: inline-flex; gap: 4px; align-items: center; font-size: .85rem; }
+@media (max-width: 575px) {
+  .lesson-dots { display: none; }
+  .practice-steps { font-size: .8rem; }
+}
+@media (max-height: 450px) {
+  .practice-result .result { --pad: 14px; gap: 8px; }
+  .practice-result h2 { font-size: 1.8rem; }
+  .practice-result .result-art { height: 68px; }
+  .sorting-sheet .sheet-body { padding: 10px; gap: 6px; }
 }
