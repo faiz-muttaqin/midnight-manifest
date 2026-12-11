@@ -16,7 +16,7 @@ import { AuditSheet, EvidenceSheet } from "./ui/sheets"
 import { type Notice } from "./ui/types"
 import { WorldBoard } from "./world-board"
 import { Modal } from "./ui/modal"
-import { dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
+import { dispatchOrder, dockActivity, dockAction, nextTask, workProgress } from "./task-guide"
 import { dockWorkPoints } from "../shared/harbor-work"
 
 type Choice = ContextChoice & { action: Interaction }
@@ -151,6 +151,9 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
 
   const layout = getLayout(view.layout)
   const action = nearbyAction(view, position)
+  const tickets = action?.action === "collect" && view.warehouseOffers
+    ? PIERS_LIST.map(pier => dispatchOrder(view, pier)) : []
+  const suggested = tickets.filter(ticket => ticket.count > 0).sort((a, b) => b.priority - a.priority || b.count - a.count)[0]
   const target = nextTask(view, layout, position)
   const dockCues = dockActivity(view, receivedAt)
   const progress = workProgress(view, layout, receivedAt)
@@ -172,10 +175,10 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
     if (sortingId && notice) setSortFeedback(notice.text)
   }, [notice?.id])
 
-  const interact = () => {
-    if (!action || !canAct || guard.current) return
+  const interact = (choice = tickets.length ? suggested?.action : action?.action) => {
+    if (!choice || !active || guard.current) return
     begin()
-    send("interact", action.action)
+    send("interact", choice)
   }
 
   return (
@@ -191,7 +194,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           uncheckedCarry: canAct && held !== null && !view.me.verified,
           tide: view.tide && { pier: view.tide.pier, stage: view.tide.stage },
         })}
-        onPosition={setPosition} interact={interact}
+        onPosition={setPosition} interact={() => interact()}
         overlay={<>
           <TopHud
             left={<>
@@ -234,7 +237,18 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
           <Toast notice={notice} />
         </>}
         info={<>
-          <Objective text={objectiveFor(view, target?.label)} />
+          {tickets.length ? (
+            <div className="dispatch-tickets" role="group" aria-label="Warehouse orders">
+              {tickets.map(ticket => (
+                <button key={ticket.pier} type="button" disabled={!active || pending || !ticket.count}
+                  data-pier={ticket.pier} data-suggested={suggested === ticket}
+                  onClick={() => interact(ticket.action)}>
+                  <strong>{ticket.pier === "west" ? "← West" : "East →"} ×{ticket.count}</strong>
+                  <small>{ticket.count ? ticket.status : "Out of stock"}</small>
+                </button>
+              ))}
+            </div>
+          ) : <Objective text={objectiveFor(view, target?.label)} />}
           {view.scale === "checks" && <ScaleLog log={view.scaleLog} names={names} />}
           {held && view.me.carrySeal && (
             <HeldCrate crate={held} seal={view.me.carrySeal} verified={view.me.verified}
@@ -257,7 +271,7 @@ export function GameScreen({ view, receivedAt, movement, notice, reconnecting, p
               <Icon name="scale" size={20} /><span>Quick check (1 s)</span>
             </button>
           )}
-          <ContextAction choice={action} working={!!view.me.job || view.dockWork?.unload.by === view.me.slot} pending={pending} blocked={!canAct || paused} onPress={interact} />
+          <ContextAction choice={suggested ? { verb: "Take " + pierLabel(suggested.pier) + " order", icon: "crate" } : tickets.length ? null : action} working={!!view.me.job || view.dockWork?.unload.by === view.me.slot} pending={pending} blocked={!active} onPress={() => interact()} />
         </>} />
 
       {sortingId && view.sorting && view.sorting.id === sortingId && (

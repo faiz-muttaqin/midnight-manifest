@@ -1,11 +1,12 @@
+import { matchesPreset, presetIds, type Preset } from "../shared/presets"
 import { InAppSelect } from "./ui/in-app-select"
 import { lazy, Suspense, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { type Room } from "@colyseus/sdk"
 import art from "../../storyboard/assets/floating-market.webp"
 import {
-  ARRIVALS, CARGO_PROFILES, FLOWS, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SABOTAGES, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
-  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type SabotageId, type ScaleId, type HarbourId, type FlowId,
+  ARRIVALS, CARGO_PROFILES, HARBOURS, INVESTIGATIONS, JOBS, ORDERS, SABOTAGES, SCALES, MARKET_LAYOUTS, MAX_PLAYERS, cargoCount, getLayout,
+  type ArrivalId, type CargoProfileId, type InvestigationId, type JobsId, type LayoutId, type OrdersId, type SabotageId, type ScaleId, type HarbourId,
 } from "../shared/world"
 import {
   BOT_DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE, displayName, type BotDifficulty, type ClaimAck, type RoomView,
@@ -96,13 +97,14 @@ function Lobby({ view, notice, reconnecting, send }: {
   view: RoomView
   notice: Notice | null
   reconnecting: boolean
-  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId | FlowId) => void
+  send: (action: string, payload?: boolean | LayoutId | BotDifficulty | CargoProfileId | InvestigationId | JobsId | ArrivalId | OrdersId | ScaleId | SabotageId | HarbourId | Preset) => void
 }) {
   const [copy, setCopy] = useState("")
   const invited = new URL(window.location.href)
   invited.searchParams.set("room", view.code)
   const ready = view.players.find((player) => player.slot === view.me.slot)?.ready
   const isHost = view.me.slot === view.host
+  const preset = presetIds.find(id => matchesPreset({ ...view, harborWork: !!view.dockWork }, id))
   const canStart = view.players.length >= view.minimumPlayers && view.players.every((player) => player.ready && player.online)
   // The host's own Ready is implied by pressing Start, so a solo host needs one tap.
   const othersReady = view.players.length >= view.minimumPlayers && view.players.every((player) =>
@@ -159,21 +161,20 @@ function Lobby({ view, notice, reconnecting, send }: {
         </ul>
         {isHost && (
           <div className="lobby-options">
-            <h3 className="lobby-options-title">Set up your shift</h3>
-            <label htmlFor="shift-flow">Shift</label>
-            <InAppSelect id="shift-flow" value={view.flow} disabled={reconnecting} aria-describedby="flow-description"
-              onChange={(value) => {
-                const variant = FLOWS.find((id) => id === value)
-                if (variant) send("flow", variant)
-              }}>
-              <option value="classic">Standard shift</option>
-              <option value="port">Port shift</option>
-            </InAppSelect>
-            <p id="flow-description" className="field-hint">
-              {"Choosing a shift sets the options below to its preset. You can still change any of them. "}
-              {view.flow === "classic" ? "Standard: the ship leaves the moment the last crate is loaded."
-                : "Port shift: the shift runs to departure, orders keep arriving, and the Crew needs a quota of verified orders. Smuggled crates count against it."}
-            </p>
+            <h3 className="lobby-options-title">Choose your shift {!preset && "· Custom"}</h3>
+            <div className="shift-presets">
+              {presetIds.map(id => (
+                <button type="button" key={id} disabled={reconnecting} aria-pressed={preset === id}
+                  onClick={() => send("flow", id)}>
+                  <Icon name={id === "working" ? "boat" : id === "port" ? "scale" : "crate"} />
+                  <span>{id === "working" ? "Working Harbor" : id === "port" ? "Port shift" : "Standard"}
+                    <small>{id === "working" ? "6 min · Dispatch, sort, fish & unload"
+                      : id === "port" ? "6 min · Fill the order quota" : "Sprint · Load every crate"}</small>
+                  </span>
+                  {preset === id && <Icon name="check" />}
+                </button>
+              ))}
+            </div>
             <label htmlFor="market-layout">Map layout</label>
             <InAppSelect id="market-layout" value={view.layout} disabled={reconnecting}
               onChange={(value) => {
@@ -182,6 +183,9 @@ function Lobby({ view, notice, reconnecting, send }: {
               }}>
               {MARKET_LAYOUTS.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
             </InAppSelect>
+            <details className="lobby-advanced">
+              <summary>More shift options <span>Customize tasks and rules</span></summary>
+              <div className="lobby-advanced-fields">
             <label htmlFor="jobs">Jobs</label>
             <InAppSelect id="jobs" value={view.jobs} disabled={reconnecting} aria-describedby="jobs-description"
               onChange={(value) => {
@@ -219,9 +223,6 @@ function Lobby({ view, notice, reconnecting, send }: {
               Harbor work (experiment)
             </label>
             {view.dockWork && <p className="field-hint">Fish and unload boats alongside the cargo shift.</p>}
-            <details className="lobby-advanced">
-              <summary>More shift options <span>Customize tasks and rules</span></summary>
-              <div className="lobby-advanced-fields">
             <label htmlFor="cargo-profile">Cargo</label>
             <InAppSelect id="cargo-profile" value={view.cargoProfile} disabled={reconnecting} aria-describedby="cargo-description"
               onChange={(value) => {
@@ -304,8 +305,6 @@ function Lobby({ view, notice, reconnecting, send }: {
               {view.investigation === "M0" ? "Once evidence is shared, anyone can call one pier vote."
                 : "Once evidence is shared, anyone can call one meeting: 45 s discussion, 15 s vote."}
             </p>
-              </div>
-            </details>
             <label className="bot-option">
               <input type="checkbox" checked={view.fillWithBots} disabled={reconnecting}
                 onChange={(event) => send("bots", event.currentTarget.checked)} />
@@ -324,8 +323,11 @@ function Lobby({ view, notice, reconnecting, send }: {
               </InAppSelect>
               <p id="bot-difficulty-description" className="field-hint">Changes how quickly bots act at stations and vote.</p>
             </>}
+              </div>
+            </details>
           </div>
         )}
+        {!isHost && preset === "working" && <strong>Working Harbor</strong>}
         {!isHost && view.dockWork && <p>Harbor work · Fishing and boat unloading</p>}
         {!isHost && view.fillWithBots && <p>Bot difficulty · {view.botDifficulty}</p>}
         {!isHost && (view.flow === "port"

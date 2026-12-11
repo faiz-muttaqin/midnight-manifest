@@ -291,3 +291,32 @@ test("Warehouse pickup: bots can collect orders through the normal station inter
     assert.ok(room.port.served > 0, "bots should collect, check and load orders")
     assert.ok(room.viewFor(me).warehouseStock >= 0)
   }))
+
+test("Dispatch tickets respect per-seat holds, distance, competition and destination", () =>
+  withShift({ arrival: "warehouse", orders: "manifest" }, (room, me) => {
+    const other = [...room.players.values()].find((player: Sim) => player !== me) as Sim
+    const collect = (seat: Sim, action: string) => {
+      seat.actedAt = -Infinity
+      room.interact(seat, action, () => {})
+    }
+    assert.deepEqual(room.viewFor(me).warehouseOffers, { west: 2, east: 1 })
+    collect(me, "collectEast")
+    assert.equal(me.carry, null, "too far away")
+    me.position = other.position = room.layout.warehouse
+    collect(me, "collectEast")
+    assert.equal(me.carry, 1)
+    collect(me, "collectWest")
+    assert.equal(me.carry, 1, "hands full")
+    collect(other, "collectEast")
+    assert.equal(other.carry, null, "a sold-out ticket never substitutes the other pier")
+    room.releaseCargo(me, true)
+    me.pickupHold = { crate: 1, until: room.time + 12000 }
+    assert.deepEqual(room.viewFor(me).warehouseOffers, { west: 2, east: 0 })
+    assert.deepEqual(room.viewFor(other).warehouseOffers, { west: 2, east: 1 })
+    collect(me, "collectEast")
+    assert.equal(me.carry, null)
+    collect(other, "collectEast")
+    assert.equal(other.carry, 1)
+    collect(me, "collectWest")
+    assert.equal(me.carry, 0)
+  }))
