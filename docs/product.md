@@ -91,6 +91,8 @@ The host can set bot difficulty to Easy, Normal or Hard in the lobby. Difficulty
 | Audit | Shared evidence and a choice between two piers | Votes and waits for the result |
 | Results | Winner, cause, actual contributions, and the Smuggler reveal | Plays again with the same group or leaves |
 
+In shifts, follow the dotted trail to the next station. It bends around stalls and water and disappears in reach. At a sorting stall press E or tap Sort orders. When multiple jobs are enabled, open Jobs with empty hands to choose a route. The board shows downtime and the player's contributions. It does not pause the clock or claim a station. A delivery can suggest nearby fishing or unloading. The player can keep taking orders instead.
+
 Practice teaches the first action through interaction. The in-round objective stays visible at the map. Keep control prompts contextual and available in both keyboard and touch layouts. If a device loses connectivity, use a clear reconnection state and restore the player's server state once it returns. The [storyboard](../storyboard/index.html) separately explores a shape-matching onboarding prompt and two scripted result branches. [Onboarding for Games](https://developer.apple.com/app-store/onboarding-for-games/)
 
 ## Controls and display

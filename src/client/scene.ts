@@ -1,3 +1,4 @@
+import { routeTo } from "./route"
 import {
   AmbientLight, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PerspectiveCamera,
@@ -286,6 +287,9 @@ export class MarketScene {
   private clock = 0
   private projected = new Vector3()
   private loading = new Map<number, { from: Point; to: Point; started: number }>()
+  private trail = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  private line = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
+  private route?: { from: Point; to: Point; path: Point[] }
   private taskArrow: HTMLSpanElement
   private workRing: HTMLSpanElement
   private unchecked: HTMLSpanElement
@@ -345,7 +349,11 @@ export class MarketScene {
     this.closed = { west: this.makeBarrier(piers.west), east: this.makeBarrier(piers.east) }
     this.tideMarks = { west: this.makeTideMark(piers.west), east: this.makeTideMark(piers.east) }
     this.jamMarks = Object.fromEntries(STATIONS.map((station) => [station, this.makeJamMark(stationPoint(layout, station))])) as Record<StationId, Group>
-    this.addLabel("Warehouse", warehouse)
+    this.trail.classList.add("task-trail")
+    this.trail.setAttribute("aria-hidden", "true")
+    this.trail.append(this.line)
+    this.container.append(this.trail)
+    this.addLabel("Warehouse", { x: warehouse.x, z: warehouse.z + 1.8 })
     if (layout.id === "canals") {
       this.addLabel("Canal Walk", { x: 0, z: 2.75 }, "map-label minor")
       this.addLabel("North Crossing", { x: 0, z: -4.55 }, "map-label minor")
@@ -468,11 +476,29 @@ export class MarketScene {
     const topEdge = this.insets.top + 22
     const bottomEdge = Math.max(topEdge, this.size.height - this.insets.bottom - 22)
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-    this.taskArrow.hidden = !target
+    const guiding = own && target && !within(own, target.point)
+    this.taskArrow.hidden = !guiding
+    if (!guiding && this.route) {
+      this.route = undefined
+      this.line.removeAttribute("points")
+    }
     this.workRing.hidden = !work
     this.unchecked.hidden = !own || !frame.uncheckedCarry || !!work
-    if (target) {
-      const { left, top } = this.screen(target.point.x, 1.2, target.point.z)
+    if (guiding) {
+      if (!this.route || !within(own, this.route.from, .12) || !within(target.point, this.route.to, .01)) {
+        this.route = { from: own, to: target.point, path: routeTo(own, target.point, this.layout) }
+      }
+      const path = this.route.path
+      // Start beyond the gold ring to leave the controlled character clear.
+      const first = path[0] ?? target.point
+      const dx = first.x - own.x, dz = first.z - own.z
+      const skip = Math.min(1, (dz < 0 ? 1.25 : .62) / Math.hypot(dx, dz))
+      const points = [{ x: own.x + dx * skip, z: own.z + dz * skip }, ...path].map(p => {
+        const { left, top } = this.screen(p.x, .065, p.z)
+        return Math.round(left) + "," + Math.round(top)
+      }).join(" ")
+      if (this.line.getAttribute("points") !== points) this.line.setAttribute("points", points)
+      const { left, top } = this.screen(first.x, path.length > 1 ? .4 : 1.2, first.z)
       const x = clamp(left, 22, this.size.width - 22)
       const y = clamp(top, topEdge, bottomEdge)
       this.placeCue(this.taskArrow, x, y)
@@ -495,7 +521,11 @@ export class MarketScene {
       const { left, top } = this.screen(marker.point.x, .95, marker.point.z)
       marker.label.hidden = left < 45 || left > this.size.width - 45 || top < topEdge || top > bottomEdge
       if (marker.label.hidden) continue
-      this.placeCue(marker.label, left, top)
+      // Keep station badges above the player's head and away from the active route arrow.
+      const nearby = own && within(own, marker.point)
+      if (nearby || target && within(target.point, marker.point, .1)) {
+        this.placeCue(marker.label, left, Math.max(topEdge, top - 42))
+      } else this.placeCue(marker.label, left, top)
       if (marker.name.textContent !== cue.label) marker.name.textContent = cue.label
       marker.label.dataset.ready = String(cue.ready)
       if (cue.end !== undefined && cue.duration) {
@@ -579,11 +609,14 @@ export class MarketScene {
           if (top < highest) [side, top] = [side || "up", highest]
           else if (top > lowest && lowest > highest) [side, top] = [side || "down", lowest]
           // Several labels can wait at the same edge: stack them instead of printing over each other.
-          while (side && top < lowest && overlaps(taken, left, top, entry)) top += entry.height + 3
+          const direction = top >= lowest ? -1 : 1
+          while (side && top >= highest && top <= lowest && overlaps(taken, left, top, entry)) {
+            top += direction * (entry.height + 3)
+          }
         }
         // Label box, with the CSS anchor at the bottom centre (translate -50%, -115%).
         const box = { left: left - half + 4, right: left + half - 4, top: top - entry.height * 1.15, bottom: top - entry.height * .15 }
-        const show = entry.edge || (box.left >= 0 && box.right <= width && box.top >= clearTop && box.bottom <= height &&
+        const show = entry.edge ? top <= height - this.insets.bottom && box.top >= clearTop : (box.left >= 0 && box.right <= width && box.top >= clearTop && box.bottom <= height &&
           !taken.some((other) => box.left < other.right + 2 && box.right > other.left - 2 &&
             box.top < other.bottom + 2 && box.bottom > other.top - 2))
         const display = show ? "" : "none"
@@ -895,6 +928,7 @@ export class MarketScene {
     })
     this.renderer.dispose()
     this.renderer.domElement.remove()
+    this.trail.remove()
     this.taskArrow.remove()
     this.workRing.remove()
     this.unchecked.remove()

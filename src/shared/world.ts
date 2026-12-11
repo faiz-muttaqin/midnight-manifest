@@ -231,7 +231,7 @@ export const SPAWNS: Point[] = Array.from({ length: MAX_PLAYERS }, (_, slot) => 
 
 export const MOVE = { up: 1, down: 2, left: 4, right: 8 } as const
 const SPEED = 3.7
-const PLAYER_RADIUS = 0.24
+export const PLAYER_RADIUS = 0.24
 export const BOUNDS = { minX: -9.4, maxX: 9.4, minZ: -5.6, maxZ: 5.6 }
 
 export const CRATES: ReadonlyArray<{ seal: Seal; kg: number; position: Point }> = [
