@@ -90,3 +90,17 @@ export function nextTask(view: RoomView, layout: MarketLayout, position: Point):
   const verb = blocked ? "Wait for " : view.jammedMs[pierStation(pier)] > 0 ? "Repair " : "Load at "
   return { point: layout.piers[pier], label: verb + pierLabel(pier), blocked }
 }
+
+/** Prefer a working, prepared pier. Keep the two ticket positions stable as stock changes. */
+export function dispatchOrder(view: Pick<RoomView, "warehouseOffers" | "closedPier" | "jammedMs" | "preparedMs" | "tide" | "jobs">, pier: "west" | "east") {
+  const count = view.warehouseOffers?.[pier] ?? 0
+  const status = view.closedPier === pier ? "Closed"
+    : view.jammedMs[pierStation(pier)] > 0 ? "Jammed"
+    : view.tide?.pier === pier ? "Tide soon"
+    : view.jobs === "standard" || view.preparedMs[pier] > 0 ? "Instant load" : "3s load"
+  const priority = { Closed: 0, Jammed: 1, "Tide soon": 2, "3s load": 3, "Instant load": 4 }[status]
+  return {
+    pier, count, status, priority,
+    action: pier === "west" ? "collectWest" as const : "collectEast" as const,
+  }
+}

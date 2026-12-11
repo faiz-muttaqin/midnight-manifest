@@ -412,3 +412,31 @@ test("1g.3: over many recycles a Port shift orders both piers, one draw per repl
   const east = seen.filter((pier) => pier === "east").length
   assert.ok(east > seen.length * .4 && east < seen.length * .6, `East is 40 to 60% of ${seen.length} replacement orders: ${east}`)
 }))
+
+test("Working Harbor sets one host preset, resets readiness and keeps Port rules through departure", () =>
+  withRoom((room, host) => {
+    const me = [...room.players.values()].find((player: Sim) => !player.bot) as Sim
+    room.configureFlow({ sessionId: "nobody" }, "working")
+    assert.equal(room.harborWork, false)
+    room.toggleReady(host)
+    room.configureFlow(host, "working")
+    assert.equal(me.ready, false)
+    assert.deepEqual([room.flow, room.arrival, room.jobs, room.harbour, room.harborWork],
+      ["port", "warehouse", "sorting", "tide", true])
+    room.configureFlow(host, "port")
+    assert.deepEqual([room.arrival, room.jobs, room.harbour, room.harborWork], ["start", "standard", "none", false])
+    room.configureFlow(host, "working")
+    room.toggleReady(host)
+    room.startRound(host)
+    room.setSimulationInterval()
+    advance(room, INTRO_MS)
+    room.configureFlow(host, "classic")
+    assert.equal(room.flow, "port")
+    assert.ok(room.viewFor(me).dockWork && room.viewFor(me).sorting)
+    assert.ok(room.cargo.every((item: Sim) => !item.arrived))
+    advance(room, 60_000)
+    assert.ok(room.port.served > 0)
+    assert.equal(room.phase, "shift")
+    advance(room, ROUND_MS + 70_000)
+    assert.equal(room.phase, "results")
+  }))

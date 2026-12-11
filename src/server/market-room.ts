@@ -1,3 +1,4 @@
+import { matchesPreset, presetIds, presets } from "../shared/presets"
 import { dockWorkPoints, type DockWorkAction } from "../shared/harbor-work"
 import { HarborWork } from "./harbor-work"
 import { randomBytes, randomInt, randomUUID } from "node:crypto"
@@ -10,7 +11,7 @@ import {
   AUDIT_MS, CARGO_PROFILES, INTERACT_RANGE, CLOSURE_MS, CRATES, DEFAULT_LAYOUT, INTRO_MS, INVESTIGATIONS, MAX_PLAYERS,
   CLAIM_BURST, CLAIM_HISTORY, CLAIM_REFILL_MS, CLAIMS_PER_SEAT,
   JOBS, MEETING_DISCUSSION_MS, MEETING_MS, MEETING_RESULT_MS, MEETING_VOTE_MS, PIERS_LIST, PREPARED_MS, PREP_MS, ROUND_MS,
-  SLOW_LOAD_MS, ARRIVALS, FLOWS, HARBOURS, ORDERS, SCALES, CARRY_MS, CARRY_WARN_MS, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portPace, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
+  SLOW_LOAD_MS, ARRIVALS, HARBOURS, ORDERS, SCALES, CARRY_MS, CARRY_WARN_MS, PORT_RECYCLE_MS, PORT_SCALE_CAPACITY, PORT_SMUGGLED_PENALTY, portGapMs, portPace, portQuota, portSlots, portStartOpen, SCALE_CHECK_MS, FULL_CHECK_MS, QUICK_CHECK_MS, WAVE_AT_MS, TIDE_CLOSE_MS, TIDE_EARLIEST_MS, TIDE_LATEST_MS, TIDE_WARN_MS,
   placesFor, waveOf, type ArrivalId, type FlowId, type HarbourId, type JobsId, type OrdersId, type ScaleId,
   JAM_ACT_MS, JAM_COOLDOWN_MS, JAM_MS, REPAIR_MS, SABOTAGES, SABOTAGE_PLANS, STATIONS, STATION_LABELS,
   pierStation, stationAt, stationPier, stationPoint, type SabotageId, type StationId,
@@ -478,21 +479,15 @@ export class MarketRoom extends Room {
     this.publish()
   }
 
-  /**
-   * The Port shift preset. Choosing it sets every component option to the profile's values, and choosing Standard
-   * puts every option back to its default. Each option can still be changed afterwards, so any one can be compared alone.
-   */
+  /** Apply the complete host selection in one update, including switches back to Port. */
   private configureFlow(client: Client, id: unknown) {
-    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host ||
-      !FLOWS.some((variant) => variant === id) || id === this.flow) return
-    this.flow = id as FlowId
-    if (this.flow === "port") {
-      this.arrival = "start"; this.orders = "manifest"; this.scale = "checks"; this.sabotage = "seals"; this.harbour = "none"
-      this.jobs = "standard"; this.investigation = "M2"
-    } else {
-      this.arrival = "start"; this.orders = "any"; this.scale = "single"; this.sabotage = "seals"; this.harbour = "none"
-      this.investigation = "M0"
-    }
+    if (this.phase !== "lobby" || this.players.get(client.sessionId)?.slot !== this.host) return
+    const preset = presetIds.find(key => key === id)
+    if (!preset || matchesPreset({
+      flow: this.flow, arrival: this.arrival, jobs: this.jobs, scale: this.scale, orders: this.orders,
+      investigation: this.investigation, sabotage: this.sabotage, harbour: this.harbour, harborWork: this.harborWork,
+    }, preset)) return
+    Object.assign(this, presets[preset])
     for (const player of this.players.values()) player.ready = player.bot !== null
     this.publish()
   }
@@ -617,6 +612,11 @@ export class MarketRoom extends Room {
       sorting: this.jobs === "sorting" ? this.sorting : null,
       arrival: this.arrival,
       dockWork: this.harborWork ? this.dockWork.view(me.slot, this.meeting && this.investigation === "M2" ? this.meeting.began : now) : undefined,
+      warehouseOffers: this.arrival === "warehouse" && this.orders === "manifest"
+        ? this.warehouseOrders(me, now).reduce((counts, item) => {
+          if (item.destination) counts[item.destination]++
+          return counts
+        }, { west: 0, east: 0 }) : undefined,
       warehouseStock: this.arrival === "warehouse" ? this.cargo.filter((crate) => !crate.arrived && !crate.loaded).length : undefined,
       orders: this.orders,
       flow: this.flow,
@@ -1045,25 +1045,35 @@ export class MarketRoom extends Room {
     player.movedAt = this.now()
   }
 
+  private warehouseOrders(player: Player, now: number) {
+    return this.cargo.filter(item => !item.arrived && !item.loaded && item.carrier === null &&
+      !(player.pickupHold?.crate === item.id && player.pickupHold.until > now))
+  }
+
   private interact(player: Player, action: unknown, reply: Reply) {
     if (this.phase !== "shift" || this.now() >= this.roundEnd) return
     if (this.now() - player.actedAt < 180) return
     player.actedAt = this.now()
     const crate = player.carry === null ? null : this.cargo[player.carry]
-    const label = actionLabel(action)
+    const destination = action === "collectWest" ? "west" : action === "collectEast" ? "east" : null
+    const label = actionLabel(destination ? "collect" : action)
     if (this.dockWork.isUnloading(player.slot)) return reply("Finish unloading or step away.")
     if (player.job) return this.refuse(reply, label, "busy", "Finish the job at the pier first, or step away to stop it.", player)
     if (action === "unload" || action === "cast" || action === "reel") return this.interactDockWork(player, action, reply)
     if (action === "prep" && this.jobs !== "standard") return this.prepare(player, reply)
     if (action === "jam") return this.startJam(player, reply)
     if (action === "repair") return this.startRepair(player, reply)
-    if (action === "collect" && this.arrival === "warehouse") {
+    if (this.arrival === "warehouse" && (action === "collect" || destination && this.orders === "manifest")) {
       if (crate) return this.refuse(reply, label, "hands_full", "Set your crate down before collecting another order.", player)
       if (!within(player.position, this.layout.warehouse)) return this.refuse(reply, label, "wrong_station", "Move closer to the Warehouse.", player)
-      const stock = this.cargo.filter((item) => !item.arrived && !item.loaded && item.carrier === null)
-      const target = stock.find((item) => !(player.pickupHold?.crate === item.id && player.pickupHold.until > this.now()))
-      if (!target) return this.refuse(reply, label, stock.length ? "pickup_hold" : "not_near_crate",
-        stock.length ? "Let someone else collect that order, or wait a few seconds." : "No orders are ready at the Warehouse.", player)
+      const matches = (item: Cargo) => !destination || item.destination === destination
+      const target = this.warehouseOrders(player, this.now()).find(matches)
+      if (!target) {
+        const held = this.cargo.some(item => !item.arrived && !item.loaded && matches(item))
+        return this.refuse(reply, label, held ? "pickup_hold" : "not_near_crate",
+          held ? "Let someone else collect that order, or wait a few seconds."
+            : destination ? pierLabel(destination) + " sold out. Choose another order." : "No orders are ready at the Warehouse.", player)
+      }
       target.arrived = true
       target.carrier = player.slot
       player.carry = target.id
